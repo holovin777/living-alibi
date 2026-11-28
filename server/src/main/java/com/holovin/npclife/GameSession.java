@@ -926,7 +926,7 @@ public final class GameSession implements AutoCloseable {
                 &&Math.hypot(a.x()-x,a.z()-z)<=6).findFirst().orElseThrow(()->new IllegalArgumentException("The person is no longer nearby or available. / La persona non è più vicina o disponibile."));
         boolean geoStreet=view.interior()==null&&RebirthLife.active(town)&&GeoLife.canGeoStreetTalk(town,state,town.get(actor.id()));
         var reply=speakValidated(actor.id(),message,language,false,geoStreet);
-        return reply.farewell()==null||reply.farewell().isBlank()?reply.message():reply.message()+"\n"+reply.farewell();
+        return reply.dialogueFarewell()==null||reply.dialogueFarewell().isBlank()?reply.message():reply.message()+"\n"+reply.dialogueFarewell();
     }
 
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{
