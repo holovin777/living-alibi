@@ -159,7 +159,7 @@ final class GeoProjection {
         // Legacy core cells occupy the first 5x5 slots of a 21x21 fictional
         // grid. They are NOT the northwest corner of the real geographic map.
         // Anchor the core around the map origin, before allocating rural blocks.
-        places.sort(Comparator.comparingInt(p->p==TownLife.Place.CENTRO?0:CityExpansionLife.outer(p)?2:1));
+        places.sort(Comparator.comparingInt(p->p==TownLife.Place.CENTRO?0:p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES?1:CityExpansionLife.outer(p)?3:2));
         var urban=new HashSet<String>();
         for(String id:largest){
             Grid g=grid(nodes.get(id));int count=0;
