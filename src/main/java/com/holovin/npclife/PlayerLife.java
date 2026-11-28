@@ -353,7 +353,11 @@ final class PlayerLife {
         return speak(town,id,message,day,minute,false);
     }
     static String speak(TownLife.Town town,String id,String message,int day,int minute,boolean stairwell) {
-        TownLife.Citizen resident=stairwell?ResidentialArrivalLife.nearby(town,id,day,minute):nearby(town,id,day,minute);
+        return speak(town,id,message,day,minute,stairwell,false);
+    }
+    // Only the server's distance-validated public geographic dialogue uses this path.
+    static String speak(TownLife.Town town,String id,String message,int day,int minute,boolean stairwell,boolean geoStreet) {
+        TownLife.Citizen resident=geoStreet?town.get(id):stairwell?ResidentialArrivalLife.nearby(town,id,day,minute):nearby(town,id,day,minute);
         String spoken=message.strip();
         if(spoken.isEmpty()||spoken.length()>1000)
             throw new IllegalArgumentException("Speak 1–1000 characters.");

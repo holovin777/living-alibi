@@ -24,6 +24,10 @@ var remark_seen:=""
 var remark_time:=0.0
 var remark_label: Label3D
 var action_pending:=false
+const WALK_SPEED=1.55
+const TALK_RANGE=6.0
+var conversation_id:=""
+var conversation_remaining:=0.0
 var driving: Dictionary={}
 var driving_request:=false
 signal drive_pose(pose: Dictionary)
@@ -44,6 +48,8 @@ func configure(source: Node3D, use_server: bool) -> void:
 func update_residents(pos: Vector2,delta: float) -> void:
     if not enabled:return
     elapsed+=delta
+    conversation_remaining=maxf(0.0,conversation_remaining-delta)
+    if conversation_remaining<=0.0:conversation_id=""
     _update_remark(pos,delta)
     if elapsed>=1.0 and not action_pending and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
         elapsed=0
@@ -60,17 +66,24 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var leg_r: Node3D=node.get_node("LegR")
         record["phase"]=float(record["phase"])+delta*3.0
         var wave:=sin(float(record["phase"]))
-        if not room.is_empty() and pose!="STAND":
-            node.position=node.position.move_toward(goal,delta*5)
+        if id==conversation_id and bool(record.get("talkable",false)):
+            var toward:=pos-Vector2(node.position.x,node.position.z)
+            if toward.length()>0.1:node.rotation.y=lerp_angle(node.rotation.y,atan2(-toward.x,-toward.y),minf(1.0,delta*7.0))
+            leg_l.rotation.x=0
+            leg_r.rotation.x=0
+            left.rotation.x=wave*0.06
+            right.rotation.x=-wave*0.06
+        elif not room.is_empty() and pose!="STAND":
+            node.position=node.position.move_toward(goal,delta*WALK_SPEED)
             node.rotation.y=float(record.get("heading",0))
             leg_l.rotation.x=-1.15 if pose=="STUDY" else 0.0
             leg_r.rotation.x=-1.15 if pose=="STUDY" else 0.0
             left.rotation.x=-0.8+wave*0.15
             right.rotation.x=(-1.4+wave*0.45) if pose=="TEACH" else (-0.8-wave*0.28)
         elif direction.length()>0.03:
-            node.position=node.position.move_toward(goal,delta*12.0)
+            node.position=node.position.move_toward(goal,delta*WALK_SPEED)
             node.rotation.y=atan2(-direction.x,-direction.z)
-            record["phase"]=float(record["phase"])+delta*7
+            record["phase"]=float(record["phase"])+delta*3.0
             node.get_node("LegL").rotation.x=sin(float(record["phase"]))*0.32
             node.get_node("LegR").rotation.x=-sin(float(record["phase"]))*0.32
             left.rotation.x=-wave*0.25
@@ -103,6 +116,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     var room_changed: bool=str(next_room.get("id",""))!=str(room.get("id","")) or next_room.get("x")!=room.get("x") or next_room.get("z")!=room.get("z")
     if room_changed:
         room=next_room
+        end_conversation()
         for record in people.values():record["node"].queue_free()
         people.clear()
         interior_changed.emit(room)
@@ -211,21 +225,35 @@ func enter_district(pos: Vector2) -> void:
     var destination: Dictionary=world.get("nearestDistrict",{})
     _action("enter",{"destination":destination.get("id",""),"x":pos.x,"z":pos.y})
 
-func nearby_talker(pos: Vector2) -> String:
-    var best:=4.0
+func nearby_talker(pos: Vector2,available_only: bool=true) -> String:
+    var best:=TALK_RANGE
     var id:=""
     for key in people:
         var record: Dictionary=people[key]
-        if not bool(record.get("talkable",false)):continue
+        if available_only and not bool(record.get("talkable",false)):continue
         var node: Node3D=record["node"]
         var distance:=pos.distance_to(Vector2(node.position.x,node.position.z))
-        if distance<best:
+        if distance<=best:
             best=distance
             id=str(key)
     return id
 
+func begin_conversation(id: String) -> void:
+    conversation_id=id
+    conversation_remaining=20.0
+
+func end_conversation() -> void:
+    conversation_id=""
+    conversation_remaining=0.0
+
 func speak(id: String,message: String,pos: Vector2) -> void:
     _action("speak",{"id":id,"message":message,"language":"it","x":pos.x,"z":pos.y})
+    if action_pending:
+        conversation_remaining=30.0
+        last_message="Waiting for reply / In attesa di risposta..."
+    else:
+        end_conversation()
+        last_message="Conversation unavailable; try again / Riprova."
 
 func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
     if not connected or action_pending:return
@@ -247,6 +275,7 @@ func _action(endpoint: String,data: Dictionary) -> void:
 
 func _action_received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     action_pending=false
+    end_conversation()
     var parsed=JSON.parse_string(body.get_string_from_utf8())
     if driving_request:
         driving_request=false

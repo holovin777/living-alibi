@@ -157,6 +157,12 @@ final class GeoLife {
                 &&!EmploymentLife.sick(c,s.day)&&!"IN_CUSTODY".equals(c.activity)
                 &&(RebirthLife.linkedChild(t,c)||RebirthLife.linkedAdult(t,c));
     }
+    // Public geographic proximity is validated by GeoProjection, not the old district registry.
+    static boolean canGeoStreetTalk(TownLife.Town t,WorldState s,TownLife.Citizen c){
+        var self=RebirthLife.child(t);
+        return RebirthLife.linkedAdult(t,self)&&canWalk(t,s)&&!atHome(self)&&c!=self
+                &&RebirthLife.awakePresent(c)&&!NpcJusticeLife.confined(t,c,s)&&GeoProjection.outdoor(c);
+    }
     static boolean canTalk(TownLife.Town t,TownLife.Citizen c){
         var self=RebirthLife.child(t);
         return self!=null&&self.age>=3&&RebirthLife.awakePresent(self)&&RebirthLife.awakePresent(c)

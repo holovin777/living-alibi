@@ -5,6 +5,23 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void geoStreetConversationUsesProximityRatherThanLegacyDistrict(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);var pair=PopulationGenerator.add(t,2);
+        var self=pair.get(0);var other=pair.get(1);
+        self.age=18;self.place=TownLife.Place.SOUTH_RESIDENCES;self.destination=self.place;
+        self.activity="OUTSIDE_HOME";self.travelRemaining=0;
+        other.age=30;other.place=TownLife.Place.PARK;other.destination=other.place;
+        other.home=TownLife.Place.NORTH_RESIDENCES;other.activity="FREE_TIME";other.travelRemaining=0;
+        t.industryStocks.put("rebirth:phase",RebirthLife.LINKED_ADULT);
+        t.industryStocks.put("rebirth:child",self.generationIndex);
+        assertFalse(RebirthLife.visible(t).contains(other));
+        assertTrue(GeoLife.canGeoStreetTalk(t,s,other));
+        assertThrows(IllegalArgumentException.class,()->PlayerLife.speak(t,other.id,"Hello",s.day,s.minute));
+        assertFalse(PlayerLife.speak(t,other.id,"Hello",s.day,s.minute,false,true).isBlank());
+        other.activity="TRAVELING";other.travelRemaining=3;
+        assertFalse(GeoLife.canGeoStreetTalk(t,s,other));
+    }
     @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
         var s=new WorldState();s.day=2;s.minute=312;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();

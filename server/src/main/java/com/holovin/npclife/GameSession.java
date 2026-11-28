@@ -509,11 +509,14 @@ public final class GameSession implements AutoCloseable {
         return speak(residentId,message,spokenLanguage,false);
     }
     public synchronized ActionView speak(String residentId,String message,String spokenLanguage,boolean stairwell) throws SQLException {
+        return speakValidated(residentId,message,spokenLanguage,stairwell,false);
+    }
+    private ActionView speakValidated(String residentId,String message,String spokenLanguage,boolean stairwell,boolean geoStreet) throws SQLException {
         JusticeLife.requireFree(town);
         if(residentId==null || message==null)
             throw new IllegalArgumentException("Resident and message are required.");
         var copy=town.copy();
-        var resident=stairwell?ResidentialArrivalLife.nearby(copy,residentId,state.day,state.minute):PlayerLife.nearby(copy,residentId,state.day,state.minute);
+        var resident=geoStreet?copy.get(residentId):stairwell?ResidentialArrivalLife.nearby(copy,residentId,state.day,state.minute):PlayerLife.nearby(copy,residentId,state.day,state.minute);
         var region=WorldSpeechRegion.CURRENT;
         String language=spokenLanguage==null?null:ResidentLanguages.normalize(spokenLanguage);
         if(message.isBlank()||message.strip().length()>1000)
@@ -617,7 +620,7 @@ public final class GameSession implements AutoCloseable {
             boolean recall=ConversationMemory.recallQuestion(message);
             reply=message.strip().equalsIgnoreCase("Any public news for the newspaper?")
                     ?NewspaperLife.interview(copy,resident,state.day,state.minute)
-                    :PlayerLife.speak(copy,residentId,message,state.day,state.minute,stairwell);
+                    :PlayerLife.speak(copy,residentId,message,state.day,state.minute,stairwell,geoStreet);
             if(LifetimeMemoryLife.question(message)&&LifetimeMemoryLife.recollect(copy,resident,language)!=null){
                 reply=LifetimeMemoryLife.recollect(copy,resident,language);
                 rendered=language!=null;
@@ -918,9 +921,12 @@ public final class GameSession implements AutoCloseable {
     synchronized String geoSpeak(GeoProjection map,String id,String message,String language,double x,double z) throws SQLException {
         if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
         if(RebirthLife.active(town)&&!RebirthLife.linkedAdult(town,RebirthLife.child(town))&&map.point(town.player.place).distance(new GeoProjection.Point(x,z))>24)throw new IllegalArgumentException("Stay in your current district.");
-        var actor=geoNearby(map,x,z).residents().stream().filter(a->a.id().equals(id)&&a.talkable()
-                &&Math.hypot(a.x()-x,a.z()-z)<=4).findFirst().orElseThrow(()->new IllegalArgumentException("Approach an available resident in your current district."));
-        return speak(actor.id(),message,language).message();
+        var view=geoNearby(map,x,z);
+        var actor=view.residents().stream().filter(a->a.id().equals(id)&&a.talkable()
+                &&Math.hypot(a.x()-x,a.z()-z)<=6).findFirst().orElseThrow(()->new IllegalArgumentException("The person is no longer nearby or available. / La persona non è più vicina o disponibile."));
+        boolean geoStreet=view.interior()==null&&RebirthLife.active(town)&&GeoLife.canGeoStreetTalk(town,state,town.get(actor.id()));
+        var reply=speakValidated(actor.id(),message,language,false,geoStreet);
+        return reply.farewell()==null||reply.farewell().isBlank()?reply.message():reply.message()+"\n"+reply.farewell();
     }
 
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{

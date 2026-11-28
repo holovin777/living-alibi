@@ -385,6 +385,7 @@ func _input(event: InputEvent) -> void:
     if chat.visible:
         if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
             chat.hide()
+            residents.end_conversation()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
             get_viewport().set_input_as_handled()
         return
@@ -438,15 +439,26 @@ func _input(event: InputEvent) -> void:
                 return
             residents.enter_district(pos)
             return
-        elif event.keycode==KEY_T:
+        elif event.keycode==KEY_T or event.physical_keycode==KEY_T:
             chat_target=residents.nearby_talker(pos)
-            if not chat_target.is_empty():
+            if not residents.connected:
+                residents.last_message="Reconnecting / Riconnessione..."
+            elif residents.action_pending:
+                residents.last_message="Wait for the current reply / Attendi la risposta."
+            elif not chat_target.is_empty():
+                residents.begin_conversation(chat_target)
                 chat.clear()
                 chat.show()
                 Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
                 chat.grab_focus()
-                get_viewport().set_input_as_handled()
-                return
+                residents.last_message="Speak now / Parla ora · Enter to send · Esc to leave"
+            elif not residents.nearby_talker(pos,false).is_empty():
+                residents.last_message="This person is busy or traveling / Persona occupata o in viaggio. Try another person."
+            else:
+                residents.last_message="Approach a person within 6 m / Avvicinati a una persona."
+            _update_navigation()
+            get_viewport().set_input_as_handled()
+            return
     if not room.is_empty() and event is InputEventKey and event.keycode==KEY_M:return
     if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_M or (event.keycode==KEY_ESCAPE and city_map.visible)):
         city_map.visible=not city_map.visible
@@ -552,6 +564,11 @@ func _physics_process(delta: float) -> void:
     impact_flash=maxf(0.0,impact_flash-delta*2.0)
     impact_overlay.color=Color(0.8,0.15,0.05,impact_flash*0.32)
     residents.update_residents(Vector2(walker.position.x,walker.position.z),delta)
+    if chat.visible and (residents.conversation_id.is_empty() or not residents.people.has(chat_target) or not bool(residents.people[chat_target].get("talkable",false))):
+        chat.hide()
+        residents.end_conversation()
+        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+        residents.last_message="They had to leave / Dovevano andare. Try again."
     _update_ambience(delta)
     precipitation.update_weather(residents.world.get("weather",{}),walker.position,not room.is_empty(),delta)
     if phone_panel.visible:phone_panel.refresh(residents.world,residents.last_message,residents.action_pending)
@@ -677,6 +694,9 @@ func _update_navigation() -> void:
     property_scenery.sync(residents.world.get("propertyScenery",{}) if room.is_empty() and residents.connected else {})
     var pos:=Vector2(walker.position.x,walker.position.z)
     _sync_entrance_signs(residents.world.get("entrances",[]) if room.is_empty() and residents.connected else [],pos)
+    var talk_hint: String=""
+    if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
+    elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
     if not room.is_empty():
         if is_instance_valid(interior_node):
             interior_node.update_work_board(residents.world.get("work",{}))
@@ -684,6 +704,7 @@ func _update_navigation() -> void:
         hud.text=str(room.get("label",""))+" · INTERIOR / INTERNO\nWASD · E near exit · T talk · F actions · P phone · Esc menu\nDay %s · %02d:%02d · inside %s · €%s" % [residents.day,int(residents.minute/60),residents.minute%60,residents.people.size(),residents.world.get("money",0)]
         if bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"
         if _near_office_computer() and _has_office_workspace():hud.text+="\nBorgo Digital · E: use computer"
+        if not talk_hint.is_empty():hud.text+="\n"+talk_hint
         if not movement_notice.is_empty():hud.text+="\n"+movement_notice
         if shared_mode and not residents.connected:hud.text+="\nReconnecting / Riconnessione..."
         if not residents.last_message.is_empty():hud.text+="\n"+residents.last_message
@@ -702,6 +723,7 @@ func _update_navigation() -> void:
             route_status="Walking route: %.0f m along streets" % RoadGraph.length(path)
     city_map.queue_redraw()
     hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc menu | chunks %s/9" % chunks.size()
+    if not talk_hint.is_empty():hud.text+="\n"+talk_hint
     hud.text+="\nPosition / Posizione: %.0f, %.0f · Centro: %.0f m · M: map / mappa" % [pos.x,pos.y,pos.length()]
     if not movement_notice.is_empty():hud.text+="\n"+movement_notice
     if shared_mode and not residents.connected:hud.text+="\nReconnecting / Riconnessione..."
@@ -1401,6 +1423,7 @@ func _send_chat(message: String) -> void:
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     if not message.strip_edges().is_empty():
         residents.speak(chat_target,message,Vector2(walker.position.x,walker.position.z))
+    else:residents.end_conversation()
 
 func _update_daylight() -> void:
     if not is_instance_valid(daylight) or sky_environment==null:return

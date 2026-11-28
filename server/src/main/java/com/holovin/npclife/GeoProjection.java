@@ -627,7 +627,7 @@ final class GeoProjection {
             if(vehicle!=null){if(new Point(vehicle.x,vehicle.z).distance(player)<=160)traffic.putIfAbsent(vehicle.id,vehicle);continue;}
             if(!outdoor(c))continue;
             Point at=position(c);
-            if(at.distance(player)<=140)nearby.add(new Actor(c.id,at.x,at.z,c.activity,talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c)),"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
+            if(at.distance(player)<=140)nearby.add(new Actor(c.id,at.x,at.z,c.activity,(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c))),"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
         }
         for(int id:MunicipalBusFleetLife.IDS){
             if(!MunicipalBusFleetLife.owned(t,id)||MunicipalBusFleetLife.get(t,id,"end")==0)continue;
