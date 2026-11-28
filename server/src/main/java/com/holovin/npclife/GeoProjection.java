@@ -615,6 +615,7 @@ final class GeoProjection {
             room=linked!=null&&linked.alive&&linked.travelRemaining==0&&(linkedHome||room==linked.place&&hasInterior(linked.place))?linked.place:null;
             if(!GeoLife.canWalk(t,s)||(!RebirthLife.linkedAdult(t,linked)&&point(p.place).distance(player)>24))player=point(p.place);
         }
+        if(confined){room=TownLife.Place.OFFICE;player=point(room);linkedHome=false;}
         final Point viewer=player;
         var talking=new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
@@ -653,10 +654,10 @@ final class GeoProjection {
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();
-        var inside=room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->linked==null||!a.id().equals(linked.id)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
+        var inside=room==null||confined?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->linked==null||!a.id().equals(linked.id)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
         var visit=IntercomLife.apartment(t,s.day,s.minute);
         boolean privateRoom=room!=null&&(residential(room)||linkedHome);
-        var interior=room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room.label,point(room).x,point(room).z,inside.size());
+        var interior=confined?new Interior("CUSTODY","Police custody / Custodia",point(TownLife.Place.OFFICE).x,point(TownLife.Place.OFFICE).z,0):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room.label,point(room).x,point(room).z,inside.size());
         final boolean insideRoom=room!=null;
         var availableActions=new ArrayList<Choice>();
         if(!privateRoom)availableActions.addAll(choices(t,s,player).stream().filter(a->!privateRoom&&(!insideRoom||!outsideAction(a.id()))).toList());
@@ -667,6 +668,7 @@ final class GeoProjection {
         var property=GeoProperty.view(t,s,this,player,room);
         availableActions.addAll(property.actions());
         if(rebirth){availableActions.clear();availableActions.addAll(GeoLife.choices(t,s,this));}
+        if(confined){availableActions.clear();availableActions.add(new Choice("custody-wait","Wait until next custody stage / Attendi la prossima fase"));}
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(40,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
             p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),

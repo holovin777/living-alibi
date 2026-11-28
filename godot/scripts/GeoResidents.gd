@@ -116,7 +116,13 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     connected=true
     has_snapshot=true
     traffic.set_java_population(true)
+    var newly_confined:=bool(parsed.get("confined",false)) and not bool(world.get("confined",false))
     world=parsed
+    if bool(parsed.get("confined",false)):
+        if bool(driving.get("active",false)):
+            driving.clear()
+            drive_pose.emit({"active":false,"x":parsed["playerDistrict"]["x"],"z":parsed["playerDistrict"]["z"],"message":"Police detained you."})
+        if newly_confined:last_message="Police detained you / Sei in custodia. Press F / Premi F."
     for remark in parsed.get("officeRemarks",[]):
         var key:=str(remark.get("id",""))
         if not key.is_empty() and key!=remark_seen:
@@ -282,7 +288,7 @@ func _action(endpoint: String,data: Dictionary) -> void:
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
-    action_http.timeout=0.0 if str(data.get("id",""))=="rebirth-wait-extended" else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
+    action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait-extended","custody-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending and str(data.get("id",""))=="rebirth-wait-extended":
         last_message="Simulating childhood / Simulazione infanzia..."
@@ -294,7 +300,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     var parsed:=HttpReply.decode(body)
     if driving_request:
         driving_request=false
-        if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed is Dictionary:
+        if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed.has("active"):
             driving=parsed
             drive_pose.emit(parsed)
         elif bool(world.get("confined",false)):
@@ -302,7 +308,8 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed is Dictionary and parsed.get("arrival") is Dictionary:
         var arrival: Dictionary=parsed["arrival"]
         first_snapshot.emit(Vector2(float(arrival["x"]),float(arrival["z"])))
-    last_message=HttpReply.describe(result,code,parsed) if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.has("message") or parsed.is_empty() else ""
+    var response_message:=HttpReply.describe(result,code,parsed)
+    if not response_message.is_empty():last_message=response_message
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty():
         push_warning("Geographic HTTP action: result=%d status=%d body_bytes=%d" % [result,code,body.size()])
     if was_speech:

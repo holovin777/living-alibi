@@ -730,6 +730,7 @@ public final class GameSession implements AutoCloseable {
         }
     }
     synchronized GeoDrive.Pose geoDriveControl(GeoProjection map,String command,double x,double z,int turn)throws SQLException{
+        if(JusticeLife.confined(town)){geoDrive=null;return drivePose(map,"Police detained you. / Sei in custodia.");}
         if(geoInterior!=null)throw new IllegalArgumentException("Leave the building first.");
         var point=new GeoProjection.Point(x,z);
         if(!geoDriverAvailable(town,state)){
@@ -798,6 +799,7 @@ public final class GameSession implements AutoCloseable {
             return new GeoDrive.Pose(false,false,park.x(),park.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR","Parked at "+destination.label+".");
         }
         if(!Set.of("step","coast","brake","reverse","handbrake").contains(command)||turn<-1||turn>1)throw new IllegalArgumentException("Unknown driving control.");
+        geoDrive.queueTurn(turn);
         long now=System.nanoTime();
         if(now<geoDrive.checkUntil){geoDrive.lastStep=now;return drivePose(map,"Police document check / Controllo documenti.");}
         if(now-geoDrive.lastStep<400_000_000L)return drivePose(map,"");
@@ -865,7 +867,7 @@ public final class GameSession implements AutoCloseable {
         return field.equals("fuel")?town.player.carFuel:town.player.carCondition;
     }
     private GeoDrive.Pose drivePose(GeoProjection map,String message){
-        if(geoDrive==null)return new GeoDrive.Pose(false,false,0,0,0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);
+        if(geoDrive==null){var at=map.point(town.player.place);return new GeoDrive.Pose(false,false,at.x(),at.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);}
         var p=geoDrive.position(map);
         return new GeoDrive.Pose(true,geoDrive.stolen,p.x(),p.z(),geoDrive.heading(map),
             driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)geoDrive.vehicleLimit(map.speedLimit(geoDrive.from,geoDrive.to)),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message);
@@ -965,13 +967,16 @@ public final class GameSession implements AutoCloseable {
     }
 
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{
+        if("custody-wait".equals(action)&&JusticeLife.confined(town)){
+            geoDrive=null;
+            return new GeoProjection.ActionResult(waitMinutes(1440).message(),null);
+        }
         if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
         if("phone-digital-pay".equals(action)||"phone-telecom-subscribe".equals(action)){
             if(map.phone(town,state).actions().stream().noneMatch(a->a.id().equals(action)))throw new IllegalArgumentException("Digital action unavailable.");
             return new GeoProjection.ActionResult(gardenAction(action).message(),null);
         }
         if(RebirthLife.active(town)){
-            if("custody-wait".equals(action)&&JusticeLife.confined(town))return new GeoProjection.ActionResult(waitMinutes(1440).message(),null);
             boolean lifeAction=action!=null&&GeoLife.choices(town,state,map).stream().anyMatch(a->a.id().equals(action));
             boolean workAction=GeoWork.accepts(GeoWork.view(town,state),action);
             if(!lifeAction&&!workAction)throw new IllegalArgumentException("This life action is not available. Check qualification, location, hours and current task.");

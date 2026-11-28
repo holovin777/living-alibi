@@ -30,5 +30,7 @@ func _check() -> void:
     var parsed: Dictionary=reply.decode('{"message":"Ciao"}'.to_utf8_buffer())
     if reply.describe(HTTPRequest.RESULT_SUCCESS,200,parsed)!="Ciao" or not reply.describe(HTTPRequest.RESULT_TIMEOUT,0,{}).contains("timed out"):
         push_error("HTTP dialogue diagnostic failed");quit(1);return
+    if not reply.describe(HTTPRequest.RESULT_SUCCESS,200,{"active":true,"message":""}).is_empty():
+        push_error("Normal driving response shown as error");quit(1);return
     print("GeoHudDialogueSmoke: ALL CHECKS PASSED")
     quit(0)

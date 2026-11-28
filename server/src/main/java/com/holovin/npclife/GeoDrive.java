@@ -12,6 +12,7 @@ final class GeoDrive {
     String from,to;
     double progress,meters,speed;
     boolean waitingForSignal;
+    int pendingTurn;
     static final double MAX_SPEED=10.0; // legacy default, m/s
     static final double HIGHWAY_SPEED=20.0; // prototype safety/performance cap
     long lastStep,checkUntil;
@@ -20,7 +21,7 @@ final class GeoDrive {
     GeoDrive(boolean stolen,boolean bus,boolean truck,String from){this(stolen,bus,truck,"",from);}
     GeoDrive(boolean stolen,boolean bus,boolean truck,String lightKind,String from){this.lightKind=lightKind;this.stolen=stolen;this.bus=bus;this.truck=truck;this.from=from;this.to=from;lastStep=System.nanoTime();}
     GeoDrive copy(){
-        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;return c;
+        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;return c;
     }
     GeoProjection.Point position(GeoProjection map){return map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
     double heading(GeoProjection map){
@@ -41,6 +42,15 @@ final class GeoDrive {
             return Math.abs(angle-turn*Math.PI/2);
         });
         return options.stream().min(cmp.thenComparing(n->n)).orElse(null);
+    }
+    // Queue an indicator until an actual junction offers the requested direction.
+    void queueTurn(int turn){if(turn!=0)pendingTurn=turn;}
+    private boolean matchesTurn(GeoProjection map,String candidate,int turn){
+        if(turn==0||from.equals(to))return false;
+        var a=map.motorNodes.get(from);var b=map.motorNodes.get(to);var c=map.motorNodes.get(candidate);
+        double angle=Math.atan2(c.z()-b.z(),c.x()-b.x())-Math.atan2(b.z()-a.z(),b.x()-a.x());
+        angle=Math.atan2(Math.sin(angle),Math.cos(angle));
+        return angle*turn>Math.PI/6;
     }
     /** Bound elapsed time so pauses or network stalls cannot teleport the car. */
     double controlBudget(String command,double elapsed){return controlBudget(command,elapsed,MAX_SPEED);}
@@ -76,11 +86,18 @@ final class GeoDrive {
     double advance(GeoProjection map,int turn,double budget){return advance(map,turn,budget,System.currentTimeMillis()/1000);}
     double advance(GeoProjection map,int turn,double budget,long seconds){
         waitingForSignal=false;
+        queueTurn(turn);
         double traveled=0;
         for(int i=0;i<24&&budget>0.001;i++){
             if(from.equals(to)||progress>=1){
-                String n=next(map,turn);if(n==null)break;
-                from=to;to=n;progress=0;turn=0;
+                String n=next(map,0);if(n==null)break;
+                var options=new ArrayList<>(map.motorEdges.getOrDefault(to,List.of()));
+                options.remove(from);
+                if(pendingTurn!=0&&options.size()>1){
+                    String requested=next(map,pendingTurn);
+                    if(requested!=null&&matchesTurn(map,requested,pendingTurn)){n=requested;pendingTurn=0;}
+                }
+                from=to;to=n;progress=0;
             }
             double length=map.motorNodes.get(from).distance(map.motorNodes.get(to));
             if(length<0.01){progress=1;continue;}

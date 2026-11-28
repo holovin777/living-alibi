@@ -58,6 +58,19 @@ func build(record: Dictionary) -> void:
     _box(Vector3(7,1.65,0),Vector3(0.25,3.3,14),accent)
     _box(Vector3(0,1.65,7),Vector3(14,3.3,0.25),accent)
     _box(Vector3(0,1.05,6.83),Vector3(1.8,2.1,0.12),Color("#415b56"),false)
+    if kind=="CUSTODY":
+        _sign("CUSTODIA / CUSTODY · F",Vector3(0,2.5,6.7))
+        for x in [-2.4,-1.8,-1.2,-0.6,0.0,0.6,1.2,1.8,2.4]:
+            _box(Vector3(x,1.65,6.4),Vector3(0.07,3.3,0.07),Color("#596269"),false)
+        _box(Vector3(-4.7,0.28,-3.8),Vector3(2.0,0.55,0.9),Color("#787e81"))
+        _box(Vector3(-4.7,0.60,-3.8),Vector3(1.9,0.12,0.82),Color("#c6c9c5"),false)
+        _sign("POLIZIA / POLICE",Vector3(0,2.4,-6.6))
+        var light:=OmniLight3D.new()
+        light.position=Vector3(0,2.9,0)
+        light.light_energy=2.0
+        light.omni_range=15
+        add_child(light)
+        return
     _sign("USCITA / EXIT · E",Vector3(0,2.5,6.7))
     if kind=="HOME":
         _home()

@@ -12,6 +12,7 @@ static func describe(result: int,code: int,parsed: Dictionary) -> String:
     if result!=HTTPRequest.RESULT_SUCCESS:
         return "Connection error / Errore di connessione (%d)." % result
     if not str(parsed.get("message","")).is_empty():return str(parsed["message"])
+    if code==200 and not parsed.is_empty():return ""
     if code>=500:return "Java server error / Errore server (HTTP %d). See data/vigevano-server.log." % code
     if code!=200:return "Request rejected / Richiesta rifiutata (HTTP %d)." % code
     return "Invalid server response / Risposta server non valida."

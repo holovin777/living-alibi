@@ -6,6 +6,23 @@ import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoDriveTest {
     @TempDir Path dir;
+    @Test void turnRequestSurvivesIntermediateRoadNodes()throws Exception{
+        var graph=dir.resolve("turn.tsv");
+        Files.writeString(graph,"N\t1\t0\t0\nN\t2\t10\t0\nN\t3\t20\t0\nN\t4\t30\t0\nN\t5\t20\t-10\nE\t1\t2\nE\t2\t3\nE\t3\t4\nE\t3\t5\nM\t1\t0\t0\nM\t2\t10\t0\nM\t3\t20\t0\nM\t4\t30\t0\nM\t5\t20\t-10\nD\t1\t2\nD\t2\t3\nD\t3\t4\nD\t3\t5\n");
+        var map=new GeoProjection(graph);var drive=new GeoDrive(false,"1");
+        drive.advance(map,-1,5);assertEquals(-1,drive.pendingTurn);
+        drive=drive.copy();drive.advance(map,0,18);
+        assertEquals("5",drive.to);assertEquals(0,drive.pendingTurn);
+    }
+    @Test void custodyHasInteriorAndWaitAction()throws Exception{
+        var graph=dir.resolve("custody.tsv");
+        Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\n");
+        var map=new GeoProjection(graph);var clock=new WorldState();var town=TownLife.create(clock);
+        JusticeLife.reportTheft(town,clock,true,new ArrayList<>(),new ArrayList<>());
+        var view=map.view(town,clock,new GeoProjection.Point(0,0));
+        assertTrue(view.confined());assertEquals("CUSTODY",view.interior().id());
+        assertEquals("custody-wait",view.actions().getFirst().id());
+    }
     @Test void accelerationCoastBrakeAndPauseAreBounded(){
         var drive=new GeoDrive(false,"1");
         assertEquals(0.6,drive.controlBudget("step",Math.sqrt(0.4)),.001);

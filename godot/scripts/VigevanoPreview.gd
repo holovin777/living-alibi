@@ -104,6 +104,7 @@ var drive_heading:=0.0
 var drive_goal:=Vector3.ZERO
 var driving:=false
 var drive_timer:=0.0
+var requested_turn:=0
 var impact_flash:=0.0
 var impact_overlay: ColorRect
 const InteriorScene=preload("res://scripts/GeoInterior.gd")
@@ -408,6 +409,8 @@ func _input(event: InputEvent) -> void:
         if driving:
             if event.keycode==KEY_G:
                 residents.drive_command("exit",pos)
+            elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
+            elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
             return
         if event.keycode==KEY_G and residents.connected and room.is_empty():
             if bool(residents.world.get("rebirth",false)) and (int(residents.world.get("life",{}).get("age",0))<18 or str(residents.world.get("life",{}).get("phase",""))!="LINKED_ADULT"):
@@ -728,6 +731,11 @@ func _update_navigation() -> void:
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
     elif bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter building / Entra edificio"
     if not movement_notice.is_empty():hint=movement_notice
+    if driving:hint="%d km/h · W gas · S reverse/brake · A/D next turn · Space brake · G exit" % roundi(drive_speed)
+    if bool(residents.world.get("confined",false)):
+        var justice: Dictionary=residents.world.get("justice",{})
+        var remaining:=int(justice.get("minutesRemaining",0))
+        hint="%s · %dh %02dm · F: wait / attendi" % [justice.get("status","CUSTODY"),int(remaining/60),remaining%60]
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
@@ -770,7 +778,7 @@ func _update_navigation() -> void:
             if pos.distance_to(Vector2(float(door["x"]),float(door["z"])))<=4:
                 var expected: String="SOUTH_RESIDENCES" if str(door["id"])=="3" else "NORTH_RESIDENCES"
                 hud.text+="\n"+str(door["label"])+" · "+("F: known contacts / Citofono" if str(district.get("id",""))==expected else "E at residential district first / Entra nel quartiere")
-        if bool(world.get("confined",false)):hud.text+="\nOpen regular game to continue custody."
+        if bool(world.get("confined",false)):hud.text+="\nF: custody actions / azioni custodia"
         if bool(world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: travel/life"
         var phone: Dictionary=world.get("phone",{})
         var report: Dictionary=phone.get("report",{})
@@ -917,6 +925,7 @@ func _drive_pose(pose: Dictionary) -> void:
         drive_goal=Vector3(float(pose["x"]),1.05,float(pose["z"]))
         drive_heading=float(pose.get("heading",0))
         if not was_driving:
+            requested_turn=0
             walker.rotation.y=drive_heading
             head.rotation=Vector3.ZERO
             drive_speed=0.0
@@ -995,12 +1004,13 @@ func _drive_frame(delta: float) -> void:
         var reversing:=Input.is_physical_key_pressed(KEY_S)
         var handbrake:=Input.is_physical_key_pressed(KEY_SHIFT)
         var accelerating:=Input.is_physical_key_pressed(KEY_W)
-        if accelerating or braking or reversing or handbrake or absf(server_drive_speed)>0.01:
-            var turn:=0
+        if not residents.action_pending and (accelerating or braking or reversing or handbrake or absf(server_drive_speed)>0.01 or requested_turn!=0):
+            var turn:=requested_turn
             if Input.is_physical_key_pressed(KEY_A):turn=-1
             elif Input.is_physical_key_pressed(KEY_D):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))
             residents.drive_command(command,Vector2(walker.position.x,walker.position.z),turn)
+            if residents.action_pending:requested_turn=0
         _update_navigation()
 
 func _sync_civilian(record,pos: Vector2) -> void:
@@ -1225,6 +1235,17 @@ func _open_actions(work_only: bool=false) -> void:
     var info:=Label.new()
     info.text="Java validates availability, money and time."
     action_list.add_child(info)
+    if bool(residents.world.get("confined",false)):
+        title.text="Police custody / Custodia"
+        var justice: Dictionary=residents.world.get("justice",{})
+        info.text="%s · %s min remaining / rimanenti" % [justice.get("status",""),justice.get("minutesRemaining",0)]
+        var wait:=Button.new()
+        wait.text="Wait until next stage / Attendi"
+        wait.pressed.connect(_perform_action.bind("custody-wait"))
+        action_list.add_child(wait)
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
     if bool(residents.world.get("rebirth",false)):
         var life: Dictionary=residents.world.get("life",{})
         var biography:=Label.new()

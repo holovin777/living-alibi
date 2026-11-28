@@ -246,3 +246,5 @@ Geographic controls: E interacts with buildings; G interacts with parked motor v
 `bash play.sh --wide --test-adult` starts the legacy adult directly in an isolated SQLite save (`data/test-adult.db`), reusing the cached geographic map. This is a development aid for testing transport and the existing adult interactions; normal life still uses `data/world.db`. Death and subsequent rebirth can still occur in this test save. It is not a fix for feature parity between life modes.
 
 Linked adult geographic driving uses the existing vehicle and police systems with the living citizen's location, health and wallet. Children cannot use this adult driving path. This change does not add purchase, licensing or passenger menus for linked adults.
+
+Geographic driving remains road-graph assisted: A/D queues the next available left/right junction rather than steering freely off-road. Custody now has a dedicated provisional interior and F wait action for both adult modes. An empty message in an otherwise valid drive response is normal.
