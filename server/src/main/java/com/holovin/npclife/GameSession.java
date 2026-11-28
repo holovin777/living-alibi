@@ -509,9 +509,9 @@ public final class GameSession implements AutoCloseable {
         return speak(residentId,message,spokenLanguage,false);
     }
     public synchronized ActionView speak(String residentId,String message,String spokenLanguage,boolean stairwell) throws SQLException {
-        return speakValidated(residentId,message,spokenLanguage,stairwell,false);
+        return speakValidated(residentId,message,spokenLanguage,stairwell,false,false);
     }
-    private ActionView speakValidated(String residentId,String message,String spokenLanguage,boolean stairwell,boolean geoStreet) throws SQLException {
+    private ActionView speakValidated(String residentId,String message,String spokenLanguage,boolean stairwell,boolean geoStreet,boolean quick) throws SQLException {
         JusticeLife.requireFree(town);
         if(residentId==null || message==null)
             throw new IllegalArgumentException("Resident and message are required.");
@@ -597,7 +597,7 @@ public final class GameSession implements AutoCloseable {
             if(reply!=null){
                 rendered=language!=null;
                 var self=RebirthLife.child(copy);
-                if(language!=null&&self!=null&&self.age>=3&&LocalDialogue.conversational(message,prior==null?null:prior.lastHeard,reply)){
+                if(language!=null&&self!=null&&self.age>=3&&(!quick||!"Hello".equals(NaturalDialogue.canonical(message,null)))&&LocalDialogue.conversational(message,prior==null?null:prior.lastHeard,reply)){
                     String generated=LocalDialogue.grounded(copy,resident,prior,prior==null?null:prior.lastHeard,message,region,language,state);
                     if(generated!=null){reply=generated;rendered=true;}
                 }
@@ -631,7 +631,8 @@ public final class GameSession implements AutoCloseable {
                 reply=ConversationMemory.recall(prior,language);
                 rendered=language!=null;
             } else if(language!=null&&LocalDialogue.conversational(message,previous,reply)){
-                String generated=LocalDialogue.grounded(copy,resident,copy.player.contacts.get(resident.id),previous,message,region,language,state);
+                String generated=quick?LocalDialogue.quickGreeting(message,language,reply):null;
+                if(generated==null)generated=LocalDialogue.grounded(copy,resident,copy.player.contacts.get(resident.id),previous,message,region,language,state);
                 if(generated!=null){reply=generated;rendered=true;}
             }
         }
@@ -918,15 +919,23 @@ public final class GameSession implements AutoCloseable {
         apply(copy,0,"Entered "+place.label+".");
         if(GeoProjection.hasInterior(place)&&!FireRecoveryLife.closed(town,place))geoInterior=place;
     }
+    record GeoSpeech(String message,boolean ended){}
     synchronized String geoSpeak(GeoProjection map,String id,String message,String language,double x,double z) throws SQLException {
+        return geoSpeakReply(map,id,message,language,x,z).message();
+    }
+    synchronized GeoSpeech geoSpeakReply(GeoProjection map,String id,String message,String language,double x,double z) throws SQLException {
         if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
         if(RebirthLife.active(town)&&!RebirthLife.linkedAdult(town,RebirthLife.child(town))&&map.point(town.player.place).distance(new GeoProjection.Point(x,z))>24)throw new IllegalArgumentException("Stay in your current district.");
         var view=geoNearby(map,x,z);
         var actor=view.residents().stream().filter(a->a.id().equals(id)&&a.talkable()
                 &&Math.hypot(a.x()-x,a.z()-z)<=6).findFirst().orElseThrow(()->new IllegalArgumentException("The person is no longer nearby or available. / La persona non è più vicina o disponibile."));
         boolean geoStreet=view.interior()==null&&RebirthLife.active(town)&&GeoLife.canGeoStreetTalk(town,state,town.get(actor.id()));
-        var reply=speakValidated(actor.id(),message,language,false,geoStreet);
-        return reply.dialogueFarewell()==null||reply.dialogueFarewell().isBlank()?reply.message():reply.message()+"\n"+reply.dialogueFarewell();
+        var reply=speakValidated(actor.id(),message,language,false,geoStreet,true);
+        String farewell=reply.dialogueFarewell();
+        boolean ended=farewell!=null&&!farewell.isBlank();
+        String text=reply.message();
+        if(ended&&!text.endsWith(farewell))text+="\n"+farewell;
+        return new GeoSpeech(text,ended);
     }
 
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{

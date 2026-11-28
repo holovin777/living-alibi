@@ -33,7 +33,7 @@ var conversation_remaining:=0.0
 var driving: Dictionary={}
 var driving_request:=false
 signal drive_pose(pose: Dictionary)
-signal dialogue_reply(message: String, ok: bool)
+signal dialogue_reply(message: String, ok: bool, ended: bool)
 var speech_request:=false
 var speaking_id:=""
 var speaking_remaining:=0.0
@@ -266,7 +266,7 @@ func speak(id: String,message: String,pos: Vector2) -> void:
     else:
         end_conversation()
         last_message="Conversation unavailable; try again / Riprova."
-        dialogue_reply.emit(last_message,false)
+        dialogue_reply.emit(last_message,false,false)
 
 func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
     if not connected or action_pending:return
@@ -315,7 +315,9 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
             # A timeout is not an NPC refusal. Allow another attempt if still nearby.
             if result==HTTPRequest.RESULT_TIMEOUT and not conversation_id.is_empty():conversation_remaining=45.0
             else:end_conversation()
-        dialogue_reply.emit(last_message,ok)
+        var ended:=bool(parsed.get("ended",false))
+        if ended:end_conversation()
+        dialogue_reply.emit(last_message,ok,ended)
     elapsed=1.0
 
 func _offline() -> void:

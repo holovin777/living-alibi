@@ -35,10 +35,12 @@ public final class GeoController {
         return Map.of("message","District synchronized.");
     }
     @PostMapping("/speak")
-    public Map<String,String> speak(@RequestBody Speak r)throws SQLException{
+    public GameSession.GeoSpeech speak(@RequestBody Speak r)throws SQLException{
         validate(r.x,r.z);
         if(r.message==null||r.message.isBlank()||r.message.length()>400)throw new IllegalArgumentException("Enter a message up to 400 characters.");
-        return Map.of("message",session.geoSpeak(map,r.id,r.message,r.language,r.x,r.z));
+        long start=System.nanoTime();
+        try{return session.geoSpeakReply(map,r.id,r.message,r.language,r.x,r.z);}
+        finally{System.getLogger(GeoController.class.getName()).log(System.Logger.Level.INFO,"NPC dialogue completed in "+(System.nanoTime()-start)/1_000_000+" ms");}
     }
     public record Driving(String command,double x,double z,int turn){}
     @PostMapping("/drive")

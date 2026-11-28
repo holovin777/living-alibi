@@ -15,6 +15,22 @@ final class LocalDialogue {
     private static final String MODEL=System.getenv().getOrDefault("LIVING_ALIBI_OLLAMA_MODEL","qwen2.5:3b");
     private static final System.Logger LOG=System.getLogger(LocalDialogue.class.getName());
     private static long lastWarning=0;
+    static int timeoutSeconds(){
+        try{return Math.max(3,Math.min(60,Integer.parseInt(System.getenv().getOrDefault("LIVING_ALIBI_DIALOGUE_TIMEOUT","15"))));}
+        catch(NumberFormatException ex){return 15;}
+    }
+    // Exact greetings already have a state-aware, deterministic response.
+    // Do not spend model inference on one-word greetings in geographic mode.
+    static String quickGreeting(String message,String language,String scripted){
+        if(!"Hello".equals(NaturalDialogue.canonical(message,null)))return null;
+        if(!"it".equals(language))return scripted;
+        if(scripted.startsWith("It's good to see you, "))return "Che piacere rivederti! Come stai?";
+        if(scripted.startsWith("Good to see you again"))return "Ciao, che piacere rivederti!";
+        if(scripted.startsWith("I'd rather keep this brief"))return "Ciao. Ho poco tempo, dimmi pure.";
+        if(scripted.startsWith("Hello. I'm having a quiet day"))return "Ciao. Oggi me la prendo con calma.";
+        if(scripted.startsWith("Hello, "))return "Ciao, piacere di conoscerti.";
+        return null;
+    }
     private static void warn(String reason){
         long now=System.currentTimeMillis();
         if(now-lastWarning>=60000){lastWarning=now;LOG.log(System.Logger.Level.WARNING,"Ollama dialogue unavailable ("+reason+"). Using scripted fallback; check the local service and model "+MODEL+".");}
@@ -87,8 +103,8 @@ final class LocalDialogue {
                 +"Conversation attitude: "+PlayerLife.relationship(contact)+".";
         try {
             var body=JSON.createObjectNode();
-            body.put("model",MODEL);body.put("stream",false);
-            var options=body.putObject("options");options.put("num_predict",120);options.put("temperature",0.4);
+            body.put("model",MODEL);body.put("stream",false);body.put("keep_alive","15m");
+            var options=body.putObject("options");options.put("num_predict",64);options.put("temperature",0.4);
             var messages=body.putArray("messages");
             messages.addObject().put("role","system").put("content",instructions);
             var input=JSON.createObjectNode();
@@ -110,9 +126,11 @@ final class LocalDialogue {
             input.put("currentPlayerMessage",message);
             messages.addObject().put("role","user").put("content",input.toString());
             var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:11434/api/chat"))
-                    .timeout(Duration.ofSeconds(45)).header("Content-Type","application/json")
+                    .timeout(Duration.ofSeconds(timeoutSeconds())).header("Content-Type","application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
+            long start=System.nanoTime();
             var response=HTTP.send(request,HttpResponse.BodyHandlers.ofString());
+            LOG.log(System.Logger.Level.DEBUG,"Ollama HTTP "+response.statusCode()+" in "+(System.nanoTime()-start)/1_000_000+" ms");
             if(response.statusCode()!=200){warn("HTTP "+response.statusCode());return null;}
             String reply=JSON.readTree(response.body()).path("message").path("content").asText("").strip();
             return reply.isEmpty()||reply.length()>600?null:reply;

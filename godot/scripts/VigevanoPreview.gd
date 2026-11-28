@@ -1471,10 +1471,11 @@ func _close_dialogue() -> void:
     residents.end_conversation()
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
-func _dialogue_reply(message: String, ok: bool) -> void:
+func _dialogue_reply(message: String, ok: bool, ended: bool) -> void:
     if not chat.visible:return
     chat.reply(message,ok)
-    if not ok and residents.conversation_id.is_empty():chat.finish("Esc: close / Chiudi")
+    if ended:chat.finish("Conversation ended / Conversazione terminata · Esc")
+    elif not ok and residents.conversation_id.is_empty():chat.finish("Esc: close / Chiudi")
 
 func _send_chat(message: String) -> void:
     if message.strip_edges().is_empty() or residents.action_pending:return
