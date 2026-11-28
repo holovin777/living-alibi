@@ -40,6 +40,32 @@ class GeoRebirthTest {
         s.minute=390;assertFalse(RebirthLife.manuallyAwake(t,c,s));
         assertFalse(RebirthLife.canWake(t,s));
     }
+    @Test void linkedAdultCanUseTransportAndServeVehicleTheftSentence(){
+        var s=new WorldState();s.day=1;s.minute=600;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=18;c.money=8;c.place=TownLife.Place.PARK;c.destination=c.place;
+        c.home=TownLife.Place.NORTH_RESIDENCES;c.activity="FREE_TIME";c.travelRemaining=0;
+        t.industryStocks.put(RebirthLife.PHASE,RebirthLife.LINKED_ADULT);
+        t.industryStocks.put(RebirthLife.CHILD,c.generationIndex);
+        t.player.alive=false;t.player.money=0;
+        RebirthLife.synchronize(t);
+        assertTrue(GameSession.geoDriverAvailable(t,s));
+        var truth=new java.util.ArrayList<TownLife.Event>();
+        var observations=new java.util.ArrayList<TownLife.Observation>();
+        GameSession.beginLinkedMotorAction(t,s.day);
+        VehicleTheftLife.take(t,s,truth,observations);
+        GameSession.endLinkedMotorAction(t,c);
+        assertTrue(VehicleTheftLife.active(t));assertFalse(t.player.alive);
+        assertEquals(8,c.money);assertEquals(1,JusticeLife.thefts(t));
+        JusticeLife.dispatchDetain(t,s,truth,observations);
+        assertFalse(GameSession.geoDriverAvailable(t,s));
+        assertEquals("IN_CUSTODY",c.activity);assertFalse(VehicleTheftLife.active(t));
+        s.minute+=60;JusticeLife.tick(t,s,truth,observations);
+        assertEquals("PRISON",JusticeLife.view(t,s).status());assertEquals(0,c.money);
+        s.day++;JusticeLife.tick(t,s,truth,observations);
+        assertFalse(JusticeLife.confined(t));assertEquals("FREE_TIME",c.activity);
+        assertTrue(GameSession.geoDriverAvailable(t,s));
+    }
     @Test void linkedAdultMotorEconomyUsesCitizenSavingsNotDeadVisitor(){
         var s=new WorldState();s.day=1;s.minute=600;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();

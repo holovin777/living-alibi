@@ -15,7 +15,8 @@ final class GeoLife {
     }
     static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s,GeoProjection map){
         var result=new ArrayList<GeoProjection.Choice>();
-        if(!RebirthLife.active(t)||JusticeLife.confined(t))return result;
+        if(!RebirthLife.active(t))return result;
+        if(JusticeLife.confined(t)){add(result,"custody-wait","Wait in custody / Attendi in custodia");return List.copyOf(result);}
         var life=view(t,s);var c=RebirthLife.child(t);
         if(life.phase().equals("CHOICE")){
             if(RebirthLife.returnPending(t)){

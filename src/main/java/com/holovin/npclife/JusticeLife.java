@@ -60,13 +60,17 @@ final class JusticeLife {
         // Abstract police transfer to custody; no simulated chase.
         t.player.place=TownLife.Place.OFFICE;t.player.destination=t.player.place;
         t.player.travelRemaining=0;t.player.cycling=false;
+        var linked=RebirthLife.child(t);
+        if(RebirthLife.linkedAdult(t,linked)){RebirthLife.releaseManualRoutine(t);NpcJusticeLife.custody(linked);RebirthLife.synchronize(t);}
         VehicleTheftLife.recover(t);
         t.industryStocks.put("combat:"+t.player.incarnation+":baton",0);
         truth.add(new TownLife.Event(s.day,s.minute,"visitor:"+t.player.incarnation,
                 t.player.place,"custody:"+t.player.incarnation,"Police detained a visitor following a recorded offense."));
     }
     static void tick(TownLife.Town t,WorldState s,List<TownLife.Event> truth,List<TownLife.Observation> observations){
-        if(!t.player.alive||RebirthLife.active(t))return;
+        var linked=RebirthLife.child(t);
+        boolean controlled=RebirthLife.linkedAdult(t,linked);
+        if(!controlled&&(!t.player.alive||RebirthLife.active(t)))return;
         int phase=get(t,"phase");
         if(phase==1&&time(s)>=get(t,"until")){
             arrest(t,s,truth,observations);return;
@@ -76,12 +80,13 @@ final class JusticeLife {
             t.player.hunger=Math.min(45,t.player.hunger);
             t.player.thirst=Math.min(40,t.player.thirst);
             t.player.fatigue=Math.min(50,t.player.fatigue);
+            if(controlled)NpcJusticeLife.custody(linked);
         }
         if(phase==2&&time(s)>=get(t,"until")){
             int days=Math.min(7,Math.max(1,get(t,"pending")+get(t,"armed")+get(t,"convictions")));
             int fine=30*days;
-            int paid=Math.min(t.player.money,fine);
-            t.player.money-=paid;
+            int paid=Math.min(controlled?linked.money:t.player.money,fine);
+            if(controlled)linked.money-=paid;else t.player.money-=paid;
             put(t,"fine-paid",Math.addExact(get(t,"fine-paid"),paid));
             put(t,"fine-outstanding",Math.addExact(get(t,"fine-outstanding"),fine-paid));
             put(t,"convictions",Math.addExact(get(t,"convictions"),1));
@@ -91,6 +96,7 @@ final class JusticeLife {
                     t.player.place,"custody:"+t.player.incarnation,"A fictional court imposed a prison sentence."));
         } else if(phase==3&&time(s)>=get(t,"until")){
             put(t,"phase",4);put(t,"until",0);
+            if(controlled){linked.activity="FREE_TIME";RebirthLife.holdPublicPlace(t,linked);}
             truth.add(new TownLife.Event(s.day,s.minute,"visitor:"+t.player.incarnation,
                     t.player.place,"custody:"+t.player.incarnation,"The visitor completed the prison sentence."));
         }

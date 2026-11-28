@@ -135,7 +135,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         var place: Dictionary=parsed["playerDistrict"]
         var life: Dictionary=parsed.get("life",{})
         var next_key:=str(life.get("phase","ADULT"))+":"+str(life.get("name",""))+":"+str(place.get("id",""))
-        if room.is_empty() and not room_changed and (first or (next_key!=life_key and (bool(parsed.get("rebirth",false)) or not life_key.begins_with("ADULT:")))):
+        if room.is_empty() and not room_changed and not bool(driving.get("active",false)) and (first or (next_key!=life_key and (bool(parsed.get("rebirth",false)) or not life_key.begins_with("ADULT:")))):
             first_snapshot.emit(Vector2(float(place["x"]),float(place["z"])))
         first=false
         life_key=next_key

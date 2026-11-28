@@ -57,7 +57,7 @@ final class NpcJusticeLife {
         int now=time(s);
         for(var c:t.people.values()){
             if(confined(t,c,s))custody(c);
-            else if("IN_CUSTODY".equals(c.activity)){
+            else if("IN_CUSTODY".equals(c.activity)&&!(RebirthLife.linkedAdult(t,c)&&JusticeLife.confined(t))){
                 c.activity="FREE_TIME";
                 if(c.alive)ArchiveLife.record(t,"npc-release:"+c.id+":"+now,s.day,s.minute,"Public safety",
                         "A resident completed a fictional custodial sentence.");

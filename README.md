@@ -240,7 +240,9 @@ Geographic HUD shows authoritative health, hunger, thirst, fatigue and hygiene. 
 
 Geographic dialogue uses immediate state-aware replies for simple recognized greetings, with optional Ollama for more complex conversation. The default model request budget is 15 seconds (override with LIVING_ALIBI_DIALOGUE_TIMEOUT, 3–60), output is limited to 64 tokens, and Ollama is asked to keep the model loaded for 15 minutes. The server logs dialogue duration without recording the text in the log. NPC farewells explicitly end the conversation.
 
-Geographic controls: E interacts with buildings; G interacts with parked motor vehicles in visitor mode. Linked/reborn characters currently cannot use real-time motor controls. Near a parked vehicle the HUD explains this restriction and E no longer silently enters a district unless a known facade entrance is within reach.
+Geographic controls: E interacts with buildings; G interacts with parked motor vehicles for adults, including linked/reborn adults. Near a parked vehicle the HUD shows the control and E no longer silently enters a district unless a known facade entrance is within reach.
 
 ### Adult test world
 `bash play.sh --wide --test-adult` starts the legacy adult directly in an isolated SQLite save (`data/test-adult.db`), reusing the cached geographic map. This is a development aid for testing transport and the existing adult interactions; normal life still uses `data/world.db`. Death and subsequent rebirth can still occur in this test save. It is not a fix for feature parity between life modes.
+
+Linked adult geographic driving uses the existing vehicle and police systems with the living citizen's location, health and wallet. Children cannot use this adult driving path. This change does not add purchase, licensing or passenger menus for linked adults.

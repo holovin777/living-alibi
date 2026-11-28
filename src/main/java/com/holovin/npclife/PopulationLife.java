@@ -20,7 +20,7 @@ final class PopulationLife {
     private static void lifeTick(TownLife.Town town,TownLife.Citizen c,WorldState clock,
                                  List<TownLife.Event> events,List<TownLife.Observation> observations) {
         int minute=clock.minute;
-        if(NpcJusticeLife.confined(town,c,clock)){
+        if(NpcJusticeLife.confined(town,c,clock)||(RebirthLife.linkedAdult(town,c)&&JusticeLife.confined(town))){
             NpcJusticeLife.custody(c);
             return;
         }

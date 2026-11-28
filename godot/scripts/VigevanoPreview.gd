@@ -410,8 +410,8 @@ func _input(event: InputEvent) -> void:
                 residents.drive_command("exit",pos)
             return
         if event.keycode==KEY_G and residents.connected and room.is_empty():
-            if bool(residents.world.get("rebirth",false)):
-                residents.last_message="Vehicle driving not yet available in this life / Guida non ancora disponibile in questa vita."
+            if bool(residents.world.get("rebirth",false)) and (int(residents.world.get("life",{}).get("age",0))<18 or str(residents.world.get("life",{}).get("phase",""))!="LINKED_ADULT"):
+                residents.last_message="Driving requires adult life / Guida disponibile da adulti."
                 _update_navigation()
                 get_viewport().set_input_as_handled()
                 return
@@ -725,7 +725,7 @@ func _update_navigation() -> void:
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
     var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
     if room.is_empty() and _near_parked_vehicle():
-        hint+=" · Vehicle / Veicolo: "+("driving unavailable in this life / guida non disponibile" if bool(residents.world.get("rebirth",false)) else "G: enter / sali")
+        hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
     elif bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter building / Entra edificio"
     if not movement_notice.is_empty():hint=movement_notice
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
@@ -815,7 +815,7 @@ func _update_navigation() -> void:
         for license in licenses:
             if bool(license.get("licensed",false)):categories.append(str(license.get("category","")))
         hud.text+="\nPatente / License: "+(" · ".join(categories) if not categories.is_empty() else "None / Nessuna")
-        hud.text+="\nVehicle driving unavailable in linked life" if bool(world.get("rebirth",false)) else "\nG: enter nearby vehicle / steal parked reserve"
+        hud.text+="\nG: enter nearby vehicle / steal parked reserve"
         if driving:hud.text+="\nW: accelerate · Space/S: brake · A/D: choose turn · G: exit | Road target %s km/h · Fuel %s · Condition %s" % [residents.driving.get("speedLimitKmh",36),residents.driving.get("fuel",0),residents.driving.get("condition",0)]
         for doc in world.get("vehicleDocuments",[]):
             hud.text+="\n%s · %s · RC %s d · Revisione %s d" % [doc.get("kind",""),doc.get("plate",""),doc.get("insuranceDays",0),doc.get("inspectionDays",0)]
@@ -964,7 +964,7 @@ func _reset_driving_view() -> void:
     drive_audio.update_drive(false,0,false,0)
 
 func _drive_frame(delta: float) -> void:
-    if not residents.connected or bool(residents.world.get("confined",false)) or bool(residents.world.get("rebirth",false)):
+    if not residents.connected or bool(residents.world.get("confined",false)) or not bool(residents.world.get("alive",true)):
         if not residents.connected:
             drive_audio.update_drive(false,0,false,delta)
             return # freeze until authoritative state is available again

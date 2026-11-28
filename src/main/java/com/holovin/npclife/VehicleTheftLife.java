@@ -27,8 +27,8 @@ final class VehicleTheftLife {
     }
     static void take(TownLife.Town t,WorldState s,TownLife.Citizen owner,List<TownLife.Event> events,List<TownLife.Observation> observations){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
-        if(active(t)||RebirthLife.active(t))throw new IllegalArgumentException("A stolen vehicle is already in your custody.");
-        if(owner!=null&&(missing(t,owner)||!(NpcTransportLife.enabled(t)?NpcTransportLife.owns(t,owner):owner(owner))||(NpcTransportLife.enabled(t)?NpcTransportLife.mode(t,owner)==NpcTransportLife.CAR||NpcTransportLife.parked(t,owner)!=t.player.place:owner.travelRemaining>0||owner.place!=t.player.place)))
+        if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t))))throw new IllegalArgumentException("A stolen vehicle is already in your custody.");
+        if(owner!=null&&(owner==RebirthLife.child(t)||missing(t,owner)||!(NpcTransportLife.enabled(t)?NpcTransportLife.owns(t,owner):owner(owner))||(NpcTransportLife.enabled(t)?NpcTransportLife.mode(t,owner)==NpcTransportLife.CAR||NpcTransportLife.parked(t,owner)!=t.player.place:owner.travelRemaining>0||owner.place!=t.player.place)))
             throw new IllegalArgumentException("That resident vehicle is not parked here.");
         set(t,"light-kind",0);set(t,"bus",0);set(t,"truck",0);set(t,"active",1);set(t,"fuel",owner!=null&&NpcTransportLife.enabled(t)&&NpcTransportLife.get(t,owner,"initialized")==1?NpcTransportLife.get(t,owner,"fuel"):6);
         set(t,"condition",owner!=null&&NpcTransportLife.enabled(t)&&NpcTransportLife.get(t,owner,"initialized")==1?NpcTransportLife.get(t,owner,"condition"):75);
@@ -41,7 +41,7 @@ final class VehicleTheftLife {
     }
     static void takeBus(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
-        if(active(t)||RebirthLife.active(t)||t.player.place!=TownLife.Place.STAZIONE)throw new IllegalArgumentException("Municipal reserve bus unavailable.");
+        if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t)))||t.player.place!=TownLife.Place.STAZIONE)throw new IllegalArgumentException("Municipal reserve bus unavailable.");
         if(reserveFuel(t,"bus")<1||reserveCondition(t,"bus")<3)throw new IllegalArgumentException("Reserve bus needs service.");
         set(t,"light-kind",0);set(t,"active",1);set(t,"bus",1);set(t,"truck",0);set(t,"owner",0);set(t,"fuel",reserveFuel(t,"bus"));set(t,"condition",reserveCondition(t,"bus"));
         set(t,"origin",t.player.place.ordinal()+1);
@@ -51,7 +51,7 @@ final class VehicleTheftLife {
     }
     static void takeTruck(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
-        if(active(t)||RebirthLife.active(t)||t.player.place!=TownLife.Place.WORKSHOP)throw new IllegalArgumentException("Reserve truck unavailable.");
+        if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t)))||t.player.place!=TownLife.Place.WORKSHOP)throw new IllegalArgumentException("Reserve truck unavailable.");
         if(reserveFuel(t,"truck")<1||reserveCondition(t,"truck")<3)throw new IllegalArgumentException("Reserve truck needs service.");
         set(t,"light-kind",0);set(t,"active",1);set(t,"bus",0);set(t,"truck",1);set(t,"owner",0);
         set(t,"fuel",reserveFuel(t,"truck"));set(t,"condition",reserveCondition(t,"truck"));
@@ -64,7 +64,7 @@ final class VehicleTheftLife {
         boolean scooter=kind.equals("scooter");
         if(!scooter&&!kind.equals("motorcycle"))throw new IllegalArgumentException("Unknown reserve vehicle.");
         var depot=scooter?TownLife.Place.MARKET:TownLife.Place.PARK;
-        if(active(t)||RebirthLife.active(t)||t.player.place!=depot||reserveFuel(t,kind)<1||reserveCondition(t,kind)<3)
+        if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t)))||t.player.place!=depot||reserveFuel(t,kind)<1||reserveCondition(t,kind)<3)
             throw new IllegalArgumentException("Reserve two-wheeler unavailable.");
         set(t,"active",1);set(t,"bus",0);set(t,"truck",0);set(t,"light-kind",scooter?1:2);set(t,"owner",0);
         set(t,"fuel",reserveFuel(t,kind));set(t,"condition",reserveCondition(t,kind));set(t,"origin",depot.ordinal()+1);
