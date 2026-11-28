@@ -409,7 +409,12 @@ func _input(event: InputEvent) -> void:
             if event.keycode==KEY_G:
                 residents.drive_command("exit",pos)
             return
-        if event.keycode==KEY_G and residents.connected and room.is_empty() and not bool(residents.world.get("rebirth",false)):
+        if event.keycode==KEY_G and residents.connected and room.is_empty():
+            if bool(residents.world.get("rebirth",false)):
+                residents.last_message="Vehicle driving not yet available in this life / Guida non ancora disponibile in questa vita."
+                _update_navigation()
+                get_viewport().set_input_as_handled()
+                return
             if owned_car.visible and walker.position.distance_to(owned_car.position)<5:
                 residents.drive_command("start",pos)
             elif own_scooter.visible and walker.position.distance_to(own_scooter.position)<5:
@@ -426,6 +431,10 @@ func _input(event: InputEvent) -> void:
                 residents.drive_command("steal-bus",pos)
             elif civilian_car.visible and walker.position.distance_to(civilian_car.position)<5:
                 residents.drive_command("steal",pos)
+            else:
+                residents.last_message="Approach a parked vehicle / Avvicinati a un veicolo parcheggiato."
+                _update_navigation()
+            get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_P and residents.connected:
             phone_panel.open_phone(residents.world)
@@ -441,6 +450,14 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
+            if room.is_empty() and _near_parked_vehicle():
+                var nearest: Dictionary=residents.world.get("nearestDistrict",{})
+                var door: Dictionary=exterior_doors.get(str(nearest.get("id","")),{})
+                if door.is_empty() or pos.distance_to(door["door"])>3.5:
+                    residents.last_message="E: building · G: vehicle / E: edificio · G: veicolo"
+                    _update_navigation()
+                    get_viewport().set_input_as_handled()
+                    return
             if _near_office_computer() and _has_office_workspace():
                 _open_actions(true)
                 get_viewport().set_input_as_handled()
@@ -692,6 +709,11 @@ func _sync_entrance_signs(entrances: Array,pos: Vector2) -> void:
             entrance_signs[id].queue_free()
             entrance_signs.erase(id)
 
+func _near_parked_vehicle() -> bool:
+    for vehicle in [owned_car,civilian_car,reserve_bus,reserve_truck,reserve_scooter,reserve_motorcycle,own_scooter,own_motorcycle]:
+        if is_instance_valid(vehicle) and vehicle.visible and walker.position.distance_to(vehicle.position)<5.0:return true
+    return false
+
 func _update_navigation() -> void:
     if not is_instance_valid(walker) or not is_instance_valid(city_map):return
     _update_daylight()
@@ -702,7 +724,9 @@ func _update_navigation() -> void:
     if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
     var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
-    if bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter / Entra"
+    if room.is_empty() and _near_parked_vehicle():
+        hint+=" · Vehicle / Veicolo: "+("driving unavailable in this life / guida non disponibile" if bool(residents.world.get("rebirth",false)) else "G: enter / sali")
+    elif bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter building / Entra edificio"
     if not movement_notice.is_empty():hint=movement_notice
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
@@ -791,7 +815,7 @@ func _update_navigation() -> void:
         for license in licenses:
             if bool(license.get("licensed",false)):categories.append(str(license.get("category","")))
         hud.text+="\nPatente / License: "+(" · ".join(categories) if not categories.is_empty() else "None / Nessuna")
-        hud.text+="\nG: enter nearby vehicle / steal parked reserve"
+        hud.text+="\nVehicle driving unavailable in linked life" if bool(world.get("rebirth",false)) else "\nG: enter nearby vehicle / steal parked reserve"
         if driving:hud.text+="\nW: accelerate · Space/S: brake · A/D: choose turn · G: exit | Road target %s km/h · Fuel %s · Condition %s" % [residents.driving.get("speedLimitKmh",36),residents.driving.get("fuel",0),residents.driving.get("condition",0)]
         for doc in world.get("vehicleDocuments",[]):
             hud.text+="\n%s · %s · RC %s d · Revisione %s d" % [doc.get("kind",""),doc.get("plate",""),doc.get("insuranceDays",0),doc.get("inspectionDays",0)]
