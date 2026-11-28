@@ -233,6 +233,30 @@ final class RebirthLife {
         if(atHome(c)||!adjacent(c.place,destination))throw new IllegalArgumentException("Leave your home and follow an adjacent road.");
         return travel(t,destination,day);
     }
+    private static String wakeKey(TownLife.Citizen c){return "rebirth:wake-until:"+c.generationIndex;}
+    static boolean canWake(TownLife.Town t,WorldState s){
+        var c=child(t);
+        return linkedAdult(t,c)&&c.travelRemaining==0&&"SLEEPING".equals(c.activity)
+                &&!JusticeLife.confined(t)&&!NpcJusticeLife.confined(t,c,s)&&!EmploymentLife.sick(c,s.day);
+    }
+    static boolean manuallyAwake(TownLife.Town t,TownLife.Citizen c,WorldState s){
+        return linkedAdult(t,c)&&t.industryStocks.getOrDefault(wakeKey(c),0)>(s.day-1L)*1440+s.minute;
+    }
+    static String wake(TownLife.Town t,WorldState s){
+        if(!canWake(t,s))throw new IllegalArgumentException("You cannot wake up right now.");
+        var c=child(t);
+        // Stay awake through the current night; normal needs still increase.
+        int end=(s.day-1)*1440+(s.minute>=1320?1440:0)+390;
+        t.industryStocks.put(wakeKey(c),Math.max(end,(s.day-1)*1440+s.minute+1));
+        if(c.place==c.home){
+            t.industryStocks.put(TRAVEL,HOME_DESTINATION);
+            c.activity="AT_HOME";
+        }else{
+            holdPublicPlace(t,c);
+            c.activity="FREE_TIME";
+        }
+        return "You woke up. / Ti sei svegliato.";
+    }
     static boolean outsideHome(TownLife.Town t,TownLife.Citizen c){
         return linkedAdult(t,c)&&c.place==c.home&&manualDestination(t,c)==c.home&&!stayingHome(t,c);
     }
@@ -334,7 +358,8 @@ final class RebirthLife {
         t.industryStocks.put(TRAVEL,0);
     }
     static String resumeRoutine(TownLife.Town t){
-        requireAdult(t);
+        var c=requireAdult(t);
+        t.industryStocks.remove(wakeKey(c));
         t.industryStocks.put(TRAVEL,0);
         return "Resumed daily work, shopping and home routine.";
     }

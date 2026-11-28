@@ -5,6 +5,24 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
+        var s=new WorldState();s.day=2;s.minute=312;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=18;c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="SLEEPING";
+        t.industryStocks.put("rebirth:phase",RebirthLife.LINKED_ADULT);
+        t.industryStocks.put("rebirth:child",c.generationIndex);
+        assertFalse(GeoLife.canWalk(t,s));
+        assertTrue(RebirthLife.canWake(t,s));
+        RebirthLife.wake(t,s);
+        assertTrue(GeoLife.canWalk(t,s));assertTrue(GeoLife.atHome(c));
+        s.minute=313;assertTrue(RebirthLife.manuallyAwake(t,c,s));
+        PopulationLife.tick(t,s,new java.util.ArrayList<>(),new java.util.ArrayList<>());
+        assertNotEquals("SLEEPING",c.activity);
+        assertTrue(GeoLife.canWalk(t,s));
+        var saved=t.copy();assertTrue(RebirthLife.manuallyAwake(saved,RebirthLife.child(saved),s));
+        s.minute=390;assertFalse(RebirthLife.manuallyAwake(t,c,s));
+        assertFalse(RebirthLife.canWake(t,s));
+    }
     @Test void linkedAdultMotorEconomyUsesCitizenSavingsNotDeadVisitor(){
         var s=new WorldState();s.day=1;s.minute=600;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();

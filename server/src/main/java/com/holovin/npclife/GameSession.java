@@ -1591,6 +1591,9 @@ public final class GameSession implements AutoCloseable {
                 int duration=RebirthLife.childRoad(copy,destination,state.day,state.minute);
                 return applyInternal(copy,duration,"Walked to "+destination.label+".",true);
             }
+            if(action.equals("rebirth-wake")){
+                return applyInternal(copy,0,RebirthLife.wake(copy,state),true);
+            }
             if(action.equals("rebirth-home-exit")){
                 return applyInternal(copy,0,RebirthLife.leaveHome(copy,state.day),true);
             }

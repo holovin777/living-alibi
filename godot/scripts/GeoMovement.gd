@@ -11,6 +11,8 @@ static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone
     if bool(world.get("rebirth",false)):
         var life: Dictionary=world.get("life",{})
         if not bool(life.get("canWalk",false)):
+            for action in world.get("actions",[]):
+                if str(action.get("id",""))=="rebirth-wake":return "Sleeping / Dormi · Space or WASD: wake up / svegliati"
             return "Walking unavailable / Movimento non disponibile · %s · age / età %s · F: life actions" % [life.get("activity",life.get("phase","")),life.get("age",0)]
     return ""
 

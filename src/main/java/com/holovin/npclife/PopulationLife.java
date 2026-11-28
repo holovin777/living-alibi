@@ -44,7 +44,7 @@ final class PopulationLife {
         int thirstPhase=Math.floorMod(c.generationIndex*3,10);
         if((minute+hungerPhase)%12==0)c.hunger=clamp(c.hunger+1);
         if((minute+thirstPhase)%10==0)c.thirst=clamp(c.thirst+1);
-        boolean sleeping=minute<390||minute>=1320;
+        boolean sleeping=(minute<390||minute>=1320)&&!RebirthLife.manuallyAwake(town,c,clock);
         if(minute%15==0)c.fatigue=clamp(c.fatigue+(sleeping?-3:1));
         if(RegionalRailLife.away(town,c,clock)){c.activity="REGIONAL_TRIP";return;}
         if("REGIONAL_TRIP".equals(c.activity))c.activity="OUTSIDE_HOME";

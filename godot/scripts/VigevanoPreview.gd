@@ -364,6 +364,12 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventKey and event.pressed and not event.echo and not city_map.visible:
         var pos:=Vector2(walker.position.x,walker.position.z)
+        if not driving and residents.connected and not residents.action_pending and (event.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE] or event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE]):
+            for action in residents.world.get("actions",[]):
+                if str(action.get("id",""))=="rebirth-wake":
+                    residents.perform("rebirth-wake",pos)
+                    get_viewport().set_input_as_handled()
+                    return
         if driving:
             if event.keycode==KEY_G:
                 residents.drive_command("exit",pos)

@@ -39,6 +39,7 @@ final class GeoLife {
         }
         if(c==null||!c.alive)return List.of();
         if(NpcJusticeLife.confined(t,c,s))return List.of();
+        if(RebirthLife.canWake(t,s))add(result,"rebirth-wake","Wake up / Svegliati");
         if(RebirthLife.awakePresent(c)){
             if(c.age>=6){
                 for(var art:CultureLife.Art.values())if(CultureLife.canPractice(t,c,s,art))
