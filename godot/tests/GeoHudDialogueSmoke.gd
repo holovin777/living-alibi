@@ -24,5 +24,11 @@ func _check() -> void:
     traffic.add_child(person)
     if not person.has_node("Mouth") or not person.has_node("LegL") or not person.has_node("ArmR"):
         push_error("Character animation nodes missing");quit(1);return
+    var reply=preload("res://scripts/GeoHttpReply.gd")
+    if not reply.decode(PackedByteArray()).is_empty() or not reply.decode("<html>error</html>".to_utf8_buffer()).is_empty():
+        push_error("Invalid HTTP body accepted");quit(1);return
+    var parsed: Dictionary=reply.decode('{"message":"Ciao"}'.to_utf8_buffer())
+    if reply.describe(HTTPRequest.RESULT_SUCCESS,200,parsed)!="Ciao" or not reply.describe(HTTPRequest.RESULT_TIMEOUT,0,{}).contains("timed out"):
+        push_error("HTTP dialogue diagnostic failed");quit(1);return
     print("GeoHudDialogueSmoke: ALL CHECKS PASSED")
     quit(0)

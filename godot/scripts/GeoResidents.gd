@@ -26,6 +26,8 @@ var remark_label: Label3D
 var action_pending:=false
 const WALK_SPEED=1.55
 const TALK_RANGE=6.0
+const SPEECH_TIMEOUT=75.0
+const HttpReply=preload("res://scripts/GeoHttpReply.gd")
 var conversation_id:=""
 var conversation_remaining:=0.0
 var driving: Dictionary={}
@@ -53,7 +55,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
     if not enabled:return
     elapsed+=delta
     speaking_remaining=maxf(0.0,speaking_remaining-delta)
-    conversation_remaining=maxf(0.0,conversation_remaining-delta)
+    if not speech_request:conversation_remaining=maxf(0.0,conversation_remaining-delta)
     if conversation_remaining<=0.0:conversation_id=""
     _update_remark(pos,delta)
     if elapsed>=1.0 and not action_pending and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
@@ -259,7 +261,7 @@ func speak(id: String,message: String,pos: Vector2) -> void:
     _action("speak",{"id":id,"message":message,"language":"it","x":pos.x,"z":pos.y})
     if action_pending:
         speech_request=true
-        conversation_remaining=35.0
+        conversation_remaining=SPEECH_TIMEOUT+5.0
         last_message="Waiting for reply / In attesa di risposta..."
     else:
         end_conversation()
@@ -279,7 +281,8 @@ func _action(endpoint: String,data: Dictionary) -> void:
     if not connected or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
-    action_http.timeout=0.0 if str(data.get("id",""))=="rebirth-wait-extended" else 30.0
+    # Ollama itself can use 45 seconds, plus server simulation and persistence.
+    action_http.timeout=0.0 if str(data.get("id",""))=="rebirth-wait-extended" else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending and str(data.get("id",""))=="rebirth-wait-extended":
         last_message="Simulating childhood / Simulazione infanzia..."
@@ -288,7 +291,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     action_pending=false
     var was_speech:=speech_request
     speech_request=false
-    var parsed=JSON.parse_string(body.get_string_from_utf8())
+    var parsed:=HttpReply.decode(body)
     if driving_request:
         driving_request=false
         if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed is Dictionary:
@@ -299,14 +302,19 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed is Dictionary and parsed.get("arrival") is Dictionary:
         var arrival: Dictionary=parsed["arrival"]
         first_snapshot.emit(Vector2(float(arrival["x"]),float(arrival["z"])))
-    last_message=str(parsed.get("message","Action failed")) if result==HTTPRequest.RESULT_SUCCESS and parsed is Dictionary else "Java action failed"
+    last_message=HttpReply.describe(result,code,parsed) if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.has("message") or parsed.is_empty() else ""
+    if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty():
+        push_warning("Geographic HTTP action: result=%d status=%d body_bytes=%d" % [result,code,body.size()])
     if was_speech:
-        var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200
+        var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200 and not str(parsed.get("message","")).is_empty()
         if ok and not conversation_id.is_empty():
             speaking_id=conversation_id
             speaking_remaining=clampf(float(last_message.length())/18.0,1.0,10.0)
             conversation_remaining=45.0
-        elif not ok:end_conversation()
+        elif not ok:
+            # A timeout is not an NPC refusal. Allow another attempt if still nearby.
+            if result==HTTPRequest.RESULT_TIMEOUT and not conversation_id.is_empty():conversation_remaining=45.0
+            else:end_conversation()
         dialogue_reply.emit(last_message,ok)
     elapsed=1.0
 

@@ -1448,11 +1448,7 @@ func _resolve_street_spawn() -> void:
             _stream()
             _update_navigation()
             return
-    var candidates: Array[Vector2]=[] if leaving_building else [safe_spawn_origin]
-    for ring in range(1,21):
-        for step in range(16):
-            var angle:=TAU*float(step)/16.0
-            candidates.append(safe_spawn_origin+Vector2(cos(angle),sin(angle))*float(ring))
+    var candidates: Array[Vector2]=DoorPlacement.fallback_candidates(safe_spawn_origin,leaving_building)
     var road_id:=roads.nearest(safe_spawn_origin)
     if road_id>=0:candidates.append(roads.coordinates[road_id])
     for candidate in candidates:
@@ -1478,7 +1474,7 @@ func _close_dialogue() -> void:
 func _dialogue_reply(message: String, ok: bool) -> void:
     if not chat.visible:return
     chat.reply(message,ok)
-    if not ok:chat.finish("Esc: close / Chiudi")
+    if not ok and residents.conversation_id.is_empty():chat.finish("Esc: close / Chiudi")
 
 func _send_chat(message: String) -> void:
     if message.strip_edges().is_empty() or residents.action_pending:return

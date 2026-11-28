@@ -36,3 +36,12 @@ static func clear_of_vehicles(at: Vector2, vehicles: Array[Vector2]) -> bool:
     for car in vehicles:
         if at.distance_to(car)<4.5:return false
     return true
+
+static func fallback_candidates(origin: Vector2, leaving: bool) -> Array[Vector2]:
+    var result: Array[Vector2]=[]
+    if not leaving:result.append(origin)
+    for ring in range(1,21):
+        for step in range(16):
+            var angle:=TAU*float(step)/16.0
+            result.append(origin+Vector2(cos(angle),sin(angle))*float(ring))
+    return result
