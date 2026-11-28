@@ -10,12 +10,14 @@ configure_game_gpu
 REGION=central
 REFRESH=false
 PREVIEW=false
+TEST_ADULT=false
 for arg in "$@"; do
     case "$arg" in
         --wide) REGION=wide ;;
         --refresh) REFRESH=true ;;
         --preview-only) PREVIEW=true ;;
-        *) echo "Usage: bash play.sh --map [--wide] [--refresh] [--preview-only]" >&2; exit 2 ;;
+        --test-adult) TEST_ADULT=true ;;
+        *) echo "Usage: bash play.sh --map [--wide] [--refresh] [--preview-only] [--test-adult]" >&2; exit 2 ;;
     esac
 done
 MAP="data/vigevano"
@@ -72,7 +74,12 @@ python3 tools/export_geo_population.py "$MAP.json" "$MAP-graph.tsv"
 echo "Building shared Java world and Spring API..."
 mvn -q -DskipTests install
 mvn -q -f server/pom.xml -DskipTests package
-java -jar server/target/living-alibi-server-1.16.0.jar --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$ROOT/data/world.db" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" >data/vigevano-server.log 2>&1 &
+SAVE="$ROOT/data/world.db"
+if [[ "$TEST_ADULT" == true ]]; then
+    SAVE="$ROOT/data/test-adult.db"
+    echo "Adult test world: $SAVE (normal world.db untouched)."
+fi
+java -jar server/target/living-alibi-server-1.16.0.jar --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$SAVE" --living-alibi.test-adult="$TEST_ADULT" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" >data/vigevano-server.log 2>&1 &
 SERVER_PID=$!
 cleanup(){ kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; }
 trap cleanup EXIT

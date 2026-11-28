@@ -32,9 +32,10 @@ public final class GameSession implements AutoCloseable {
     @Autowired
     public GameSession(@Value("${living-alibi.database:data/world.db}") String databasePath,
                        @Value("${living-alibi.population:240}") int population,
-                       @Value("${living-alibi.persistent-world:false}") boolean persistentWorld)
+                       @Value("${living-alibi.persistent-world:false}") boolean persistentWorld,
+                       @Value("${living-alibi.test-adult:false}") boolean testAdult)
             throws Exception {
-        this(Path.of(databasePath),population,true,persistentWorld,true);
+        this(Path.of(databasePath),population,!testAdult,persistentWorld,!testAdult);
     }
 
     // Small deterministic fixtures remain available to existing regression tests.

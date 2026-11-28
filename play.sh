@@ -23,6 +23,7 @@ Usage:
   bash play.sh --map           Open the central real-map world.
   bash play.sh --wide --preview-only  Explore without changing the save.
   bash play.sh --wide --refresh       Refresh cached geographic data.
+  bash play.sh --wide --test-adult    Separate adult test world; skips initial birth.
   bash play.sh --check         Check required installed programs.
   bash play.sh --server-only   Build and run the persistent private Spring server.
   bash play.sh --client-only   Open Godot against an existing server or SSH tunnel.
