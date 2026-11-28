@@ -31,6 +31,13 @@ const ACTIVE_LAMPS=8
 var road_material: Material
 var rail_material: StandardMaterial3D
 var ready_to_walk := false
+var game_menu: Control
+var town_audio: Node3D
+var audio_timer:=0.0
+var audio_car: Variant=null
+var audio_crowd: Variant=null
+const TownSound=preload("res://scripts/TownAudio.gd")
+const GameMenu=preload("res://scripts/GeoGameMenu.gd")
 const RoadGraph=preload("res://scripts/GeoRoadGraph.gd")
 const CityMap=preload("res://scripts/GeoCityMap.gd")
 var roads=RoadGraph.new()
@@ -163,12 +170,21 @@ func _ready() -> void:
     actions_panel=PanelContainer.new()
     canvas.add_child(actions_panel)
     actions_panel.position=Vector2(12,190)
-    actions_panel.custom_minimum_size=Vector2(410,0)
+    actions_panel.custom_minimum_size=Vector2(460,0)
+    var action_style:=StyleBoxFlat.new()
+    action_style.bg_color=Color(0.07,0.12,0.15,0.95)
+    action_style.set_corner_radius_all(10)
+    action_style.content_margin_left=12
+    action_style.content_margin_right=12
+    action_style.content_margin_top=12
+    action_style.content_margin_bottom=12
+    actions_panel.add_theme_stylebox_override("panel",action_style)
     var action_scroll:=ScrollContainer.new()
-    action_scroll.custom_minimum_size=Vector2(410,320)
+    action_scroll.custom_minimum_size=Vector2(460,minf(560,get_viewport().get_visible_rect().size.y*0.55))
     actions_panel.add_child(action_scroll)
     action_list=VBoxContainer.new()
     action_list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    action_list.add_theme_constant_override("separation",7)
     action_scroll.add_child(action_list)
     actions_panel.hide()
     phone_panel=PhonePanel.new()
@@ -207,6 +223,8 @@ func _ready() -> void:
     rider_body.hide()
     drive_audio=DriveSound.new()
     add_child(drive_audio)
+    town_audio=TownSound.new()
+    add_child(town_audio)
     driving_body=Cockpit.new()
     add_child(driving_body)
     driving_body.hide()
@@ -242,6 +260,9 @@ func _ready() -> void:
     city_map.configure(city.get("graph",{}))
     city_map.destination_selected.connect(_select_destination)
     city_map.hide()
+    game_menu=GameMenu.new()
+    canvas.add_child(game_menu)
+    game_menu.requested.connect(_menu_action)
     chunk_size=float(city.get("chunk_size",128))
     land_records=city.get("land",{})
     wall_material=_material(Color("#cbb49b"))
@@ -343,6 +364,11 @@ func _material(color: Color) -> StandardMaterial3D:
 
 func _input(event: InputEvent) -> void:
     if not ready_to_walk:return
+    if game_menu.visible:
+        if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+            _menu_action("resume")
+            get_viewport().set_input_as_handled()
+        return
     if phone_panel.visible:
         if event is InputEventKey and event.pressed and event.keycode in [KEY_P,KEY_ESCAPE]:
             _close_phone()
@@ -431,8 +457,12 @@ func _input(event: InputEvent) -> void:
     if city_map.visible:return
     if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
-    if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+        if driving:return
+        game_menu.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         if driving:
             head.rotation.y=clampf(head.rotation.y-event.relative.x*0.0025,-1.0,1.0)
@@ -440,6 +470,60 @@ func _input(event: InputEvent) -> void:
         else:
             walker.rotate_y(-event.relative.x*0.0025)
             head.rotation.x=clampf(head.rotation.x-event.relative.y*0.0025,-1.45,1.45)
+
+func _menu_action(action: String) -> void:
+    game_menu.hide()
+    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+    match action:
+        "map":
+            if room.is_empty():
+                city_map.show()
+                Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+                city_map.queue_redraw()
+        "identity":
+            if residents.connected:_open_identity()
+        "actions":
+            if residents.connected:_open_actions()
+        "phone":
+            if residents.connected:
+                phone_panel.open_phone(residents.world)
+                Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        "quit":get_tree().quit()
+
+func _update_ambience(delta: float) -> void:
+    audio_timer-=delta
+    if audio_timer<=0.0:
+        audio_timer=0.5
+        audio_car=null
+        audio_crowd=null
+        var car_distance:=28.0
+        var crowd_distance:=10.0
+        for node in commute_models.values():
+            var distance: float=walker.position.distance_to(node.position)
+            if distance<car_distance:
+                car_distance=distance
+                audio_car=node.position
+        for actor in traffic.actors:
+            var node: Node3D=actor["node"]
+            if not is_instance_valid(node):continue
+            var distance:=walker.position.distance_to(node.position)
+            if actor["mode"]=="drive" and distance<car_distance:
+                car_distance=distance
+                audio_car=node.position
+            elif actor["mode"]=="walk" and distance<crowd_distance:
+                crowd_distance=distance
+                audio_crowd=node.position
+        for record in residents.people.values():
+            var node: Node3D=record["node"]
+            var distance:=walker.position.distance_to(node.position)
+            if distance<crowd_distance:
+                crowd_distance=distance
+                audio_crowd=node.position
+    var outside:=room.is_empty()
+    var at:=walker.position
+    var nature: Variant=at+Vector3(5,0,5) if outside else null
+    town_audio.update_scene(delta,at,not outside,residents.world,null,audio_car,audio_crowd,nature,Vector3.ZERO)
+    town_audio.update_local(0.0,false,not outside,at,residents.world,null,nature)
 
 func _physics_process(delta: float) -> void:
     if not ready_to_walk:return
@@ -468,6 +552,7 @@ func _physics_process(delta: float) -> void:
     impact_flash=maxf(0.0,impact_flash-delta*2.0)
     impact_overlay.color=Color(0.8,0.15,0.05,impact_flash*0.32)
     residents.update_residents(Vector2(walker.position.x,walker.position.z),delta)
+    _update_ambience(delta)
     precipitation.update_weather(residents.world.get("weather",{}),walker.position,not room.is_empty(),delta)
     if phone_panel.visible:phone_panel.refresh(residents.world,residents.last_message,residents.action_pending)
     var life: Dictionary=residents.world.get("life",{})
@@ -485,7 +570,7 @@ func _physics_process(delta: float) -> void:
         head.position=Vector3(0,0.55,0.32) if not driving_light.is_empty() else (Vector3(-0.48,1.05,0.28) if driving_bus or driving_truck else Vector3(-0.33,0.30,0.20))
         _drive_frame(delta)
         return
-    movement_notice=Movement.block_reason(city_map.visible,chat.visible,actions_panel.visible,phone_panel.visible,shared_mode,residents.has_snapshot,residents.world)
+    movement_notice="Menu open / Menu aperto · Esc" if game_menu.visible else Movement.block_reason(city_map.visible,chat.visible,actions_panel.visible,phone_panel.visible,shared_mode,residents.has_snapshot,residents.world)
     if not movement_notice.is_empty():
         walker.velocity.x=0
         walker.velocity.z=0
@@ -519,7 +604,12 @@ func _physics_process(delta: float) -> void:
     elif not cycling and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
     else:walker.velocity.y=0
     var before:=walker.position
+    var was_grounded:=walker.is_on_floor()
     walker.move_and_slide()
+    var moved:=Vector2(before.x,before.z).distance_to(Vector2(walker.position.x,walker.position.z))
+    var surface: String="wood" if not room.is_empty() else ("asphalt" if not street_name.is_empty() else "grass")
+    town_audio.footstep(moved,surface,Input.is_physical_key_pressed(KEY_SHIFT),walker.is_on_floor(),not cycling)
+    if not was_grounded and walker.is_on_floor():town_audio.play_effect("landing")
     if direction.length_squared()>0.01 and Vector2(before.x,before.z).distance_to(Vector2(walker.position.x,walker.position.z))<0.005:
         blocked_seconds+=delta
         if blocked_seconds>0.7:movement_notice="Obstacle / Ostacolo · try another direction / cambia direzione"
@@ -591,7 +681,7 @@ func _update_navigation() -> void:
         if is_instance_valid(interior_node):
             interior_node.update_work_board(residents.world.get("work",{}))
             interior_node.update_fire_board(residents.world.get("fireService",{}))
-        hud.text=str(room.get("label",""))+" · INTERIOR / INTERNO\nWASD · E near exit · T talk · F actions · P phone\nDay %s · %02d:%02d · inside %s · €%s" % [residents.day,int(residents.minute/60),residents.minute%60,residents.people.size(),residents.world.get("money",0)]
+        hud.text=str(room.get("label",""))+" · INTERIOR / INTERNO\nWASD · E near exit · T talk · F actions · P phone · Esc menu\nDay %s · %02d:%02d · inside %s · €%s" % [residents.day,int(residents.minute/60),residents.minute%60,residents.people.size(),residents.world.get("money",0)]
         if bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"
         if _near_office_computer() and _has_office_workspace():hud.text+="\nBorgo Digital · E: use computer"
         if not movement_notice.is_empty():hud.text+="\n"+movement_notice
@@ -611,7 +701,7 @@ func _update_navigation() -> void:
         else:
             route_status="Walking route: %.0f m along streets" % RoadGraph.length(path)
     city_map.queue_redraw()
-    hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc cursor | chunks %s/9" % chunks.size()
+    hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc menu | chunks %s/9" % chunks.size()
     hud.text+="\nPosition / Posizione: %.0f, %.0f · Centro: %.0f m · M: map / mappa" % [pos.x,pos.y,pos.length()]
     if not movement_notice.is_empty():hud.text+="\n"+movement_notice
     if shared_mode and not residents.connected:hud.text+="\nReconnecting / Riconnessione..."
@@ -1069,6 +1159,8 @@ func _open_actions(work_only: bool=false) -> void:
         action_list.remove_child(child)
         child.queue_free()
     var title:=Label.new()
+    title.add_theme_font_size_override("font_size",22)
+    title.modulate=Color("#f1d8a2")
     title.text="Office computer / Computer ufficio" if work_only else ("Life / Vita" if bool(residents.world.get("rebirth",false)) else "Actions / Azioni")
     action_list.add_child(title)
     var info:=Label.new()
@@ -1223,6 +1315,8 @@ func _perform_action(id: String) -> void:
     residents.perform(id,Vector2(walker.position.x,walker.position.z))
 
 func _change_interior(next_room: Dictionary) -> void:
+    if is_instance_valid(town_audio):town_audio.play_effect("door")
+    audio_timer=0.0
     if is_instance_valid(interior_node):
         remove_child(interior_node)
         interior_node.queue_free()
