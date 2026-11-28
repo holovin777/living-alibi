@@ -111,6 +111,9 @@ var interior_node: Node3D
 var room: Dictionary={}
 var room_exit:=Vector2.ZERO
 var safe_spawn_pending:=false
+var leaving_building:=false
+var exterior_doors: Dictionary={}
+const DoorPlacement=preload("res://scripts/GeoDoorPlacement.gd")
 var safe_spawn_origin:=Vector2.ZERO
 var linked_age:=-1
 
@@ -846,9 +849,13 @@ func _update_navigation() -> void:
         if str(justice.get("status",""))=="REPORTED":hud.text+="\nPolice report · possible detention in %s game min" % justice.get("minutesRemaining",0)
         _sync_parked_vehicle(parked_bike,world.get("parkedBicycle"),pos,Vector3(-2,0.05,0))
         if not nearest.is_empty():
-            district_sign.position=Vector3(float(nearest["x"]),2.5,float(nearest["z"]))
-            district_sign.text=str(nearest.get("label",""))+" · E"
-            district_sign.show()
+            var marker:=Vector2(float(nearest["x"]),float(nearest["z"]))
+            var door: Dictionary=exterior_doors.get(str(nearest["id"]),{})
+            if not door.is_empty():marker=door["door"]+door["normal"]*0.12
+            district_sign.position=Vector3(marker.x,2.45,marker.y)
+            district_sign.pixel_size=0.0045
+            district_sign.text=str(nearest.get("label",""))+(" · E" if bool(world.get("canEnter",false)) else "")
+            district_sign.visible=marker.distance_to(pos)<=24.0
     elif shared_mode:
         district_sign.hide()
         owned_car.hide()
@@ -1349,6 +1356,7 @@ func _change_interior(next_room: Dictionary) -> void:
         remove_child(interior_node)
         interior_node.queue_free()
         interior_node=null
+    var was_inside:=not room.is_empty()
     room=next_room
     walker.velocity=Vector3.ZERO
     if not room.is_empty():
@@ -1379,6 +1387,7 @@ func _change_interior(next_room: Dictionary) -> void:
         var place: Dictionary=residents.world.get("playerDistrict",{})
         if not place.is_empty():room_exit=Vector2(float(place["x"]),float(place["z"]))
         _schedule_street_spawn(room_exit)
+        leaving_building=was_inside
         actions_panel.hide()
         city_map.hide()
         chat.hide()
@@ -1392,6 +1401,7 @@ func _sync_spawn(point: Vector2) -> void:
 
 func _schedule_street_spawn(point: Vector2) -> void:
     safe_spawn_origin=point
+    leaving_building=false
     safe_spawn_pending=true
     walker.position=Vector3(point.x,1.05,point.y)
     walker.velocity=Vector3.ZERO
@@ -1407,7 +1417,38 @@ func _resolve_street_spawn() -> void:
     query.shape=capsule
     query.exclude=[walker.get_rid()]
     query.collision_mask=walker.collision_mask
-    var candidates: Array[Vector2]=[safe_spawn_origin]
+    var vehicles: Array[Vector2]=[]
+    for key in ["civilianCar","parkedCar","parkedBus","parkedTruck","parkedScooter","parkedMotorcycle","ownedScooter","ownedMotorcycle"]:
+        var record=residents.world.get(key)
+        if record is Dictionary:
+            var parked:=Vector2(float(record["x"]),float(record["z"]))
+            if key=="parkedCar":parked.x+=2.5
+            vehicles.append(parked)
+    var doors: Array[Dictionary]=[]
+    if leaving_building:
+        var buildings: Array=[]
+        for key in chunks:
+            buildings.append_array(city["chunks"][key].get("buildings",[]))
+        doors=DoorPlacement.candidates(buildings,safe_spawn_origin)
+        var district: Dictionary=residents.world.get("playerDistrict",{})
+        for door in doors:
+            var spawn: Vector2=door["spawn"]
+            if not DoorPlacement.clear_of_vehicles(spawn,vehicles):continue
+            var at:=Vector3(spawn.x,1.05,spawn.y)
+            query.transform=Transform3D(Basis.IDENTITY,at)
+            if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():continue
+            walker.position=at
+            var normal: Vector2=door["normal"]
+            walker.rotation.y=atan2(-normal.x,-normal.y)
+            head.rotation=Vector3.ZERO
+            walker.velocity=Vector3.ZERO
+            if not district.is_empty():exterior_doors[str(district["id"])]=door
+            leaving_building=false
+            residents.last_message="Outside building / Fuori dall’edificio"
+            _stream()
+            _update_navigation()
+            return
+    var candidates: Array[Vector2]=[] if leaving_building else [safe_spawn_origin]
     for ring in range(1,21):
         for step in range(16):
             var angle:=TAU*float(step)/16.0
@@ -1415,13 +1456,18 @@ func _resolve_street_spawn() -> void:
     var road_id:=roads.nearest(safe_spawn_origin)
     if road_id>=0:candidates.append(roads.coordinates[road_id])
     for candidate in candidates:
+        if not DoorPlacement.clear_of_vehicles(candidate,vehicles):continue
         var at:=Vector3(candidate.x,1.05,candidate.y)
         query.transform=Transform3D(Basis.IDENTITY,at)
         if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
             walker.position=at
             walker.velocity=Vector3.ZERO
+            if leaving_building:
+                residents.last_message="Outside · entrance not mapped / Esterno · ingresso non mappato"
+                leaving_building=false
             _stream()
             return
+    leaving_building=false
     hud.text+="\nNo clear exit nearby / Nessuna uscita libera"
 
 func _close_dialogue() -> void:
