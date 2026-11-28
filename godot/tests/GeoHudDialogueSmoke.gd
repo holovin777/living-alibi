@@ -1,0 +1,28 @@
+extends SceneTree
+func _initialize() -> void:
+    call_deferred("_check")
+func _check() -> void:
+    var hud=preload("res://scripts/GeoHUD.gd").new()
+    root.add_child(hud)
+    hud.refresh({"health":96,"hunger":46,"thirst":64,"fatigue":32,"hygiene":80},"Centro","T: talk","",true)
+    if hud.bars["health"].value!=96 or hud.bars["thirst"].value!=64:
+        push_error("HUD does not reflect Java values");quit(1);return
+    var chat=preload("res://scripts/GeoDialogue.gd").new()
+    root.add_child(chat)
+    chat.open_for("one")
+    chat.add_line("Hello")
+    chat.reply("Ciao",true)
+    chat.open_for("two")
+    if not chat.log_view.text.is_empty():
+        push_error("Conversation leaked between NPCs");quit(1);return
+    chat.open_for("one")
+    if not chat.log_view.text.contains("Ciao"):
+        push_error("Conversation history missing");quit(1);return
+    var traffic=preload("res://scripts/GeoTraffic.gd").new()
+    root.add_child(traffic)
+    var person=traffic._person({},"test")
+    traffic.add_child(person)
+    if not person.has_node("Mouth") or not person.has_node("LegL") or not person.has_node("ArmR"):
+        push_error("Character animation nodes missing");quit(1);return
+    print("GeoHudDialogueSmoke: ALL CHECKS PASSED")
+    quit(0)

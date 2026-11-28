@@ -31,6 +31,10 @@ var conversation_remaining:=0.0
 var driving: Dictionary={}
 var driving_request:=false
 signal drive_pose(pose: Dictionary)
+signal dialogue_reply(message: String, ok: bool)
+var speech_request:=false
+var speaking_id:=""
+var speaking_remaining:=0.0
 
 func configure(source: Node3D, use_server: bool) -> void:
     traffic=source
@@ -48,6 +52,7 @@ func configure(source: Node3D, use_server: bool) -> void:
 func update_residents(pos: Vector2,delta: float) -> void:
     if not enabled:return
     elapsed+=delta
+    speaking_remaining=maxf(0.0,speaking_remaining-delta)
     conversation_remaining=maxf(0.0,conversation_remaining-delta)
     if conversation_remaining<=0.0:conversation_id=""
     _update_remark(pos,delta)
@@ -93,6 +98,10 @@ func update_residents(pos: Vector2,delta: float) -> void:
             leg_r.rotation.x=0
             left.rotation.x=0
             right.rotation.x=0
+        var mouth:=node.get_node_or_null("Mouth") as Node3D
+        var speaking:=id==speaking_id and speaking_remaining>0.0
+        if mouth!=null:mouth.scale.y=1.0+absf(sin(float(record["phase"])*4.0))*1.4 if speaking else 1.0
+        if speaking and id==conversation_id:right.rotation.x=-0.25+wave*0.18
 
 func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
@@ -240,7 +249,7 @@ func nearby_talker(pos: Vector2,available_only: bool=true) -> String:
 
 func begin_conversation(id: String) -> void:
     conversation_id=id
-    conversation_remaining=20.0
+    conversation_remaining=45.0
 
 func end_conversation() -> void:
     conversation_id=""
@@ -249,11 +258,13 @@ func end_conversation() -> void:
 func speak(id: String,message: String,pos: Vector2) -> void:
     _action("speak",{"id":id,"message":message,"language":"it","x":pos.x,"z":pos.y})
     if action_pending:
-        conversation_remaining=30.0
+        speech_request=true
+        conversation_remaining=35.0
         last_message="Waiting for reply / In attesa di risposta..."
     else:
         end_conversation()
         last_message="Conversation unavailable; try again / Riprova."
+        dialogue_reply.emit(last_message,false)
 
 func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
     if not connected or action_pending:return
@@ -275,7 +286,8 @@ func _action(endpoint: String,data: Dictionary) -> void:
 
 func _action_received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     action_pending=false
-    end_conversation()
+    var was_speech:=speech_request
+    speech_request=false
     var parsed=JSON.parse_string(body.get_string_from_utf8())
     if driving_request:
         driving_request=false
@@ -288,6 +300,14 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         var arrival: Dictionary=parsed["arrival"]
         first_snapshot.emit(Vector2(float(arrival["x"]),float(arrival["z"])))
     last_message=str(parsed.get("message","Action failed")) if result==HTTPRequest.RESULT_SUCCESS and parsed is Dictionary else "Java action failed"
+    if was_speech:
+        var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200
+        if ok and not conversation_id.is_empty():
+            speaking_id=conversation_id
+            speaking_remaining=clampf(float(last_message.length())/18.0,1.0,10.0)
+            conversation_remaining=45.0
+        elif not ok:end_conversation()
+        dialogue_reply.emit(last_message,ok)
     elapsed=1.0
 
 func _offline() -> void:

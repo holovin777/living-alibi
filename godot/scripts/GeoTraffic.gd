@@ -304,6 +304,24 @@ func _bus() -> Node3D:
         _box(root,Vector3(0.32,0.18,0.07),Vector3(x*0.74,0.83,3.78),Color("#ac342d"))
     return root
 
+var rounded_meshes: Dictionary={}
+func _rounded(parent: Node3D,dimensions: Vector3,at: Vector3,color: Color) -> MeshInstance3D:
+    # Shared low-poly ellipsoid geometry, material instances are shared too.
+    if not rounded_meshes.has("body"):
+        var sphere:=SphereMesh.new()
+        sphere.radial_segments=10
+        sphere.rings=5
+        sphere.radius=0.5
+        sphere.height=1.0
+        rounded_meshes["body"]=sphere
+    var part:=MeshInstance3D.new()
+    part.mesh=rounded_meshes["body"]
+    part.scale=dimensions
+    part.position=at
+    part.material_override=_mat(color)
+    parent.add_child(part)
+    return part
+
 func _person(profile: Dictionary={},identity: String="") -> Node3D:
     var root:=Node3D.new()
     var skins := [Color("#8e5a41"),Color("#b9845f"),Color("#c69574"),Color("#d8aa87"),Color("#edc4a6")]
@@ -315,23 +333,38 @@ func _person(profile: Dictionary={},identity: String="") -> Node3D:
     var face:=float(profile.get("face",100))/100.0
     var nose:=float(profile.get("nose",100))/100.0
     var shirt_index:=rng.randi_range(0,shirts.size()-1) if identity.is_empty() else posmod(identity.hash(),shirts.size())
-    _box(root,Vector3(0.40,0.58,0.24),Vector3(0,1.06,0),shirts[shirt_index])
-    _box(root,Vector3(0.25*face,0.27,0.23),Vector3(0,1.49,0),skin)
-    if not profile.is_empty():
-        var top:=_box(root,Vector3(0.26*face,0.075,0.24),Vector3(0,1.63,0),hair)
-        top.name="Hair"
-        top.set_meta("base_color",hair)
-        for side in [-1.0,1.0]:
-            _box(root,Vector3(0.027,0.021,0.012),Vector3(side*0.059*face,1.52,-0.119),eye)
-        _box(root,Vector3(0.034,0.048,0.035*nose),Vector3(0,1.478,-0.127),skin)
-    for x in [-0.14,0.14]:
-        var leg:=_box(root,Vector3(0.15,0.67,0.19),Vector3(x,0.43,0),Color("#3d454c"))
-        leg.name="LegL" if x<0 else "LegR"
+    var shirt: Color=shirts[shirt_index]
+    var trousers:=Color("#3d454c").lerp(Color("#716452"),float(posmod(identity.hash(),5))/10.0)
+    _rounded(root,Vector3(0.43,0.60,0.26),Vector3(0,1.08,0),shirt)
+    _rounded(root,Vector3(0.33,0.27,0.24),Vector3(0,0.83,0),trousers)
+    _rounded(root,Vector3(0.13,0.18,0.13),Vector3(0,1.37,0),skin)
+    _rounded(root,Vector3(0.235*face,0.30,0.225),Vector3(0,1.53,0),skin)
+    var top:=_rounded(root,Vector3(0.245*face,0.18,0.235),Vector3(0,1.62,0.014),hair)
+    top.name="Hair"
+    top.set_meta("base_color",hair)
+    for side in [-1.0,1.0]:
+        _rounded(root,Vector3(0.055,0.095,0.055),Vector3(side*0.113*face,1.52,0),skin)
+        _rounded(root,Vector3(0.037,0.024,0.016),Vector3(side*0.052*face,1.55,-0.097),Color("#e9dfd4"))
+        _rounded(root,Vector3(0.016,0.018,0.010),Vector3(side*0.052*face,1.55,-0.109),eye)
+        _rounded(root,Vector3(0.040,0.014,0.012),Vector3(side*0.052*face,1.58,-0.096),hair)
+    _rounded(root,Vector3(0.038,0.062,0.042*nose),Vector3(0,1.515,-0.108),skin)
+    var mouth:=_rounded(root,Vector3(0.057,0.013,0.014),Vector3(0,1.465,-0.102),skin.darkened(0.43))
+    mouth.name="Mouth"
+    for side in [-1.0,1.0]:
+        var leg:=Node3D.new()
+        leg.name="LegL" if side<0 else "LegR"
+        leg.position=Vector3(side*0.105,0.78,0)
+        root.add_child(leg)
+        _rounded(leg,Vector3(0.17,0.45,0.19),Vector3(0,-0.20,0),trousers)
+        _rounded(leg,Vector3(0.14,0.40,0.15),Vector3(0,-0.52,0),trousers)
+        _rounded(leg,Vector3(0.15,0.13,0.29),Vector3(0,-0.715,-0.052),Color("#292c2d"))
         var arm:=Node3D.new()
-        arm.name="ArmL" if x<0 else "ArmR"
-        arm.position=Vector3(x*2.0,1.29,0)
+        arm.name="ArmL" if side<0 else "ArmR"
+        arm.position=Vector3(side*0.23,1.28,0)
         root.add_child(arm)
-        _box(arm,Vector3(0.13,0.52,0.16),Vector3(0,-0.26,0),skin)
+        _rounded(arm,Vector3(0.15,0.26,0.16),Vector3(0,-0.10,0),shirt)
+        _rounded(arm,Vector3(0.12,0.27,0.13),Vector3(0,-0.30,0),skin)
+        _rounded(arm,Vector3(0.10,0.14,0.09),Vector3(0,-0.46,0),skin)
     return root
 
 func count(mode: String) -> int:

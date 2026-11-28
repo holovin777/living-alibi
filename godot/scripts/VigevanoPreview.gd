@@ -54,7 +54,10 @@ const Traffic=preload("res://scripts/GeoTraffic.gd")
 var traffic: Node3D
 const Residents=preload("res://scripts/GeoResidents.gd")
 var residents: Node3D
-var chat: LineEdit
+var chat: PanelContainer
+var status_hud: Control
+const StatusHUD=preload("res://scripts/GeoHUD.gd")
+const Dialogue=preload("res://scripts/GeoDialogue.gd")
 var chat_target:=""
 var shared_mode:=false
 var district_sign: Label3D
@@ -159,17 +162,17 @@ func _ready() -> void:
     district_sign.modulate=Color("#f2d38a")
     district_sign.hide()
     add_child(district_sign)
-    chat=LineEdit.new()
+    status_hud=StatusHUD.new()
+    canvas.add_child(status_hud)
+    hud.hide()
+    chat=Dialogue.new()
     canvas.add_child(chat)
-    chat.position=Vector2(12,145)
-    chat.custom_minimum_size=Vector2(430,36)
-    chat.placeholder_text="Scrivi / Write a message, then Enter"
-    chat.max_length=400
     chat.text_submitted.connect(_send_chat)
-    chat.hide()
+    chat.closed.connect(_close_dialogue)
+    residents.dialogue_reply.connect(_dialogue_reply)
     actions_panel=PanelContainer.new()
     canvas.add_child(actions_panel)
-    actions_panel.position=Vector2(12,190)
+    actions_panel.position=Vector2(310,28)
     actions_panel.custom_minimum_size=Vector2(460,0)
     var action_style:=StyleBoxFlat.new()
     action_style.bg_color=Color(0.07,0.12,0.15,0.95)
@@ -364,6 +367,10 @@ func _material(color: Color) -> StandardMaterial3D:
 
 func _input(event: InputEvent) -> void:
     if not ready_to_walk:return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F3:
+        hud.visible=not hud.visible
+        status_hud.visible=not hud.visible
+        return
     if game_menu.visible:
         if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
             _menu_action("resume")
@@ -384,9 +391,7 @@ func _input(event: InputEvent) -> void:
         return
     if chat.visible:
         if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
-            chat.hide()
-            residents.end_conversation()
-            Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+            _close_dialogue()
             get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and not event.echo and not city_map.visible:
@@ -447,10 +452,8 @@ func _input(event: InputEvent) -> void:
                 residents.last_message="Wait for the current reply / Attendi la risposta."
             elif not chat_target.is_empty():
                 residents.begin_conversation(chat_target)
-                chat.clear()
-                chat.show()
+                chat.open_for(chat_target)
                 Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-                chat.grab_focus()
                 residents.last_message="Speak now / Parla ora · Enter to send · Esc to leave"
             elif not residents.nearby_talker(pos,false).is_empty():
                 residents.last_message="This person is busy or traveling / Persona occupata o in viaggio. Try another person."
@@ -564,11 +567,9 @@ func _physics_process(delta: float) -> void:
     impact_flash=maxf(0.0,impact_flash-delta*2.0)
     impact_overlay.color=Color(0.8,0.15,0.05,impact_flash*0.32)
     residents.update_residents(Vector2(walker.position.x,walker.position.z),delta)
-    if chat.visible and (residents.conversation_id.is_empty() or not residents.people.has(chat_target) or not bool(residents.people[chat_target].get("talkable",false))):
-        chat.hide()
+    if chat.visible and chat.input.editable and not residents.action_pending and (residents.conversation_id.is_empty() or not residents.people.has(chat_target) or not bool(residents.people[chat_target].get("talkable",false))):
         residents.end_conversation()
-        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
-        residents.last_message="They had to leave / Dovevano andare. Try again."
+        chat.finish("They had to leave / Dovevano andare · Esc")
     _update_ambience(delta)
     precipitation.update_weather(residents.world.get("weather",{}),walker.position,not room.is_empty(),delta)
     if phone_panel.visible:phone_panel.refresh(residents.world,residents.last_message,residents.action_pending)
@@ -697,6 +698,11 @@ func _update_navigation() -> void:
     var talk_hint: String=""
     if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
+    var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
+    if bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter / Entra"
+    if not movement_notice.is_empty():hint=movement_notice
+    var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
+    status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
         if is_instance_valid(interior_node):
             interior_node.update_work_board(residents.world.get("work",{}))
@@ -1418,12 +1424,22 @@ func _resolve_street_spawn() -> void:
             return
     hud.text+="\nNo clear exit nearby / Nessuna uscita libera"
 
-func _send_chat(message: String) -> void:
+func _close_dialogue() -> void:
     chat.hide()
+    residents.end_conversation()
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
-    if not message.strip_edges().is_empty():
-        residents.speak(chat_target,message,Vector2(walker.position.x,walker.position.z))
-    else:residents.end_conversation()
+
+func _dialogue_reply(message: String, ok: bool) -> void:
+    if not chat.visible:return
+    chat.reply(message,ok)
+    if not ok:chat.finish("Esc: close / Chiudi")
+
+func _send_chat(message: String) -> void:
+    if message.strip_edges().is_empty() or residents.action_pending:return
+    chat.add_line("You / Tu: "+message)
+    chat.input.clear()
+    chat.set_waiting(true)
+    residents.speak(chat_target,message,Vector2(walker.position.x,walker.position.z))
 
 func _update_daylight() -> void:
     if not is_instance_valid(daylight) or sky_environment==null:return
