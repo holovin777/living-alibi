@@ -100,7 +100,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
             right.rotation.x=0
         var mouth:=node.get_node_or_null("Mouth") as Node3D
         var speaking:=id==speaking_id and speaking_remaining>0.0
-        if mouth!=null:mouth.scale.y=1.0+absf(sin(float(record["phase"])*4.0))*1.4 if speaking else 1.0
+        if mouth!=null:mouth.scale.y=0.013*(1.0+absf(sin(float(record["phase"])*4.0))*1.4) if speaking else 0.013
         if speaking and id==conversation_id:right.rotation.x=-0.25+wave*0.18
 
 func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
