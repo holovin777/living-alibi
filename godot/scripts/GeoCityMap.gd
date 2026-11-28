@@ -3,6 +3,8 @@ signal destination_selected(point: Vector2)
 var lines := PackedVector2Array()
 var route := PackedVector2Array()
 var player := Vector2.ZERO
+var district: Dictionary={}
+var heading:=0.0
 var min_point := Vector2.ZERO
 var max_point := Vector2.ONE
 var scale_factor := 1.0
@@ -47,9 +49,19 @@ func _draw() -> void:
         for p in route:path.append(_screen(p))
         draw_polyline(path,Color("#e9c45f"),3.5,true)
         draw_circle(path[-1],5,Color("#e9c45f"))
+    var font:=ThemeDB.fallback_font
+    var center:=_screen(Vector2.ZERO)
+    draw_circle(center,5,Color("#e9c45f"))
+    draw_string(font,center+Vector2(9,-9),"Centro",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#f4e4b8"))
+    if not district.is_empty():
+        var at:=_screen(Vector2(float(district.get("x",0)),float(district.get("z",0))))
+        draw_circle(at,5,Color("#e5a77e"))
+        draw_string(font,at+Vector2(9,18),str(district.get("label","")),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#f5d5b9"))
     draw_circle(_screen(player),6,Color("#6bd4f0"))
     draw_arc(_screen(player),8,0,TAU,24,Color.WHITE,1.2,true)
-    var font:=ThemeDB.fallback_font
+    var facing:=Vector2(-sin(heading),-cos(heading))
+    draw_line(_screen(player),_screen(player)+facing*16,Color.WHITE,2.0,true)
+    draw_string(font,_screen(player)+Vector2(12,-12),"You / Tu",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#6bd4f0"))
     draw_string(font,Vector2(12,23),"VIGEVANO · click a street for a walking route",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
     draw_string(font,Vector2(12,size.y-12),"M / Esc: close · © OpenStreetMap contributors",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
 

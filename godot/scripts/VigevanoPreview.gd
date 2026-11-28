@@ -572,7 +572,8 @@ func _sync_entrance_signs(entrances: Array,pos: Vector2) -> void:
             add_child(sign)
             entrance_signs[id]=sign
         var label: Label3D=entrance_signs[id]
-        label.position=Vector3(at.x,1.7+0.42*(int(id)-1),at.y)
+        label.position=Vector3(at.x,2.7+0.6*(int(id)-1),at.y)
+        label.pixel_size=0.0045
         label.text=str(door.get("label",""))+" · CITOFONO / INTERCOM"
         if at.distance_to(pos)<=4:label.text+=" · F"
     for id in entrance_signs.keys():
@@ -598,6 +599,8 @@ func _update_navigation() -> void:
         if not residents.last_message.is_empty():hud.text+="\n"+residents.last_message
         return
     city_map.player=pos
+    city_map.heading=walker.rotation.y
+    city_map.district=residents.world.get("playerDistrict",{})
     street_name=roads.street(pos)
     route_status=""
     if has_destination:
@@ -609,7 +612,7 @@ func _update_navigation() -> void:
             route_status="Walking route: %.0f m along streets" % RoadGraph.length(path)
     city_map.queue_redraw()
     hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc cursor | chunks %s/9" % chunks.size()
-    hud.text+="\nPosition / Posizione: %.0f, %.0f · M: map / mappa" % [pos.x,pos.y]
+    hud.text+="\nPosition / Posizione: %.0f, %.0f · Centro: %.0f m · M: map / mappa" % [pos.x,pos.y,pos.length()]
     if not movement_notice.is_empty():hud.text+="\n"+movement_notice
     if shared_mode and not residents.connected:hud.text+="\nReconnecting / Riconnessione..."
     if residents.connected:

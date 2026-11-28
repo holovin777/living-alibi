@@ -5,6 +5,20 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoProjectionTest {
     @TempDir Path folder;
+    @Test void coreDistrictsDoNotFollowRuralMapBounds()throws Exception{
+        var graph=folder.resolve("wide.tsv");
+        var rows=new StringBuilder("N\tcenter\t0\t0\nN\tnorth\t-220\t-250\nN\tsouth\t-220\t250\nN\tfar\t-3700\t-2460\nE\tcenter\tnorth\nE\tcenter\tsouth\nE\tnorth\tfar\n");
+        for(int i=0;i<12;i++){
+            rows.append("B\tn").append(i).append("\tnorth\n");
+            rows.append("B\ts").append(i).append("\tsouth\n");
+            rows.append("B\tc").append(i).append("\tcenter\n");
+        }
+        Files.writeString(graph,rows);
+        var map=new GeoProjection(graph);
+        assertEquals(new GeoProjection.Point(0,0),map.point(TownLife.Place.CENTRO));
+        assertTrue(map.point(TownLife.Place.NORTH_RESIDENCES).distance(new GeoProjection.Point(0,0))<600);
+        assertTrue(map.point(TownLife.Place.SOUTH_RESIDENCES).distance(new GeoProjection.Point(0,0))<600);
+    }
     @Test void intercomsUseLocalPublicApproachPoints()throws Exception{
         var graph=folder.resolve("entrances.tsv");
         Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nN\t3\t100\t100\nE\t1\t2\nE\t2\t3\n");

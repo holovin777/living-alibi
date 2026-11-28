@@ -118,6 +118,8 @@ final class GeoProjection {
     final Map<String,Optional<Route>> motorRoutes=new LinkedHashMap<>(128,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<String,Optional<Route>> e){return size()>512;}
     };
+    private record Grid(int x,int z){}
+    private static Grid grid(Point p){return new Grid((int)Math.floor(p.x/100),(int)Math.floor(p.z/100));}
     GeoProjection(Path graph)throws IOException{
         var rows=Files.readAllLines(graph);
         for(String row:rows){
@@ -137,6 +139,14 @@ final class GeoProjection {
                 edges.get(p[1]).add(p[2]);edges.get(p[2]).add(p[1]);
             }
         }
+        // The exporter already provides building-to-road links. Use these to
+        // distinguish built-up streets from isolated rural tracks.
+        var buildings=new HashMap<Grid,Integer>();
+        for(String row:rows){
+            String[] p=row.split("\\t");
+            if(p.length>=3&&p[0].equals("B")&&nodes.containsKey(p[2]))
+                buildings.merge(grid(nodes.get(p[2])),1,Integer::sum);
+        }
         Set<String> largest=largest();
         if(largest.size()<2)throw new IllegalArgumentException("No connected walking network");
         var available=new TreeSet<>(largest);
@@ -146,12 +156,31 @@ final class GeoProjection {
         double maxZ=largest.stream().mapToDouble(id->nodes.get(id).z).max().orElseThrow();
         var places=new ArrayList<>(PlayerLife.publicPlaces());
         places.remove(TownLife.Place.CENTRO);places.add(0,TownLife.Place.CENTRO);
+        // Legacy core cells occupy the first 5x5 slots of a 21x21 fictional
+        // grid. They are NOT the northwest corner of the real geographic map.
+        // Anchor the core around the map origin, before allocating rural blocks.
+        places.sort(Comparator.comparingInt(p->p==TownLife.Place.CENTRO?0:CityExpansionLife.outer(p)?2:1));
+        var urban=new HashSet<String>();
+        for(String id:largest){
+            Grid g=grid(nodes.get(id));int count=0;
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
+                count+=buildings.getOrDefault(new Grid(g.x+x,g.z+z),0);
+            if(count>=8)urban.add(id);
+        }
         for(var p:places){
             var c=CityExpansionLife.cell(p);
-            Point desired=p==TownLife.Place.CENTRO?new Point(0,0):new Point(
+            boolean core=!CityExpansionLife.outer(p);
+            Point desired=core?new Point((c.x()-1)*220.0,(c.y()-1)*250.0):new Point(
                 minX+(maxX-minX)*(c.x()+.5)/CityExpansionLife.WIDTH,
                 minZ+(maxZ-minZ)*(c.y()+.5)/CityExpansionLife.HEIGHT);
             Set<String> candidates=available.isEmpty()?largest:available;
+            boolean housing=p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES;
+            if(housing||core){
+                // Keep real streets and connected routes; only the logical
+                // district anchor moves. Small test graphs may lack B records.
+                var built=candidates.stream().filter(urban::contains).toList();
+                if(!built.isEmpty())candidates=new HashSet<>(built);
+            }
             String id=candidates.stream().min(Comparator.comparingDouble((String n)->nodes.get(n).distance(desired)).thenComparing(n->n)).orElseThrow();
             anchors.put(p,id);available.remove(id);
         }
