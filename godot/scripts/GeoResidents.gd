@@ -90,7 +90,13 @@ func update_residents(pos: Vector2,delta: float) -> void:
                 var gesture:=pow(maxf(0.0,sin(phase*0.27)),4.0)
                 right.rotation.x=-0.42*gesture-wave*0.035
                 left.rotation.x=-0.12*gesture+wave*0.035
-        elif not room.is_empty() and pose!="STAND":
+        elif pose=="EXERCISE" and direction.length()<=0.12:
+            node.rotation.y=float(record.get("heading",0))
+            leg_l.rotation.x=wave*0.13
+            leg_r.rotation.x=-wave*0.13
+            left.rotation.x=-0.85+wave*0.68
+            right.rotation.x=-0.85-wave*0.68
+        elif not room.is_empty() and pose!="STAND" and pose!="EXERCISE":
             node.position=node.position.move_toward(goal,delta*WALK_SPEED)
             node.rotation.y=float(record.get("heading",0))
             leg_l.rotation.x=-1.15 if pose=="STUDY" else 0.0
