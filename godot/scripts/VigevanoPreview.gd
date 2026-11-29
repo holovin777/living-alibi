@@ -1492,9 +1492,10 @@ func _animate_commutes(delta: float) -> void:
         var speed: float=distance/maxf(delta,.001)
         var previous_speed: float=float(car.get_meta("road_speed",speed))
         car.set_meta("road_speed",speed)
-        RollingModels.roll_tree(car,distance)
-        var fx=_traffic_effects(car,str(goal.get("kind","CAR")))
         var turn: float=wrapf(car.rotation.y-old_yaw,-PI,PI)
+        var wheel_steer: float=clampf(atan2(turn*2.65,maxf(distance,.03)),-.48,.48)
+        RollingModels.roll_tree(car,distance,.36,wheel_steer)
+        var fx=_traffic_effects(car,str(goal.get("kind","CAR")))
         var indicator: int=-1 if turn>.025 else (1 if turn<-.025 else 0)
         fx.update_effects(automatic_lights,speed<.1 or previous_speed-speed>delta*3.0,false,indicator,fx.last_condition,room.is_empty())
 
