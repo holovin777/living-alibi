@@ -9,6 +9,8 @@ final class JusticeLife {
     private static int get(TownLife.Town t,String field){return t.industryStocks.getOrDefault(key(t,field),0);}
     private static void put(TownLife.Town t,String field,int value){t.industryStocks.put(key(t,field),value);}
     private static int time(WorldState s){return Math.addExact(Math.multiplyExact(s.day-1,1440),s.minute)+1;}
+    // Fictional prison district; distinct from the municipal office, not a surveyed real prison.
+    static final TownLife.Place PRISON_DISTRICT=TownLife.Place.BORGO_SUD;
     static boolean confined(TownLife.Town t){return get(t,"phase")==2||get(t,"phase")==3;}
     record View(String status,int minutesRemaining,int convictions,int finePaid,int fineOutstanding,int assaults){}
     static View view(TownLife.Town t,WorldState s){
@@ -96,7 +98,11 @@ final class JusticeLife {
                     t.player.place,"custody:"+t.player.incarnation,"A fictional court imposed a prison sentence."));
         } else if(phase==3&&time(s)>=get(t,"until")){
             put(t,"phase",4);put(t,"until",0);
-            if(controlled){linked.activity="FREE_TIME";RebirthLife.holdPublicPlace(t,linked);}
+            t.player.place=PRISON_DISTRICT;t.player.destination=PRISON_DISTRICT;t.player.travelRemaining=0;
+            if(controlled){
+                linked.place=PRISON_DISTRICT;linked.destination=PRISON_DISTRICT;linked.travelRemaining=0;
+                linked.activity="FREE_TIME";RebirthLife.holdPublicPlace(t,linked);RebirthLife.synchronize(t);
+            }
             truth.add(new TownLife.Event(s.day,s.minute,"visitor:"+t.player.incarnation,
                     t.player.place,"custody:"+t.player.incarnation,"The visitor completed the prison sentence."));
         }
