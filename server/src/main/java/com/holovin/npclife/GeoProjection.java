@@ -299,6 +299,28 @@ final class GeoProjection {
         }
         return at;
     }
+    // Multiple commuters can share the same route and tick. Assign distinct
+    // nearby positions in stable identity order, also used by speech validation.
+    void separatePedestrians(List<Actor> actors){
+        actors.sort(Comparator.comparing(Actor::id));
+        var occupied=new ArrayList<Point>();
+        for(int i=0;i<actors.size();i++){
+            var a=actors.get(i);
+            var origin=new Point(a.x(),a.z());
+            Point chosen=null;
+            for(int step=0;step<=120;step++){
+                double angle=step*2.399963229728653;
+                double radius=step==0?0:0.78*Math.sqrt(step);
+                var candidate=new Point(origin.x()+Math.cos(angle)*radius,origin.z()+Math.sin(angle)*radius);
+                if(!freeSpace.clear(candidate,0.35))continue;
+                if(occupied.stream().anyMatch(p->p.distance(candidate)<0.78))continue;
+                chosen=candidate;break;
+            }
+            if(chosen==null)chosen=origin;
+            occupied.add(chosen);
+            actors.set(i,new Actor(a.id(),chosen.x(),chosen.z(),a.activity(),a.talkable(),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()));
+        }
+    }
     static boolean ownHome(TownLife.Town t,WorldState s){
         var p=t.player;
         return p.place==HousingLife.HOUSE_DISTRICT&&p.ownsHouse||
@@ -709,6 +731,7 @@ final class GeoProjection {
         if(fire!=null&&new Point(fire.x(),fire.z()).distance(player)<=220)traffic.put(fire.id(),fire);
         var ambulance=ambulanceVehicle(t,s);
         if(ambulance!=null&&new Point(ambulance.x(),ambulance.z()).distance(player)<=220)traffic.put(ambulance.id(),ambulance);
+        separatePedestrians(nearby);
         nearby.sort(Comparator.comparingDouble((Actor a)->new Point(a.x,a.z).distance(viewer)).thenComparing(Actor::id));
         var nearest=room==null?nearestEntrance(player,rebirth?linked:null):room;
         boolean canEnter=!confined&&point(nearest).distance(player)<=18&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&RebirthLife.linkedAdult(t,linked):p.alive&&p.travelRemaining==0);
