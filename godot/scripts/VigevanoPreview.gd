@@ -97,6 +97,7 @@ var patrol_models: Dictionary={}
 var patrol_goals: Dictionary={}
 var commute_models: Dictionary={}
 var commute_goals: Dictionary={}
+var pending_occupied_car: String=""
 const CommuteMotion=preload("res://scripts/GeoCommuteMotion.gd")
 var commute_motion: Dictionary={}
 var commute_signal_points: Dictionary={}
@@ -461,7 +462,12 @@ func _input(event: InputEvent) -> void:
                 _update_navigation()
                 get_viewport().set_input_as_handled()
                 return
-            if owned_car.visible and walker.position.distance_to(owned_car.position)<5:
+            pending_occupied_car=""
+            var occupied_id: String=_near_occupied_car(pos)
+            if not occupied_id.is_empty():
+                pending_occupied_car=occupied_id
+                residents.drive_command("steal-moving:"+occupied_id,pos)
+            elif owned_car.visible and walker.position.distance_to(owned_car.position)<5:
                 residents.drive_command("start",pos)
             elif own_scooter.visible and walker.position.distance_to(own_scooter.position)<5:
                 residents.drive_command("start-scooter",pos)
@@ -478,7 +484,7 @@ func _input(event: InputEvent) -> void:
             elif civilian_car.visible and walker.position.distance_to(civilian_car.position)<5:
                 residents.drive_command("steal",pos)
             else:
-                residents.last_message="Approach a parked vehicle / Avvicinati a un veicolo parcheggiato."
+                residents.last_message=GeoLang.choose("Approach a resident car or parked vehicle.","Avvicinati a un’auto o a un veicolo parcheggiato.")
                 _update_navigation()
             get_viewport().set_input_as_handled()
             return
@@ -874,6 +880,8 @@ func _update_navigation() -> void:
     var hint: String=talk_hint if not talk_hint.is_empty() else (GeoLang.choose("F: activities","F: attività") if not room.is_empty() else GeoLang.choose("Explore","Esplora"))
     if not room.is_empty() and not bool(residents.world.get("confined",false)):
         hint+=" · "+(GeoLang.choose("E: exit","E: esci") if pos.distance_to(room_exit+Vector2(0,5.6))<=3.0 else GeoLang.choose("Exit at the door","Uscita vicino alla porta"))
+    if room.is_empty() and residents.connected and not driving and not _near_occupied_car(pos).is_empty():
+        hint+=" · "+GeoLang.choose("G: take resident car","G: prendi auto del conducente")
     if str(room.get("id",""))=="HOME":
         var local:=pos-room_exit
         if str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
@@ -1100,6 +1108,14 @@ func _drive_pose(pose: Dictionary) -> void:
         drive_goal=Vector3(float(pose["x"]),1.05,float(pose["z"]))
         drive_heading=float(pose.get("heading",0))
         if not was_driving:
+            if not pending_occupied_car.is_empty() and bool(pose.get("stolen",false)):
+                if commute_models.has(pending_occupied_car):
+                    var taken: Node3D=commute_models[pending_occupied_car]
+                    taken.queue_free()
+                    commute_models.erase(pending_occupied_car)
+                    commute_goals.erase(pending_occupied_car)
+                    commute_motion.erase(pending_occupied_car)
+                pending_occupied_car=""
             requested_turn=0
             walker.rotation.y=drive_heading
             head.rotation=Vector3.ZERO
@@ -1226,6 +1242,25 @@ func _sync_civilian(record,pos: Vector2) -> void:
     civilian_car.rotation.y=float(record.get("heading",0))
 
 const EmergencySound=preload("res://scripts/EmergencyAudio.gd")
+
+func _near_occupied_car(pos: Vector2) -> String:
+    var best: String=""
+    var best_score: float=INF
+    var facing:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
+    for id in commute_models:
+        if not str(id).begins_with("npc-car-"):continue
+        var car: Node3D=commute_models[id]
+        if not car.visible:continue
+        var offset:=Vector2(car.position.x,car.position.z)-pos
+        var distance:=offset.length()
+        if distance>4.5:continue
+        var alignment:=facing.dot(offset.normalized()) if distance>0.1 else 1.0
+        if alignment<0.15:continue
+        var score:=distance+(1.0-alignment)*2.0
+        if score<best_score:
+            best_score=score
+            best=str(id)
+    return best
 
 func _sync_commutes(records: Array) -> void:
     var seen: Dictionary={}
