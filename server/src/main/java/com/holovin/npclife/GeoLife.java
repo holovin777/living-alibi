@@ -24,8 +24,8 @@ final class GeoLife {
                 return List.copyOf(result);
             }
             if(FirstLifeChoice.pending(t)){
-                add(result,"rebirth-first-boy","Boy / Bambino");
-                add(result,"rebirth-first-girl","Girl / Bambina");
+                add(result,"rebirth-first-boy","Male / Maschio");
+                add(result,"rebirth-first-girl","Female / Femmina");
                 return List.copyOf(result);
             }
             if(RebirthLife.randomBirth(t)){
