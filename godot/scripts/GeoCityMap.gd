@@ -9,6 +9,15 @@ var heading:=0.0
 var origin:=Vector2(45.3173,8.8579)
 var landmarks: Array=[]
 var service_landmarks: Array=[]
+var home_location: Dictionary={}
+func home_point() -> Vector2:
+    return Vector2(float(home_location["x"]),float(home_location["z"]))
+func focus_home() -> void:
+    if home_location.is_empty():return
+    following=false
+    center=home_point()
+    zoom=0.0
+    queue_redraw()
 var min_point:=Vector2.ZERO
 var max_point:=Vector2.ONE
 var scale_factor:=1.0
@@ -181,6 +190,19 @@ func _draw() -> void:
         var lateral:=Vector2(-forward.y,forward.x)
         draw_colored_polygon(PackedVector2Array([at+forward*14,at-forward*5+lateral*5,at-forward*5-lateral*5]),Color.WHITE)
         label_boxes.append(Rect2(at-Vector2(17,17),Vector2(34,34)))
+    if not home_location.is_empty():
+        var actual:=_screen(home_point())
+        var inner:=rect.grow(-16)
+        var mark:=actual.clamp(inner.position,inner.end)
+        var color:=Color("#75e4a0")
+        draw_circle(mark,10,Color("#15292b"))
+        draw_colored_polygon(PackedVector2Array([mark+Vector2(-8,-1),mark+Vector2(0,-9),mark+Vector2(8,-1)]),color)
+        draw_rect(Rect2(mark+Vector2(-5,-1),Vector2(10,8)),color)
+        draw_rect(Rect2(mark+Vector2(-1,2),Vector2(3,5)),Color("#15292b"))
+        if not mini:
+            var label_at:=mark+Vector2(14,-7)
+            if label_at.x>rect.end.x-90:label_at.x=mark.x-85
+            _draw_label(label_at,Lang.choose("My home","Casa mia"),rect,color,14)
     for item in service_landmarks:
         var mark:=_screen(_point(item["point"]))
         if not rect.has_point(mark):continue
@@ -216,7 +238,7 @@ func _draw() -> void:
         var latitude:=origin.x-player.y/111132.0
         var longitude:=origin.y+player.x/(111320.0*cos(deg_to_rad(origin.x)))
         draw_string(font,Vector2(12,20),"VIGEVANO · %.6f, %.6f" % [latitude,longitude],HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color.WHITE)
-        draw_string(font,Vector2(12,45),Lang.choose("Wheel: zoom · Drag: move · Click: route · C: center · O: overview","Rotella: zoom · Trascina: sposta · Clic: percorso · C: centra · O: panoramica"),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color.WHITE)
+        draw_string(font,Vector2(12,45),Lang.choose("Wheel: zoom · Drag: move · Click: route · H: home · O: overview","Rotella: zoom · Trascina: sposta · Clic: percorso · H: casa · O: panoramica"),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color.WHITE)
         draw_string(font,Vector2(size.x-235,size.y-10),"© OpenStreetMap contributors",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
     draw_rect(Rect2(Vector2.ZERO,size),Color("#8ca3a6"),false,1.5)
 
@@ -241,7 +263,13 @@ func _gui_input(event: InputEvent) -> void:
                 drag_start=event.position
                 drag_moved=false
             else:
-                if dragging and not drag_moved and _viewport().has_point(event.position):destination_selected.emit(world_at(event.position))
+                if dragging and not drag_moved and _viewport().has_point(event.position):
+                    var target:=world_at(event.position)
+                    if not home_location.is_empty():
+                        var inner:=_viewport().grow(-16)
+                        var mark:=_screen(home_point()).clamp(inner.position,inner.end)
+                        if mark.distance_to(event.position)<=16.0:target=home_point()
+                    destination_selected.emit(target)
                 dragging=false
             accept_event()
     elif event is InputEventMouseMotion and dragging:

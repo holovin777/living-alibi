@@ -115,5 +115,8 @@ func refresh(world: Dictionary, location: String, hint: String, message: String,
         values[key].modulate=Color("#ff9d85") if critical else Color.WHITE
     var controls: String=Lang.choose("WASD · F Actions · I Character · Esc Menu","WASD · F Azioni · I Personaggio · Esc Menu") if bool(world.get("confined",false)) else Lang.choose("WASD · Space · M Map · P Phone · F Actions · I Character · Esc Menu","WASD · Spazio · M Mappa · P Telefono · F Azioni · I Personaggio · Esc Menu")
     hint_label.text=hint+"\n"+controls
-    message_label.text=Lang.custody_message(message) if bool(world.get("confined",false)) else message
+    var localized:=message
+    for pair in [["Drank tap water","Hai bevuto acqua dal rubinetto"],["Took a shower","Hai fatto la doccia"],["Used the toilet","Hai usato il WC"],["Relaxed watching television","Ti sei rilassato guardando la TV"]]:
+        localized=localized.replace(pair[0]+" / "+pair[1],Lang.choose(pair[0],pair[1]))
+    message_label.text=Lang.custody_message(localized) if bool(world.get("confined",false)) else localized
     fps_label.text="%d FPS" % Engine.get_frames_per_second()

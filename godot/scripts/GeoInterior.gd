@@ -1,6 +1,8 @@
 extends Node3D
 ## Modular fictional interiors, streamed separately from the OSM exterior.
 const LEVEL=150.0
+const Lang=preload("res://scripts/GeoLanguage.gd")
+var water_label: Label3D
 const TAP_POSITION=Vector2(2.2,-6.1)
 const TAP_REACH=1.9
 var kitchen_tap: Node3D
@@ -37,6 +39,7 @@ func animate_home_action(id: String) -> void:
         appliance_timer=8.0
 
 func _process(delta: float) -> void:
+    if is_instance_valid(water_label):water_label.text=Lang.choose("WATER","ACQUA")
     if appliance_timer<=0.0:return
     appliance_timer=maxf(0.0,appliance_timer-delta)
     if appliance_timer<=0.0:
@@ -388,7 +391,8 @@ func _home() -> void:
         pipe.material_override=metal
         kitchen_tap.add_child(pipe)
     var tap_label:=Label3D.new()
-    tap_label.text="WATER / ACQUA"
+    water_label=tap_label
+    tap_label.text=Lang.choose("WATER","ACQUA")
     tap_label.font_size=32
     tap_label.pixel_size=.005
     tap_label.position=Vector3(0,.67,-.47)

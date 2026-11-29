@@ -152,6 +152,15 @@ func update_residents(pos: Vector2,delta: float) -> void:
                 direction+=Vector3(step.x,0,step.y)
                 goal=node.position+direction
         var pose:=str(record.get("pose","STAND"))
+        if pose=="SLEEP" and not room.is_empty():
+            record["last_visual_pose"]="SLEEP"
+            node.position=goal
+            node.rotation=Vector3(-PI/2.0,float(record.get("heading",0)),0)
+            for limb in ["ArmL","ArmR","LegL","LegR"]:
+                node.get_node(limb).rotation.x=0.0
+            continue
+        if str(record.get("last_visual_pose",""))=="SLEEP":node.rotation.x=0.0
+        record["last_visual_pose"]=pose
         if pose=="FALLEN":
             if room.is_empty() and Vector2(node.position.x,node.position.z).distance_to(pos)<35.0:
                 if not record.has("ragdoll"):
@@ -306,7 +315,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     for person in parsed["residents"]:
         var id:=str(person["id"])
         var pose:=str(person.get("pose","STAND"))
-        var goal:=Vector3(float(person["x"]),0.05 if room.is_empty() else (149.84 if pose=="STUDY" else 150.05),float(person["z"]))
+        var goal:=Vector3(float(person["x"]),0.05 if room.is_empty() else (150.92 if pose=="SLEEP" else (149.84 if pose=="STUDY" else 150.05)),float(person["z"]))
         seen[id]=true
         if not people.has(id):
             var profile: Dictionary=person.get("appearance",{}) if person.get("appearance") is Dictionary else {}

@@ -496,6 +496,10 @@ func _input(event: InputEvent) -> void:
             elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
             elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
             return
+        if event.keycode==KEY_H and residents.connected and room.is_empty() and not city_map.home_location.is_empty() and not bool(residents.world.get("confined",false)):
+            _select_destination(city_map.home_point())
+            get_viewport().set_input_as_handled()
+            return
         if event.keycode==KEY_B and residents.connected:
             inspecting_body=not inspecting_body
             get_viewport().set_input_as_handled()
@@ -604,7 +608,7 @@ func _input(event: InputEvent) -> void:
             _update_navigation()
             get_viewport().set_input_as_handled()
             return
-    if not room.is_empty() and event is InputEventKey and event.keycode==KEY_M:return
+    if bool(residents.world.get("confined",false)) and event is InputEventKey and event.keycode==KEY_M:return
     if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_M or (event.keycode==KEY_ESCAPE and city_map.visible)):
         city_map.visible=not city_map.visible
         if city_map.visible:city_map.focus_player()
@@ -615,7 +619,8 @@ func _input(event: InputEvent) -> void:
         return
     if city_map.visible:
         if event is InputEventKey and event.pressed and not event.echo:
-            if event.keycode==KEY_C:city_map.focus_player()
+            if event.keycode==KEY_H:city_map.focus_home()
+            elif event.keycode==KEY_C:city_map.focus_player()
             elif event.keycode==KEY_O:city_map.fit_city()
         return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_N:
@@ -839,7 +844,7 @@ func _stream() -> void:
     _update_navigation()
 
 func _show_city_map() -> void:
-    if not room.is_empty():return
+    if bool(residents.world.get("confined",false)):return
     city_map.show()
     city_map.focus_player()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -935,6 +940,13 @@ func _update_navigation() -> void:
     _update_daylight()
     property_scenery.sync(residents.world.get("propertyScenery",{}) if room.is_empty() and residents.connected else {})
     var pos:=Vector2(walker.position.x,walker.position.z)
+    var home: Dictionary=residents.world.get("homeLocation") if residents.world.get("homeLocation") is Dictionary else {}
+    if city_map.home_location!=home:
+        city_map.home_location=home
+        minimap.home_location=home
+        city_map.queue_redraw()
+        minimap.queue_redraw()
+    city_map.player=room_exit if not room.is_empty() else pos
     var intercom:=_near_intercom(residents.world.get("entrances",[]),pos) if room.is_empty() and residents.connected else ""
     district_sign.hide()
     _sync_city_services(pos)
@@ -959,6 +971,8 @@ func _update_navigation() -> void:
         elif local.distance_to(Vector2(3.5,-5.0))<=3.2:
             hint=GeoLang.choose("Kitchen sink: E near the tap · F: activities","Lavello: E vicino al rubinetto · F: attività")
         else:hint=GeoLang.choose("F: home activities · exit near the door","F: attività domestiche · uscita vicino alla porta")
+    if room.is_empty() and not home.is_empty() and not driving:
+        hint+=" · "+GeoLang.choose("H: route home","H: percorso verso casa")
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
     if bool(residents.world.get("canEnter",false)) and room.is_empty():
@@ -1769,6 +1783,18 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     if str(room.get("id",""))=="HOME" and not expanded and not work_only:
         title.text=GeoLang.choose("My home","Casa mia")
         info.text=GeoLang.choose("Choose a household activity","Scegli un’attività domestica")
+        for member in residents.world.get("household",[]):
+            var state: String=str(member.get("status",""))
+            var status: String
+            match state:
+                "AT_HOME":status=GeoLang.choose("At home","A casa")
+                "SLEEPING":status=GeoLang.choose("Sleeping","Dorme")
+                "TRAVELING":status=GeoLang.choose("Traveling","In viaggio")
+                "WORKING":status=GeoLang.choose("Working","Al lavoro")
+                "DECEASED":status=GeoLang.choose("Deceased","Deceduto")
+                _:status=GeoLang.choose("Away","Fuori casa")
+            if not bool(member.get("sameHome",false)):status+=" · "+GeoLang.choose("Different home","Altra abitazione")
+            WorkPanel.label(action_list,str(member.get("name",""))+" · "+status)
         var labels: Dictionary={
             "rebirth-wake":GeoLang.choose("Wake up","Svegliati"),
             "rebirth-home-meal":GeoLang.choose("Eat a meal","Mangia"),

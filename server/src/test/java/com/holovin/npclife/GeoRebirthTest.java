@@ -58,6 +58,20 @@ class GeoRebirthTest {
         assertFalse(RebirthLife.homeOptions(t,s.day).actions().contains("tap"));
         assertThrows(IllegalArgumentException.class,()->RebirthLife.homeAction(t,s.day,"toilet"));
     }
+    @Test void sleepingHouseholdMembersRemainVisibleButAwayParentsDoNot(){
+        var s=new WorldState();var t=TownLife.create(s);var pair=PopulationGenerator.add(t,2);
+        var self=pair.get(0);var parent=pair.get(1);
+        self.age=25;self.place=self.home;self.destination=self.home;self.activity="AT_HOME";self.travelRemaining=0;
+        parent.home=self.home;parent.homeUnit=self.homeUnit;parent.place=self.home;parent.destination=self.home;parent.activity="SLEEPING";parent.travelRemaining=0;
+        t.industryStocks.put(RebirthLife.PHASE,RebirthLife.LINKED_ADULT);t.industryStocks.put(RebirthLife.CHILD,self.generationIndex);
+        DemographyLife.set(t,self,"parent-a",parent.generationIndex);
+        assertTrue(GeoLife.householdMembers(t,self).contains(parent));
+        assertTrue(GeoLife.householdStatus(t).stream().anyMatch(m->m.name().equals(parent.name)&&m.status().equals("SLEEPING")));
+        assertEquals("SLEEP",GeoHome.allocate("SLEEPING",new java.util.HashSet<>()).pose());
+        parent.place=TownLife.Place.PARK;parent.activity="WORKING";
+        assertFalse(GeoLife.householdMembers(t,self).contains(parent));
+        assertTrue(GeoLife.householdStatus(t).stream().anyMatch(m->m.name().equals(parent.name)&&m.status().equals("WORKING")));
+    }
     @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
         var s=new WorldState();s.day=2;s.minute=312;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();

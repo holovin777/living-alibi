@@ -179,11 +179,26 @@ final class GeoLife {
                 &&RebirthLife.visible(t).contains(c)&&!JusticeLife.confined(t);
     }
     static boolean atHome(TownLife.Citizen c){return c!=null&&c.alive&&c.travelRemaining==0&&c.currentSpace().equals(c.homeUnit);}
+    record HouseholdMember(String name,String relationship,String status,boolean sameHome){}
+    static List<HouseholdMember> householdStatus(TownLife.Town t){
+        var self=RebirthLife.child(t);
+        if(self==null||!self.alive)return List.of();
+        int a=DemographyLife.get(t,self,"parent-a"),b=DemographyLife.get(t,self,"parent-b");
+        return t.people.values().stream().filter(c->c!=self&&
+            (RebirthLife.together(self,c)&&c.alive||(c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b))))
+            .sorted(Comparator.comparingInt((TownLife.Citizen c)->c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b)?0:1).thenComparing(c->c.name))
+            .map(c->new HouseholdMember(c.name,c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b)?"PARENT":"HOUSEMATE",
+                !c.alive?"DECEASED":c.travelRemaining>0?"TRAVELING":HomeRoutineLife.atHome(c)?("SLEEPING".equals(c.activity)?"SLEEPING":"AT_HOME"):c.activity,
+                RebirthLife.together(self,c))).limit(24).toList();
+    }
+    static List<TownLife.Citizen> householdMembers(TownLife.Town t,TownLife.Citizen self){
+        if(!atHome(self))return List.of();
+        return t.people.values().stream().filter(c->c!=self&&HomeRoutineLife.atHome(c)&&RebirthLife.together(self,c))
+            .sorted(Comparator.comparingInt((TownLife.Citizen c)->c.generationIndex>0&&(c.generationIndex==DemographyLife.get(t,self,"parent-a")||c.generationIndex==DemographyLife.get(t,self,"parent-b"))?0:1).thenComparing(c->c.id)).limit(8).toList();
+    }
     static List<GeoProjection.Actor> household(TownLife.Town t,WorldState s,GeoProjection map){
         var self=RebirthLife.child(t);if(!atHome(self))return List.of();
-        var people=RebirthLife.visible(t).stream()
-            .filter(c->!c.id.equals(self.id)&&HomeRoutineLife.atHome(c)&&c.homeUnit.equals(self.homeUnit)&&!"SLEEPING".equals(c.activity))
-            .sorted(Comparator.comparing(c->c.id)).limit(8).toList();
+        var people=householdMembers(t,self);
         return GeoHome.actors(t,s,map.point(self.place),people,c->canTalk(t,c));
     }
 }

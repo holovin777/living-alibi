@@ -20,6 +20,7 @@ final class GeoHome {
         new Slot(-5.0,-2.4,0,"SERVE"),new Slot(-3.2,-2.4,0,"SERVE")};
     private static final Slot[] REST={
         new Slot(-4.0,6.0,Math.PI,"STAND"),new Slot(-2.0,6.0,Math.PI,"STAND")};
+    private static final Slot[] BED={new Slot(-5.3,-4.55,0,"SLEEP"),new Slot(-4.4,-4.55,0,"SLEEP")};
     private static final Slot[] HALL={
         new Slot(-0.7,-4.0,0,"STAND"),new Slot(0.7,-4.0,0,"STAND"),
         new Slot(-0.7,-2.0,0,"STAND"),new Slot(0.7,-2.0,0,"STAND"),
@@ -27,6 +28,7 @@ final class GeoHome {
         new Slot(-0.7,2.0,0,"STAND"),new Slot(0.7,2.0,0,"STAND")};
     private static Slot[] preferred(String activity){
         return switch(activity){
+            case "SLEEPING" -> BED;
             case "COOKING","DRINKING" -> KITCHEN;
             case "FAMILY_DINNER","HOMEWORK","READING" -> TABLE;
             case "PLAYING" -> PLAY;
