@@ -77,7 +77,9 @@ final class PopulationLife {
         int thirstPhase=Math.floorMod(c.generationIndex*3,10);
         if((minute+hungerPhase)%12==0)c.hunger=clamp(c.hunger+1);
         if((minute+thirstPhase)%10==0)c.thirst=clamp(c.thirst+1);
-        boolean sleeping=sleepWindow(c,minute)&&!RebirthLife.manuallyAwake(town,c,clock);
+        boolean venueCommute=c.employed&&c.age>=18&&c.age<67&&!RebirthLife.linkedAdult(town,c)&&!EmploymentLife.sick(c,clock.day)&&VenueLife.preparing(town,c,minute);
+        boolean venueShift=c.employed&&c.age>=18&&c.age<67&&!RebirthLife.linkedAdult(town,c)&&!EmploymentLife.sick(c,clock.day)&&VenueLife.scheduled(town,c,clock.day,minute);
+        boolean sleeping=sleepWindow(c,minute)&&!RebirthLife.manuallyAwake(town,c,clock)&&!venueCommute&&!venueShift;
         if(minute%15==0)c.fatigue=clamp(c.fatigue+(sleeping?-3:1));
         if(RegionalRailLife.away(town,c,clock)){c.activity="REGIONAL_TRIP";return;}
         if("REGIONAL_TRIP".equals(c.activity))c.activity="OUTSIDE_HOME";
@@ -98,7 +100,7 @@ final class PopulationLife {
         boolean fireWorking=fireStaff&&(FireServiceLife.scheduled(c,minute)||FireServiceLife.assigned(town,c));
         boolean publicSafety=PoliceLife.staff(c);
         boolean working=!child&&!retired&&c.employed && !PlayerServiceBusiness.ROLE.equals(c.occupation) && !sick && (fireStaff?fireWorking:publicSafety?PoliceLife.scheduled(c,clock.day,minute):(venueWorker|| (foodWorker?(clock.day-1)%7!=0:workday))) &&
-                (fireStaff||publicSafety?true:itEmployee?ITStaffLife.scheduled(town,c,clock.day,minute):journalist?(minute>=480&&minute<=960):carrier?(minute>=510 && minute<840):shopEmployee?(minute>=660 && minute<840):stallEmployee?MarketStallLife.scheduled(town,clock.day,minute):venueWorker?VenueLife.scheduled(c,clock.day,minute):foodWorker?(minute>=660&&minute<1140):
+                (fireStaff||publicSafety?true:itEmployee?ITStaffLife.scheduled(town,c,clock.day,minute):journalist?(minute>=480&&minute<=960):carrier?(minute>=510 && minute<840):shopEmployee?(minute>=660 && minute<840):stallEmployee?MarketStallLife.scheduled(town,clock.day,minute):venueWorker?VenueLife.scheduled(town,c,clock.day,minute):foodWorker?(minute>=660&&minute<1140):
                 (minute>=420+c.scheduleOffset && minute<960+c.scheduleOffset));
         boolean marketOpen=minute>=420 && minute<1200&&!FireRecoveryLife.closed(town,TownLife.Place.MARKET);
         boolean needFood=c.food<2 && (c.money>=9||MarketStallLife.offer(town,c,clock.day,minute)!=null);
@@ -135,6 +137,7 @@ final class PopulationLife {
         else if(condominiumRepair||condominiumCleaning||postalRound)desired=TownLife.Place.NORTH_RESIDENCES;
         else if(freightRun)desired=freightDestination;
         else if(!publicSafety&&!child&&!carrier&&!RebirthLife.linkedAdult(town,c)&&PublicSafetyLife.alarmed(town,c,clock.day,minute))desired=c.home;
+        else if(venueCommute)desired=c.workplace;
         else if(sleeping)desired=c.home;
         else if(child&&!(workday&&minute>=480&&minute<780)&&AthleticsLife.destination(town,c,clock)!=null)desired=AthleticsLife.destination(town,c,clock);
         else if(child)desired=c.age>=6&&workday&&minute>=480&&minute<780?TownLife.Place.SCHOOL:
@@ -144,6 +147,7 @@ final class PopulationLife {
         else if(carrier && working)desired=c.workplace;
         else if(shopEmployee && working)desired=TownLife.Place.WORKSHOP;
         else if(stallEmployee && working)desired=TownLife.Place.MARKET;
+        else if(venueWorker&&working&&c.hunger<85&&c.thirst<85)desired=c.workplace;
         else if(StaffingLife.enabled(town)&&working&&StaffingLife.role(c.occupation)!=null&&!publicSafety&&!journalist&&c.food>0&&c.water>0&&c.hunger<85&&c.thirst<85)desired=c.workplace;
         else if(marketOpen && needFood)desired=CityExpansionLife.outer(c.home)?c.home:TownLife.Place.MARKET;
         else if(marketOpen && publicWater&&!CityExpansionLife.outer(c.home))desired=TownLife.Place.PARK;
@@ -242,6 +246,7 @@ final class PopulationLife {
         else if(RebirthLife.childOutsideHome(town,c))c.activity="OUTSIDE_HOME";
         else if(RebirthLife.freeChild(town,c)&&manual!=null)c.activity="FREE_TIME";
         else if(sleeping&&!fireWorking)c.activity="SLEEPING";
+        else if(venueCommute&&c.place==c.workplace)c.activity="FREE_TIME";
         else if(sick)c.activity="SICK_LEAVE";
         else if(child)c.activity=c.place==TownLife.Place.SCHOOL?"STUDYING":c.place==c.home?"AT_HOME":
                 c.place==TownLife.Place.LIBRARY?"READING":c.place==TownLife.Place.PARK?"PLAYING":"FREE_TIME";
