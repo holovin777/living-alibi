@@ -67,6 +67,16 @@ final class NpcTransportLife {
             set(t,c,"trip-duration",minutes);
         }
     }
+    static void rememberDisplaced(TownLife.Town t,TownLife.Citizen c,WorldState s,double x,double z){
+        set(t,c,"displaced-until",(s.day-1)*1440+s.minute+5);
+        set(t,c,"displaced-x",(int)Math.round(x*1000)+1_000_000_000);
+        set(t,c,"displaced-z",(int)Math.round(z*1000)+1_000_000_000);
+    }
+    static boolean displaced(TownLife.Town t,TownLife.Citizen c,WorldState s){
+        return get(t,c,"displaced-until")>(s.day-1)*1440+s.minute;
+    }
+    static double displacedX(TownLife.Town t,TownLife.Citizen c){return (get(t,c,"displaced-x")-1_000_000_000)/1000.0;}
+    static double displacedZ(TownLife.Town t,TownLife.Citizen c){return (get(t,c,"displaced-z")-1_000_000_000)/1000.0;}
     static void returned(TownLife.Town t,int index,int fuel,int condition){
         if(index<=0)return;
         for(var c:t.people.values())if(c.generationIndex==index){
