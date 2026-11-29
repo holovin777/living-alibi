@@ -1151,6 +1151,17 @@ public final class GameSession implements AutoCloseable {
             driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)(geoDrive.vehicleLimit(geoDrive.targetLimit(map))*GeoDrive.speedFactor(driveResource(geoDrive,"condition"))),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch,driveParts(geoDrive),geoDrive.suspension.view());
     }
     synchronized GeoProjection.View geoNearby(GeoProjection map,double x,double z)throws SQLException{
+        // Recover old saves caught in an autonomous commute when the geographic client takes control.
+        var current=RebirthLife.child(town);
+        if(RebirthLife.linkedAdult(town,current)&&"TRAVELING".equals(current.activity)
+                &&!JusticeLife.confined(town)&&!NpcJusticeLife.confined(town,current,state)
+                &&!PedestrianEmergencyLife.waiting(town,current)&&!PedestrianImpactLife.fallen(town,state,current)
+                &&!RegionalRailLife.away(town,current,state)){
+            var copy=town.copy();var player=RebirthLife.child(copy);
+            player.travelRemaining=0;player.destination=player.place;player.activity="OUTSIDE_HOME";
+            RebirthLife.holdPublicPlace(copy,player);RebirthLife.synchronize(copy);
+            applyInternal(copy,0,"Geographic walking control restored.",true,state.copy(),new ArrayList<>(),new ArrayList<>(),false,false);
+        }
         var target=geoDrive==null?new GeoProjection.Point(x,z):geoDrive.position(map);
         updateGeoResponse(map,target);
         if(RebirthLife.active(town)){
@@ -1173,7 +1184,7 @@ public final class GameSession implements AutoCloseable {
         int minutes=(int)Math.max(0,Math.min(15,target-persistentMinute()));
         if(minutes==0&&!justWentOffline)return;
         var copy=town.copy();
-        if(justWentOffline){geoConversation=null;OfflineRoutineLife.prepare(copy);}
+        if(justWentOffline){geoConversation=null;geoLastViewAt=0;OfflineRoutineLife.prepare(copy);}
         boolean confined=JusticeLife.confined(copy);
         if(confined&&minutes>0)minutes=Math.min(minutes,JusticeLife.waitDuration(copy,state,minutes));
         applyInternal(copy,minutes,"Persistent world routine.",RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),confined);
@@ -2198,6 +2209,10 @@ public final class GameSession implements AutoCloseable {
         int initialMaxDays=RebirthLife.maxWaitDays(candidateTown);
         boolean background="Persistent world routine.".equals(message)||"Routine while away.".equals(message);
         final boolean conversationalClock=background||"Time passed.".equals(message)||message.startsWith("Waited ");
+        // Mark only live geographic simulation; this flag is never saved.
+        var controlled=RebirthLife.child(candidateTown);
+        boolean liveGeo="Time passed.".equals(message)||(!"Routine while away.".equals(message)&&geoLastViewAt>0&&System.nanoTime()-geoLastViewAt<15_000_000_000L);
+        if(liveGeo&&RebirthLife.linkedAdult(candidateTown,controlled))candidateTown.industryStocks.put(PopulationLife.GEO_CONTROL,controlled.generationIndex);
         long simulationStarted=System.nanoTime();
         boolean birthWait=initialPhase==RebirthLife.CHOICE&&minutes>0;
         var logger=System.getLogger(GameSession.class.getName());
@@ -2229,6 +2244,7 @@ public final class GameSession implements AutoCloseable {
         ChildProtectionLife.ensure(candidateTown,candidateState);
         RebirthLife.synchronize(candidateTown);
         PassportLife.ensure(candidateTown,candidateState);
+        candidateTown.industryStocks.remove(PopulationLife.GEO_CONTROL);
         long beforeSave=System.nanoTime();
         db.save(candidateState,events,List.of(),candidateTown,truth,observations,interactions);
         long saved=System.nanoTime();
