@@ -129,6 +129,9 @@ final class GeoProjection {
     final Map<String,List<String>> motorEdges=new TreeMap<>();
     final Map<String,Integer> motorSpeed=new HashMap<>();
     final Map<String,Integer> signalOffsets=new HashMap<>();
+    final List<Point> markedCrossings=new ArrayList<>();
+    private record RoadSegment(Point a,Point b){}
+    private final Map<Grid,List<RoadSegment>> crossingRoads=new HashMap<>();
     boolean signalGreen(String from,String to,long seconds){
         if(!signalOffsets.containsKey(to))return true;
         Point a=motorNodes.get(from),b=motorNodes.get(to);
@@ -151,6 +154,7 @@ final class GeoProjection {
         for(String row:rows){
             String[] p=row.split("\t");
             freeSpace.read(p);
+            if(p[0].equals("CROSSING")&&p.length>=3)markedCrossings.add(new Point(Double.parseDouble(p[1]),Double.parseDouble(p[2])));
             if(p[0].equals("N")){nodes.put(p[1],new Point(Double.parseDouble(p[2]),Double.parseDouble(p[3])));edges.put(p[1],new ArrayList<>());}
             if(p[0].equals("M")){motorNodes.put(p[1],new Point(Double.parseDouble(p[2]),Double.parseDouble(p[3])));motorEdges.put(p[1],new ArrayList<>());}
         }
@@ -165,6 +169,11 @@ final class GeoProjection {
             if(p[0].equals("E")&&nodes.containsKey(p[1])&&nodes.containsKey(p[2])){
                 edges.get(p[1]).add(p[2]);edges.get(p[2]).add(p[1]);
             }
+        }
+        for(var entry:motorEdges.entrySet())for(String to:entry.getValue()){
+            var a=motorNodes.get(entry.getKey());var b=motorNodes.get(to);var segment=new RoadSegment(a,b);
+            var lo=grid(new Point(Math.min(a.x,b.x),Math.min(a.z,b.z)));var hi=grid(new Point(Math.max(a.x,b.x),Math.max(a.z,b.z)));
+            for(int x=lo.x;x<=hi.x;x++)for(int z=lo.z;z<=hi.z;z++)crossingRoads.computeIfAbsent(new Grid(x,z),k->new ArrayList<>()).add(segment);
         }
         // The exporter already provides building-to-road links. Use these to
         // distinguish built-up streets from isolated rural tracks.
@@ -301,6 +310,22 @@ final class GeoProjection {
     }
     // Leisure walks advance through the same free-space geometry. Some adults
     // take a direct path across public space, including streets where available.
+    private Point roadIntersection(Point a,Point b,RoadSegment road){
+        double ax=b.x-a.x,az=b.z-a.z,bx=road.b.x-road.a.x,bz=road.b.z-road.a.z;
+        double den=ax*bz-az*bx;
+        if(Math.abs(den)<1e-8)return null;
+        double dx=road.a.x-a.x,dz=road.a.z-a.z;
+        double t=(dx*bz-dz*bx)/den,u=(dx*az-dz*ax)/den;
+        return t>.02&&t<.98&&u>=0&&u<=1?a.lerp(b,t):null;
+    }
+    private boolean safeLeisureCrossing(Point a,Point b){
+        var g=grid(a);
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(var road:crossingRoads.getOrDefault(new Grid(g.x+x,g.z+z),List.of())){
+            var crossing=roadIntersection(a,b,road);
+            if(crossing!=null&&markedCrossings.stream().noneMatch(p->p.distance(crossing)<5))return false;
+        }
+        return true;
+    }
     Point leisurePosition(TownLife.Citizen c,WorldState s){
         Point base=position(c);
         if(c.travelRemaining>0||c.age<18||!Set.of("FREE_TIME","OUTSIDE_HOME","SOCIALIZING").contains(c.activity))return base;
@@ -310,6 +335,7 @@ final class GeoProjection {
         double length=c.carefulness<45?12:5;
         Point end=new Point(base.x()+Math.cos(angle)*length,base.z()+Math.sin(angle)*length);
         for(int step=0;step<=24;step++)if(!freeSpace.clear(base.lerp(end,step/24.0),.45))return base;
+        if(c.carefulness>=45&&!safeLeisureCrossing(base,end))return base;
         int phase=Math.floorMod(s.minute+seed,16);
         double progress=(phase<=8?phase:16-phase)/8.0;
         return base.lerp(end,progress);
