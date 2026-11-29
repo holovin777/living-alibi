@@ -985,6 +985,15 @@ public final class GameSession implements AutoCloseable {
     }
 
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{
+        if(action!=null&&action.startsWith("local-")){
+            if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
+            var copy=town.copy();var view=geoNearby(map,x,z);var interior=view.interior();
+            var room=interior==null||"HOME".equals(interior.id())||"CUSTODY".equals(interior.id())?null:TownLife.Place.valueOf(interior.id());
+            boolean home=interior!=null&&"HOME".equals(interior.id());
+            boolean close=room!=null&&map.point(room).distance(new GeoProjection.Point(x,z))<=12;
+            String message=GeoLocalActions.perform(copy,state,action,room,home,close);
+            return new GeoProjection.ActionResult(applyInternal(copy,0,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy)).message(),null);
+        }
         if(JusticeLife.confined(town)){
             geoDrive=null;
             if("custody-wait".equals(action))return new GeoProjection.ActionResult(waitMinutes(1440).message(),null);
@@ -1000,7 +1009,7 @@ public final class GameSession implements AutoCloseable {
             return new GeoProjection.ActionResult(gardenAction(action).message(),null);
         }
         if(RebirthLife.active(town)){
-            boolean lifeAction=action!=null&&GeoLife.choices(town,state,map).stream().anyMatch(a->a.id().equals(action));
+            boolean lifeAction=action!=null&&geoNearby(map,x,z).actions().stream().anyMatch(a->a.id().equals(action));
             boolean workAction=GeoWork.accepts(GeoWork.view(town,state),action);
             if(!lifeAction&&!workAction)throw new IllegalArgumentException("This life action is not available. Check qualification, location, hours and current task.");
             if(workAction&&!GeoWork.campusAction(action)&&!GeoWork.nearComputer(map,town,x,z))
@@ -1540,7 +1549,7 @@ public final class GameSession implements AutoCloseable {
                 String command=action.substring("rebirth-substance-".length());
                 if(command.equals("support")){SubstanceLife.support(copy,person,state);return applyInternal(copy,0,"Support visit recorded.",true);}
                 if(!command.startsWith("use-"))throw new IllegalArgumentException("Unknown substance action.");
-                SubstanceLife.exposure(copy,person,state,SubstanceLife.Kind.valueOf(command.substring(4)));
+                SubstanceLife.consume(copy,person,state,SubstanceLife.Kind.valueOf(command.substring(4)));
                 return applyInternal(copy,0,"Fictional exposure recorded; health consequences may follow.",true);
             }
             if(action.startsWith("rebirth-conviction-")){

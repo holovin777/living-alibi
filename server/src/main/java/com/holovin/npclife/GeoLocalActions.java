@@ -1,0 +1,72 @@
+package com.holovin.npclife;
+
+import java.util.*;
+/** Geographic service context is shared by the menu and request validator. */
+final class GeoLocalActions {
+    private GeoLocalActions(){}
+    static boolean allows(String id,TownLife.Place room,boolean home,boolean close){
+        if(id.startsWith("rebirth-home-")&&!id.equals("rebirth-home-go"))return home;
+        if(id.startsWith("rebirth-door-"))return home;
+        if(id.startsWith("rebirth-cafe-"))return !home&&close&&room==TownLife.Place.CAFE;
+        if(id.startsWith("rebirth-clinical-")||id.equals("rebirth-substance-support"))return !home&&close&&room==TownLife.Place.CLINIC;
+        if(id.startsWith("rebirth-property-")||id.startsWith("rebirth-election-")||id.startsWith("rebirth-corruption-"))return !home&&close&&room==TownLife.Place.OFFICE;
+        return true;
+    }
+    static List<GeoProjection.Choice> filter(List<GeoProjection.Choice> input,TownLife.Place room,boolean home,boolean close){
+        return input.stream().filter(a->allows(a.id(),room,home,close)).toList();
+    }
+    // PORTICI is an existing fictional district; the salon is a fictional interior,
+    // not a claim about a real Vigevano business.
+    static boolean salon(TownLife.Place room,boolean home,boolean close){return room==TownLife.Place.PORTICI&&!home&&close;}
+    static boolean prison(TownLife.Town t,WorldState s){return JusticeLife.confined(t)&&"PRISON".equals(JusticeLife.view(t,s).status());}
+    enum Tattoo {
+        LEAF("Leaf / Foglia",false),WAVE("Wave / Onda",false),STAR("Star / Stella",false),
+        BROKEN_CHAIN("Broken chain / Catena spezzata",true),TALLY("Days remembered / Giorni ricordati",true),
+        CLOSED_GATE("Closed gate / Cancello chiuso",true);
+        final String label;final boolean prison;Tattoo(String label,boolean prison){this.label=label;this.prison=prison;}
+    }
+    record Mark(String name,String origin,String placement,int quality,int day){}
+    record Item(String name,int count){}
+    private static String owner(TownLife.Town t){var c=RebirthLife.child(t);return RebirthLife.linkedAdult(t,c)?c.id:"visitor:"+t.player.incarnation;}
+    private static String markKey(TownLife.Town t,Tattoo mark){return "tattoo:"+owner(t)+":"+mark.name();}
+    static List<Mark> marks(TownLife.Town t){
+        var result=new ArrayList<Mark>();
+        for(var m:Tattoo.values()){int day=t.industryStocks.getOrDefault(markKey(t,m),0);if(day>0)result.add(new Mark(m.label,m.prison?"PRISON":"SALON","Forearm / Avambraccio",m.prison?45:90,day));}
+        return List.copyOf(result);
+    }
+    static List<Item> inventory(TownLife.Town t){
+        var c=RebirthLife.child(t);if(!RebirthLife.linkedAdult(t,c))return List.of();
+        var result=new ArrayList<Item>();
+        for(var k:SubstanceLife.Kind.values()){int count=SubstanceLife.carried(t,c,k);if(count>0)result.add(new Item(k.label,count));}
+        return List.copyOf(result);
+    }
+    static int money(TownLife.Town t){var c=RebirthLife.child(t);return RebirthLife.linkedAdult(t,c)?c.money:t.player.money;}
+    static boolean adult(TownLife.Town t){return RebirthLife.active(t)?RebirthLife.linkedAdult(t,RebirthLife.child(t)):t.player.alive;}
+    static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close){
+        if(!adult(t))return List.of();
+        var result=new ArrayList<GeoProjection.Choice>();
+        boolean prison=prison(t,s),salon=!JusticeLife.confined(t)&&salon(room,home,close)&&s.minute>=540&&s.minute<1080;
+        for(var mark:Tattoo.values())if((mark.prison?prison:salon)&&!t.industryStocks.containsKey(markKey(t,mark))&&money(t)>=(mark.prison?5:30))
+            result.add(new GeoProjection.Choice("local-tattoo-"+mark.name(),mark.label+" · €"+(mark.prison?5:30)));
+        var c=RebirthLife.child(t);
+        if(!JusticeLife.confined(t)&&RebirthLife.linkedAdult(t,c)&&RebirthLife.awakePresent(c)&&!home&&close&&room==TownLife.Place.MARKET&&s.minute>=480&&s.minute<1080&&c.money>=3){
+            for(var k:List.of(SubstanceLife.Kind.CAFFEINE,SubstanceLife.Kind.ALCOHOL,SubstanceLife.Kind.NICOTINE))
+                if(SubstanceLife.carried(t,c,k)<3)result.add(new GeoProjection.Choice("local-buy-"+k.name(),"Buy / Compra "+k.label+" · €3"));
+        }
+        return List.copyOf(result);
+    }
+    static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close){
+        if(extras(t,s,room,home,close).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
+        var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
+        if(id.startsWith("local-buy-")){
+            var kind=SubstanceLife.Kind.valueOf(id.substring("local-buy-".length()));
+            c.money-=3;SubstanceLife.set(t,c,"carried:"+kind.name(),SubstanceLife.carried(t,c,kind)+1);
+            return "Item added to pockets / Articolo in tasca.";
+        }
+        var mark=Tattoo.valueOf(id.substring("local-tattoo-".length()));int price=mark.prison?5:30;
+        if(linked){c.money-=price;if(mark.prison){c.health=Math.max(1,c.health-2);EducationLife.set(t,c,"dirt",Math.min(100,100-RebirthLife.hygiene(t,c)+10));}RebirthLife.synchronize(t);}
+        else {t.player.money-=price;if(mark.prison){t.player.health=Math.max(1,t.player.health-2);t.player.hygiene=Math.max(0,t.player.hygiene-10);}}
+        t.industryStocks.put(markKey(t,mark),s.day);
+        return "Tattoo recorded / Tatuaggio registrato: "+mark.label;
+    }
+}

@@ -26,6 +26,15 @@ final class SubstanceLife {
         return c!=null&&c.alive&&c.age>=18&&RebirthLife.awakePresent(c)&&!NpcJusticeLife.confined(t,c,s)
             &&get(t,c,"last-exposure")<s.day;
     }
+    static int carried(TownLife.Town t,TownLife.Citizen c,Kind kind){return get(t,c,"carried:"+kind.name());}
+    static boolean canConsume(TownLife.Town t,TownLife.Citizen c,WorldState s,Kind kind){
+        return canUse(t,c,s)&&!JusticeLife.confined(t)&&carried(t,c,kind)>0;
+    }
+    static void consume(TownLife.Town t,TownLife.Citizen c,WorldState s,Kind kind){
+        if(!canConsume(t,c,s,kind))throw new IllegalArgumentException("You do not have this item or cannot use it now.");
+        set(t,c,"carried:"+kind.name(),carried(t,c,kind)-1);
+        exposure(t,c,s,kind);
+    }
     static void exposure(TownLife.Town t,TownLife.Citizen c,WorldState s,Kind kind){
         if(!canUse(t,c,s))throw new IllegalArgumentException("Exposure unavailable.");
         set(t,c,"last-exposure",s.day);set(t,c,"last-kind",kind.ordinal()+1);

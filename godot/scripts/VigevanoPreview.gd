@@ -1228,6 +1228,14 @@ func _open_identity() -> void:
     else:
         info.text="Awaiting birth. / In attesa della nascita."
     action_list.add_child(info)
+    var pockets:=Label.new()
+    pockets.text="Pockets / Tasche"
+    for item in residents.world.get("pockets",[]):pockets.text+="\n"+str(item.get("name",""))+" ×"+str(item.get("count",0))
+    if residents.world.get("pockets",[]).is_empty():pockets.text+="\nEmpty / Vuote"
+    pockets.text+="\n\nTattoos / Tatuaggi"
+    for mark in residents.world.get("tattoos",[]):pockets.text+="\n"+str(mark.get("name",""))+" · "+str(mark.get("origin",""))+" · "+str(mark.get("placement",""))
+    pockets.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    action_list.add_child(pockets)
     var close:=Button.new()
     close.text="Close / Chiudi"
     close.pressed.connect(func():
@@ -1237,7 +1245,7 @@ func _open_identity() -> void:
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
-func _open_actions(work_only: bool=false) -> void:
+func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     for child in action_list.get_children():
         action_list.remove_child(child)
         child.queue_free()
@@ -1259,7 +1267,7 @@ func _open_actions(work_only: bool=false) -> void:
         action_list.add_child(note)
         for item in residents.world.get("actions",[]):
             var id:=str(item.get("id",""))
-            if not id.begins_with("custody-"):continue
+            if not id.begins_with("custody-") and not id.begins_with("local-tattoo-"):continue
             var button:=Button.new()
             button.text=str(item.get("label",id))
             button.custom_minimum_size.y=36
@@ -1268,7 +1276,7 @@ func _open_actions(work_only: bool=false) -> void:
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
-    if bool(residents.world.get("rebirth",false)):
+    if bool(residents.world.get("rebirth",false)) and expanded:
         var life: Dictionary=residents.world.get("life",{})
         var biography:=Label.new()
         biography.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1377,7 +1385,7 @@ func _open_actions(work_only: bool=false) -> void:
         summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         summary.text="Workshop / Officina\nCompany cash: €%s · machine: %s/100\nParts: %s · staff: %s\nPaid hours today: %s" % [enterprise.get("cash",0),enterprise.get("machineCondition",0),enterprise.get("spareParts",0),enterprise.get("employeeName","—"),enterprise.get("paidHoursToday",0)]
         action_list.add_child(summary)
-    if not work_only:
+    if not work_only and expanded:
         PropertyPanel.build(action_list,residents.world.get("property",{}))
         var commerce: Dictionary=residents.world.get("commerce",{})
         var stall=commerce.get("stall")
@@ -1396,8 +1404,15 @@ func _open_actions(work_only: bool=false) -> void:
             WorkPanel.label(action_list,"CARRIER / TRASPORTI\nCash €%s · truck condition %s/100 · operating net €%s\nDriver: %s" % [logistics.get("cash",0),logistics.get("condition",0),accounts.get("operatingNet",0),str(logistics.get("driverName",""))])
             var second: Dictionary=logistics.get("secondTruck",{})
             if bool(second.get("purchased",false)):WorkPanel.label(action_list,"Truck 2 · condition %s/100 · driver %s · deliveries %s" % [second.get("condition",0),str(second.get("driverName","")),second.get("completed",0)])
+    if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))!="CHOICE":
+        var more:=Button.new()
+        more.text="More life actions / Altre azioni"
+        more.pressed.connect(_open_actions.bind(false,true))
+        action_list.add_child(more)
     for action in residents.world.get("actions",[]):
-        if work_only and not str(action.get("id","")).begins_with("firm:"):continue
+        var id:=str(action.get("id",""))
+        if work_only and not id.begins_with("firm:"):continue
+        if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" and (id.begins_with("rebirth-travel-") or id.begins_with("rebirth-job-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-chat-")):continue
         var button:=Button.new()
         button.text=str(action.get("label",""))
         button.pressed.connect(_perform_action.bind(str(action.get("id",""))))

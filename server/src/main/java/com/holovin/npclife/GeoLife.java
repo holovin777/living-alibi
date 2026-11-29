@@ -66,7 +66,7 @@ final class GeoLife {
                 add(result,"rebirth-clinical-request-"+specialty.name(),"Medical appointment / Visita: "+specialty.label);
             if(c.age>=18&&c.place==TownLife.Place.CLINIC&&SubstanceLife.canSupport(t,c,s))
                 add(result,"rebirth-substance-support","Seek addiction support / Chiedi aiuto");
-            if(c.age>=18&&SubstanceLife.canUse(t,c,s))for(var substance:SubstanceLife.Kind.values())
+            if(c.age>=18)for(var substance:SubstanceLife.Kind.values())if(SubstanceLife.canConsume(t,c,s,substance))
                 add(result,"rebirth-substance-use-"+substance.name(),"Simulate exposure (health risk) / Esposizione: "+substance.label);
         }
         if(c.age>=13&&RebirthLife.awakePresent(c)){

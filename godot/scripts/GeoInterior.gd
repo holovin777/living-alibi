@@ -65,6 +65,12 @@ func build(record: Dictionary) -> void:
     if kind=="HOME":
         _home()
         return
+    if kind=="PORTICI":
+        _sign("TATTOO STUDIO / STUDIO TATUAGGI · F",Vector3(0,2.5,-6.7))
+        _box(Vector3(0,0.75,-3.0),Vector3(1.0,0.3,2.2),Color("#35414c"))
+        _box(Vector3(0,0.35,-3.0),Vector3(0.4,0.7,0.5),Color("#5c6871"))
+        _box(Vector3(-4,0.9,-4),Vector3(2,1.8,0.6),Color("#65574f"))
+        return
     # Back-wall furnishings leave the resident grid and central aisle clear.
     match kind:
         "MARKET","BAKERY","LIBRARY":
