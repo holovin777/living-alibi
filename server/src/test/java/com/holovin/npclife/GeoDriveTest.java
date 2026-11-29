@@ -16,9 +16,33 @@ class GeoDriveTest {
         assertTrue(space.vehicleClear(d.freePosition,d.freeHeading,d.halfLength(),d.halfWidth()));
         assertTrue(d.moveFree(space,0,4,true)>3.9);
         d.enableFree(new GeoProjection.Point(0,0),0);
+        d.updateSteering(1,.35);
         assertEquals(5,d.moveFree(space,1,5,false),0.001);
         assertTrue(d.freePosition.x()>1);assertTrue(d.freeHeading<0);
         assertEquals(d.freePosition,d.copy().freePosition);
+    }
+    @Test void freeSteeringCentersAndTurnsOppositeWhenReversing(){
+        var space=new GeoFreeSpace();
+        var d=new GeoDrive(false,"unused");
+        d.enableFree(new GeoProjection.Point(0,0),0);
+        d.updateSteering(1,.1);assertEquals(.45,d.steering,.001);
+        d.updateSteering(1,.2);assertEquals(1,d.steering,.001);
+        assertEquals(1,d.copy().steering,.001);
+        d.moveFree(space,1,3,true);
+        assertTrue(d.freeHeading>0);
+        d.updateSteering(0,.2);assertEquals(0,d.steering,.001);
+        double yaw=d.freeHeading;
+        d.moveFree(space,0,3,false);
+        assertEquals(yaw,d.freeHeading,.001);
+        assertEquals(0,d.controlBudget("step",5),.001);
+    }
+    @Test void rectangularFootprintFitsNarrowStreetWithoutClipping(){
+        var space=new GeoFreeSpace();
+        space.read(new String[]{"FOOTPRINT","left","-4","-10","-1.15","-10","-1.15","10","-4","10"});
+        space.read(new String[]{"FOOTPRINT","right","1.15","-10","4","-10","4","10","1.15","10"});
+        assertTrue(space.vehicleClear(new GeoProjection.Point(0,0),0,2,.92));
+        assertFalse(space.vehicleClear(new GeoProjection.Point(.35,0),0,2,.92));
+        assertFalse(space.vehicleClear(new GeoProjection.Point(0,0),Math.PI/2,2,.92));
     }
     @Test void turnRequestSurvivesIntermediateRoadNodes()throws Exception{
         var graph=dir.resolve("turn.tsv");
