@@ -31,6 +31,11 @@ class GeoCustodyTest {
         assertEquals("PRISON_CELL",GeoCustody.roomId(t,s));
         GeoCustody.perform(t,s,"custody-yard-enter");
         assertEquals("PRISON_YARD",GeoCustody.roomId(t.copy(),s));
+        int cash=t.player.money;
+        assertEquals(30,GeoCustody.perform(t,s,"custody-work").minutes());
+        assertEquals(cash+2,t.player.money);
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.perform(t,s,"custody-work"));
+        assertTrue(GeoCustody.perform(t,s,"custody-read").message().contains("page 1"));
         assertThrows(IllegalArgumentException.class,()->GeoCustody.perform(t,s,"custody-rest"));
         GeoCustody.perform(t,s,"custody-yard-return");
         assertEquals("PRISON_CELL",GeoCustody.roomId(t,s));
