@@ -232,11 +232,11 @@ final class PopulationLife {
         }
         if(!child&&!working&&!sick&&!RebirthLife.linkedAdult(town,c)&&c.place==TownLife.Place.CENTRO&&minute%60==0)
             RetailLife.foodCustomer(town,c,clock,events,observations);
-        if(!sleeping && c.hunger>=65 && c.food>0) {
+        if(!RebirthLife.linkedAdult(town,c) && !sleeping && c.hunger>=65 && c.food>0) {
             c.food--;c.hunger=clamp(c.hunger-50);
             TownLife.publish(town,clock,c.id,c.place,c.name+" ate a meal.",events,observations);
         }
-        if(!sleeping && c.thirst>=65 && c.water>0) {
+        if(!RebirthLife.linkedAdult(town,c) && !sleeping && c.thirst>=65 && c.water>0) {
             c.water--;c.thirst=clamp(c.thirst-52);
             TownLife.publish(town,clock,c.id,c.place,c.name+" drank water.",events,observations);
         }
