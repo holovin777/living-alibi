@@ -8,7 +8,7 @@ final class PedestrianEmergencyLife {
     static final String DUE="pedestrian-ems:due", ORIGIN="pedestrian-ems:origin", START="pedestrian-ems:start";
     static int get(TownLife.Town t,String key){return t.industryStocks.getOrDefault(key,0);}
     static void request(TownLife.Town t,WorldState s,TownLife.Citizen c){
-        if(c!=null&&c.alive&&c.health<=80)t.industryStocks.putIfAbsent(key(c),PedestrianImpactLife.now(s)+1);
+        if(c!=null&&c.alive&&c.generationIndex>0&&c.health<=80)t.industryStocks.putIfAbsent(key(c),PedestrianImpactLife.now(s)+1);
     }
     static TownLife.Citizen patient(TownLife.Town t){
         return t.people.values().stream().filter(c->get(t,key(c))<0).findFirst().orElse(null);
@@ -26,7 +26,7 @@ final class PedestrianEmergencyLife {
         int now=PedestrianImpactLife.now(s);
         var c=patient(t);
         if(c!=null){
-            if(!c.alive){reset(t,c);return;}
+            if(!c.alive){t.employerFunds.merge("city-maintenance",AmbulanceLife.CARE_COST,Math::addExact);reset(t,c);return;}
             if(now<get(t,DUE))return;
             if(!transporting(t)){
                 c.activity="OUTSIDE_HOME";
@@ -38,7 +38,7 @@ final class PedestrianEmergencyLife {
             c.place=TownLife.Place.CLINIC;c.destination=c.place;c.travelRemaining=0;
             c.activity="FREE_TIME";c.health=Math.min(100,c.health+15);
             t.industryStocks.remove(PedestrianImpactLife.key(c));
-            t.industryStocks.remove("npc-transport:"+c.id+":displaced-until");
+            t.industryStocks.remove(NpcTransportLife.key(c,"displaced-until"));
             t.employerFunds.merge("doctor",AmbulanceLife.CARE_COST,Math::addExact);
             reset(t,c);return;
         }
