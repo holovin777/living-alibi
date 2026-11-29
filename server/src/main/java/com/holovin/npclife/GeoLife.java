@@ -75,10 +75,19 @@ final class GeoLife {
             if(ConvictionLife.canReflect(t,c,s))add(result,"rebirth-conviction-reflect","Quiet reflection / Riflessione · 15 min");
         }
         if(life.phase().equals("CHILDHOOD")){
-            if(life.maxWaitDays()>0)add(result,"rebirth-wait","Advance 1 day / Avanza un giorno");
-            if(life.maxWaitDays()>1)add(result,"rebirth-wait-fast","Advance up to "+life.maxWaitDays()+" days / Avanza");
+            if(ChildhoodPrologue.active(t,c)){
+                add(result,"rebirth-prologue-step","Grow up / Cresci");
+                if(c.age<6)add(result,"rebirth-skip-infancy","Start walking (age six) / Inizia a camminare (6 anni)");
+                for(var action:Optional.ofNullable(EarlyChildhoodLife.view(t)).map(EarlyChildhoodLife.View::actions).orElse(List.of())){
+                    String label=switch(action){case "rest"->"Rest / Riposa";case "call"->"Call a parent / Chiama un genitore";default->"Play / Gioca";};
+                    add(result,"rebirth-early-"+action,label);
+                }
+                if(c.age<6)return List.copyOf(result);
+            }
+            if(!ChildhoodPrologue.active(t,c)&&life.maxWaitDays()>0)add(result,"rebirth-wait","Advance 1 day / Avanza un giorno");
+            if(!ChildhoodPrologue.active(t,c)&&life.maxWaitDays()>1)add(result,"rebirth-wait-fast","Advance up to "+life.maxWaitDays()+" days / Avanza fino a "+life.maxWaitDays()+" giorni");
             int extended=RebirthLife.extendedWaitDays(t);
-            if(extended>0)add(result,"rebirth-wait-extended","Grow up: up to "+extended+" days / Cresci: fino a "+extended+" giorni");
+            if(!ChildhoodPrologue.active(t,c)&&extended>0)add(result,"rebirth-wait-extended","Grow up: up to "+extended+" days / Cresci: fino a "+extended+" giorni");
             if(c.age>=18&&life.graduated())add(result,"rebirth-continue","Continue adult life / Vita adulta");
             var child=RebirthLife.childOptions(t,s.day,s.minute);
             if(child!=null){

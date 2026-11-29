@@ -1196,7 +1196,19 @@ public final class GameSession implements AutoCloseable {
         if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
         if(RebirthLife.active(town)){
             var c=RebirthLife.child(town);
-            if(!GeoLife.canWalk(town,state)||!RebirthLife.linkedAdult(town,c))throw new IllegalArgumentException("Use F for permitted travel.");
+            if(!GeoLife.canWalk(town,state))throw new IllegalArgumentException("Walking unavailable / Movimento non disponibile.");
+            if(RebirthLife.linkedChild(town,c)){
+                var home=map.point(c.home);
+                if(GeoLife.atHome(c)){
+                    if(Math.hypot(x-home.x(),z-(home.z()+5.6))>3)throw new IllegalArgumentException("Approach the exit door / Avvicinati alla porta.");
+                    gardenAction("rebirth-child-exit");geoInterior=null;return;
+                }
+                if(c.place==c.home&&map.nearServiceEntrance(c.home,new GeoProjection.Point(x,z))){
+                    gardenAction("rebirth-child-home");geoInterior=null;return;
+                }
+                throw new IllegalArgumentException("Use F for permitted outings / Usa F per le passeggiate.");
+            }
+            if(!RebirthLife.linkedAdult(town,c))throw new IllegalArgumentException("Use F for permitted travel.");
             var door=map.point(c.place);
             if(GeoLife.atHome(c)||geoInterior==c.place){
                 if(Math.hypot(x-door.x(),z-(door.z()+5.6))>3)throw new IllegalArgumentException("Approach the exit door.");
@@ -1994,6 +2006,7 @@ public final class GameSession implements AutoCloseable {
                 var home=RebirthLife.homeAction(copy,state.day,action.substring("rebirth-home-".length()));
                 return applyInternal(copy,home.minutes(),home.message(),true);
             }
+            if(action.equals("rebirth-skip-infancy"))return applyInternal(copy,0,ChildhoodPrologue.skipInfancy(copy),true);
             if(action.equals("rebirth-prologue-step")){
                 String message=ChildhoodPrologue.step(copy);
                 if(RebirthLife.phase(copy)==RebirthLife.LINKED_ADULT)ParentingLife.prompt(copy,RebirthLife.child(copy),state.day);

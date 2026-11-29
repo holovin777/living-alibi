@@ -18,10 +18,11 @@ static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone
     if bool(world.get("rebirth",false)):
         var life: Dictionary=world.get("life",{})
         if str(life.get("phase",""))=="CHOICE":return Lang.choose("Awaiting next life · F: continue","In attesa della prossima vita · F: continua")
+        if str(life.get("phase",""))=="CHILDHOOD" and int(life.get("age",0))<6:return Lang.choose("Early childhood · F: skip to age six","Prima infanzia · F: passa a sei anni")
         if not bool(life.get("canWalk",false)):
             for action in world.get("actions",[]):
-                if str(action.get("id",""))=="rebirth-wake":return "Sleeping / Dormi · Space or WASD: wake up / svegliati"
-            return "Walking unavailable / Movimento non disponibile · %s · age / età %s · F: life actions" % [life.get("activity",life.get("phase","")),life.get("age",0)]
+                if str(action.get("id",""))=="rebirth-wake":return Lang.choose("Sleeping · Space or WASD: wake up","Dormi · Spazio o WASD: svegliati")
+            return Lang.choose("Walking unavailable · age %s · F: activities","Movimento non disponibile · età %s · F: attività") % life.get("age",0)
     return ""
 
 static func outside_limit(life: Dictionary,center: Vector2,current: Vector2,predicted: Vector2) -> bool:

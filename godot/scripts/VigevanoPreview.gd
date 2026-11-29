@@ -156,6 +156,8 @@ var home_sign_label: Label3D
 const DoorPlacement=preload("res://scripts/GeoDoorPlacement.gd")
 var safe_spawn_origin:=Vector2.ZERO
 var linked_age:=-1
+var auto_birth_attempted:=false
+var prologue_timer:=0.0
 
 const GeoLang=preload("res://scripts/GeoLanguage.gd")
 
@@ -574,7 +576,7 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
-            if str(room.get("id",""))=="HOME" and residents.connected:
+            if str(room.get("id",""))=="HOME" and residents.connected and str(residents.world.get("life",{}).get("phase",""))!="CHILDHOOD":
                 var fixture: String=InteriorScene.home_fixture(pos-room_exit)
                 if not fixture.is_empty():
                     _use_home_fixture(fixture,pos)
@@ -797,12 +799,29 @@ func _physics_process(delta: float) -> void:
     var life: Dictionary=residents.world.get("life",{})
     var linked:=bool(residents.world.get("rebirth",false))
     if linked and str(life.get("phase",""))=="CHOICE":
+        prologue_timer=0.0
+        if not auto_birth_attempted and residents.connected and not residents.action_pending and not residents.awaiting_home_snapshot and not game_menu.visible:
+            if residents.world.get("actions",[]).any(func(a):return str(a.get("id",""))=="rebirth-birth-now"):
+                residents.perform("rebirth-birth-now",Vector2(walker.position.x,walker.position.z))
+                if residents.action_pending:
+                    auto_birth_attempted=true
+                    actions_panel.hide()
+                    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
         if residents.action_pending and residents.pending_action_label.begins_with("action:rebirth-wait"):
             var seconds:=int((Time.get_ticks_msec()-residents.action_started_msec)/1000)
             residents.last_message=GeoLang.choose("Simulating the city · %d s elapsed","Simulazione della città · %d s trascorsi") % seconds
         elif residents.connected and not residents.action_pending and not residents.awaiting_home_snapshot:
             if not actions_panel.visible and not game_menu.visible:
                 _open_actions()
+    else:
+        auto_birth_attempted=false
+    if linked and str(life.get("phase",""))=="CHILDHOOD" and residents.connected:
+        if residents.world.get("actions",[]).any(func(a):return str(a.get("id",""))=="rebirth-prologue-step"):
+            prologue_timer+=delta
+            if prologue_timer>=10.0 and not residents.action_pending and not residents.awaiting_home_snapshot and not actions_panel.visible and not game_menu.visible and not chat.visible and not phone_panel.visible and not city_map.visible:
+                prologue_timer=0.0
+                residents.perform("rebirth-prologue-step",Vector2(walker.position.x,walker.position.z))
+    else:prologue_timer=0.0
     var age:=int(life.get("age",0)) if linked else -1
     if age!=linked_age:
         linked_age=age
@@ -1983,10 +2002,10 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     var title:=Label.new()
     title.add_theme_font_size_override("font_size",22)
     title.modulate=Color("#f1d8a2")
-    title.text="Office computer / Computer ufficio" if work_only else ("Life / Vita" if bool(residents.world.get("rebirth",false)) else "Actions / Azioni")
+    title.text=GeoLang.choose("Office computer","Computer ufficio") if work_only else (GeoLang.choose("Life","Vita") if bool(residents.world.get("rebirth",false)) else GeoLang.choose("Actions","Azioni"))
     action_list.add_child(title)
     var info:=Label.new()
-    info.text="Java validates availability, money and time."
+    info.text=GeoLang.choose("Available activities","Attività disponibili")
     action_list.add_child(info)
     if str(residents.world.get("life",{}).get("phase",""))=="CHOICE" and not bool(residents.world.get("confined",false)):
         title.text=GeoLang.choose("Your next life","La tua prossima vita")
@@ -2052,6 +2071,28 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_custody)
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
+    if str(residents.world.get("life",{}).get("phase",""))=="CHILDHOOD":
+        var childhood: Dictionary=residents.world["life"]
+        var years:=int(childhood.get("age",0))
+        title.text=GeoLang.choose("Childhood","Infanzia")+" · "+str(years)+GeoLang.choose(" years"," anni")
+        info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        info.text=GeoLang.choose("Childhood progresses automatically while playing.","L'infanzia prosegue automaticamente durante il gioco.")
+        if years<6:
+            info.text+="\n"+GeoLang.choose("You can skip the early years to begin walking.","Puoi saltare i primi anni per iniziare a camminare.")
+        for action in residents.world.get("actions",[]):
+            var id:=str(action.get("id",""))
+            if id=="rebirth-prologue-step":continue
+            if id=="rebirth-skip-infancy" or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
+                _add_custody_button(id,str(action.get("label",id)))
+        var close_child:=Button.new()
+        close_child.text=GeoLang.choose("Continue playing","Continua a giocare")
+        close_child.pressed.connect(func():
+            actions_panel.hide()
+            Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+        action_list.add_child(close_child)
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
