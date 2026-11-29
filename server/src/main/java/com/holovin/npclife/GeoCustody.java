@@ -40,6 +40,8 @@ final class GeoCustody {
             add(result,t,s,"exercise","Exercise / Fai esercizi · 10 min");
             add(result,t,s,"yard-sit","Sit outdoors / Siediti all’aperto · 15 min");
             add(result,t,s,"water","Drink water / Bevi · 2 min");
+            add(result,t,s,"read","Read a book / Leggi un libro · 20 min");
+            add(result,t,s,"work","Institutional chores / Lavori interni · 30 min");
             return List.copyOf(result);
         }
         if(prison(t,s)){
