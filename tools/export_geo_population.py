@@ -39,6 +39,8 @@ def export(source, destination):
         lat, lon = city["origin"]
         factor = 111320 * math.cos(math.radians(lat))
         rows.append("LIMIT\t%.2f\t%.2f\t%.2f\t%.2f" % ((west-lon)*factor,(lat-north)*111132,(east-lon)*factor,(lat-south)*111132))
+    crossing_points = {tuple(c["point"]) for chunk in city["chunks"].values() for c in chunk.get("controls", []) if c.get("kind") == "crossing"}
+    rows.extend("CROSSING\t%.2f\t%.2f" % point for point in sorted(crossing_points))
     seen = set()
     for chunk in city["chunks"].values():
         for b in chunk["buildings"]:
