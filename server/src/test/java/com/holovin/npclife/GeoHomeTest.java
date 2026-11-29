@@ -19,6 +19,16 @@ class GeoHomeTest {
         assertNotEquals(dinner,reading);
     }
 
+    @Test void householdActionsRequireTheirOwnObject(){
+        var home=new GeoProjection.Interior("HOME","Home",100,200,0);
+        assertDoesNotThrow(()->GeoHome.requireFixture("rebirth-home-tap",home,102.2,195.1));
+        assertThrows(IllegalArgumentException.class,()->GeoHome.requireFixture("rebirth-home-tap",home,100,200));
+        assertThrows(IllegalArgumentException.class,()->GeoHome.requireFixture("rebirth-home-shower",home,102.2,195.1));
+        assertDoesNotThrow(()->GeoHome.requireFixture("local-grocery-unload",home,106,195.4));
+        assertThrows(IllegalArgumentException.class,()->GeoHome.requireFixture("local-grocery-cook-soup",home,106,195.4));
+        assertThrows(IllegalArgumentException.class,()->GeoHome.requireFixture("rebirth-home-tv",null,0,0));
+    }
+
     @Test void crowdedDinnerHasUniquePositions(){
         var used=new HashSet<GeoHome.Slot>();
         for(int i=0;i<8;i++)GeoHome.allocate("FAMILY_DINNER",used);

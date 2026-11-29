@@ -7,6 +7,46 @@ import java.util.*;
  */
 final class GeoHome {
     record Slot(double x,double z,double heading,String pose) {}
+    static String fixture(String action){
+        if(action==null)return "";
+        if(action.startsWith("local-grocery-cook-"))return "meal";
+        if(action.startsWith("local-grocery-store-")||action.startsWith("local-grocery-pack-"))return "fridge";
+        return switch(action){
+            case "rebirth-home-tap" -> "tap";
+            case "rebirth-home-meal","rebirth-home-microwave" -> "meal";
+            case "rebirth-home-drink","local-grocery-unload" -> "fridge";
+            case "rebirth-home-rest" -> "rest";
+            case "rebirth-home-tv" -> "tv";
+            case "rebirth-home-shower" -> "shower";
+            case "rebirth-home-toilet" -> "toilet";
+            case "rebirth-home-wash" -> "wash";
+            case "rebirth-home-clean" -> "clean";
+            case "rebirth-home-laundry","rebirth-home-buy-washer","rebirth-home-furnish-laundry" -> "laundry";
+            case "rebirth-home-exit" -> "exit";
+            default -> "";
+        };
+    }
+    static boolean nearFixture(String action,double x,double z){
+        return switch(fixture(action)){
+            case "tap" -> Math.hypot(x-2.2,z+4.9)<1.26;
+            case "meal" -> Math.hypot(x-4.4,z+4.9)<1.26;
+            case "fridge" -> Math.hypot(x-6,z+4.6)<1.26;
+            case "rest" -> Math.hypot(x+3.35,z+5.2)<1.26;
+            case "tv" -> Math.hypot(x+4.5,z-3.4)<1.26;
+            case "shower" -> Math.hypot(x-5.5,z-4.65)<1.26;
+            case "toilet" -> Math.hypot(x-5.6,z-3.5)<1.26;
+            case "laundry" -> Math.hypot(x-1.45,z-4.5)<1.26;
+            case "wash" -> Math.hypot(x-2.2,z-5.15)<1.26;
+            case "clean" -> Math.hypot(x+1.8,z-.8)<1.26;
+            case "exit" -> Math.hypot(x,z-5.6)<=3;
+            default -> true;
+        };
+    }
+    static void requireFixture(String action,GeoProjection.Interior interior,double x,double z){
+        if(fixture(action).isEmpty())return;
+        if(interior==null||!"HOME".equals(interior.id())||!nearFixture(action,x-interior.x(),z-interior.z()))
+            throw new IllegalArgumentException("Approach the correct object / Avvicinati all'oggetto giusto.");
+    }
     private static final Slot[] KITCHEN={
         new Slot(2.2,-5.15,0,"SERVE"),new Slot(4.4,-5.15,0,"SERVE")};
     private static final Slot[] TABLE={

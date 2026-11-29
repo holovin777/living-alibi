@@ -1255,6 +1255,7 @@ public final class GameSession implements AutoCloseable {
             var view=geoNearby(map,x,z);var copy=town.copy();var interior=view.interior();
             var room=interior==null||"HOME".equals(interior.id())||JusticeLife.confined(copy)?null:TownLife.Place.valueOf(interior.id());
             boolean home=interior!=null&&"HOME".equals(interior.id());
+            GeoHome.requireFixture(action,interior,x,z);
             boolean close=room!=null&&map.point(room).distance(new GeoProjection.Point(x,z))<=12;
             boolean encounter=interior==null&&GeoLocalActions.encounter(copy,state,view.residents(),new GeoProjection.Point(x,z));
             String message=GeoLocalActions.perform(copy,state,action,room,home,close,encounter);
@@ -1290,7 +1291,9 @@ public final class GameSession implements AutoCloseable {
                     return new GeoProjection.ActionResult("Already awake / Sei già sveglio.",null);
                 throw new IllegalArgumentException("Cannot wake now / Non puoi svegliarti ora.");
             }
-            boolean lifeAction=action!=null&&geoNearby(map,x,z).actions().stream().anyMatch(a->a.id().equals(action));
+            var nearbyView=geoNearby(map,x,z);
+            GeoHome.requireFixture(action,nearbyView.interior(),x,z);
+            boolean lifeAction=action!=null&&nearbyView.actions().stream().anyMatch(a->a.id().equals(action));
             boolean workAction=GeoWork.accepts(GeoWork.view(town,state),action);
             if(!lifeAction&&!workAction)throw new IllegalArgumentException("This life action is not available. Check qualification, location, hours and current task.");
             if(workAction&&!GeoWork.campusAction(action)&&!GeoWork.nearComputer(map,town,x,z))

@@ -466,7 +466,7 @@ func perform(id: String,pos: Vector2) -> void:
 func _action(endpoint: String,data: Dictionary) -> void:
     if not connected or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
     if awaiting_home_snapshot and endpoint!="drive":
-        last_message="Updating activities / Aggiornamento attività..."
+        last_message=preload("res://scripts/GeoLanguage.gd").choose("Updating activities...","Aggiornamento attività...")
         return
     # Discard any in-flight pre-action snapshot; refresh after the server responds.
     if endpoint!="drive" and http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()

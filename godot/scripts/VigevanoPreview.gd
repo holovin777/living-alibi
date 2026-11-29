@@ -1073,13 +1073,13 @@ func _update_navigation() -> void:
         var local:=pos-room_exit
         if str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
             hint=GeoLang.choose("F: wake up","F: svegliati")
-        elif local.distance_to(Vector2(0,5.6))<=3.0:
-            hint=GeoLang.choose("E: leave home · F: activities","E: esci di casa · F: attività")
         elif not InteriorScene.home_fixture(local).is_empty():
-            hint="E: "+_home_fixture_label(InteriorScene.home_fixture(local))+" · F: "+GeoLang.choose("activities","attività")
+            hint="E: "+_home_fixture_label(InteriorScene.home_fixture(local))
+        elif local.distance_to(Vector2(0,5.6))<=3.0:
+            hint=GeoLang.choose("E: leave home","E: esci di casa")
         elif local.distance_to(Vector2(3.5,-5.0))<=3.2:
             hint=GeoLang.choose("Kitchen sink: E near the tap · F: activities","Lavello: E vicino al rubinetto · F: attività")
-        else:hint=GeoLang.choose("F: home activities · exit near the door","F: attività domestiche · uscita vicino alla porta")
+        else:hint=GeoLang.choose("Approach an object · E: use · F: household","Avvicinati a un oggetto · E: usa · F: famiglia")
     if room.is_empty() and not home.is_empty() and not driving:
         var home_at:=Vector2(float(home["x"]),float(home["z"]))
         hint+=" · "+GeoLang.choose("Home","Casa")+": %d m · %s" % [roundi(pos.distance_to(home_at)),_home_direction(pos,home_at)]
@@ -1751,12 +1751,14 @@ func _open_groceries() -> void:
     heading.text=GeoLang.choose("My grocery bag · K","La mia borsa · K")
     heading.add_theme_font_size_override("font_size",20)
     action_list.add_child(heading)
-    var home:=str(room.get("id",""))=="HOME"
+    var home: bool=str(room.get("id",""))=="HOME" and InteriorScene.home_fixture(Vector2(walker.position.x,walker.position.z)-room_exit)=="fridge"
     _grocery_contents(home)
     for action in residents.world.get("actions",[]):
         var id:=str(action.get("id",""))
-        if id.begins_with("local-grocery-") and not id.begins_with("local-grocery-buy-"):
+        if home and InteriorScene.action_fixture(id)=="fridge":
             _add_custody_button(id,str(action.get("label",id)))
+        if home and id=="rebirth-home-drink":
+            _add_custody_button(id,GeoLang.choose("Drink stored water","Bevi acqua dalle scorte"))
     var close_bag:=Button.new()
     close_bag.text=GeoLang.choose("Close","Chiudi")
     close_bag.pressed.connect(func():
@@ -1895,7 +1897,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         return
     if str(room.get("id",""))=="HOME" and not expanded and not work_only:
         title.text=GeoLang.choose("My home","Casa mia")
-        info.text=GeoLang.choose("Choose a household activity","Scegli un’attività domestica")
+        info.text=GeoLang.choose("Household members","Membri della famiglia")
         for member in residents.world.get("household",[]):
             var state: String=str(member.get("status",""))
             var status: String
@@ -1908,32 +1910,9 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
                 _:status=GeoLang.choose("Away","Fuori casa")
             if not bool(member.get("sameHome",false)):status+=" · "+GeoLang.choose("Different home","Altra abitazione")
             WorkPanel.label(action_list,str(member.get("name",""))+" · "+status)
-        var labels: Dictionary={
-            "rebirth-wake":GeoLang.choose("Wake up","Svegliati"),
-            "rebirth-home-meal":GeoLang.choose("Eat a meal","Mangia"),
-            "rebirth-home-tap":GeoLang.choose("Drink tap water (free)","Bevi dal rubinetto (gratis)"),
-            "rebirth-home-drink":GeoLang.choose("Drink stored water","Bevi acqua dalle scorte"),
-            "rebirth-home-rest":GeoLang.choose("Rest","Riposa"),
-            "rebirth-home-wash":GeoLang.choose("Wash","Lavati"),
-            "rebirth-home-shower":GeoLang.choose("Take a shower","Fai la doccia"),
-            "rebirth-home-toilet":GeoLang.choose("Use toilet","Usa il WC"),
-            "rebirth-home-tv":GeoLang.choose("Watch television","Guarda la TV"),
-            "rebirth-home-laundry":GeoLang.choose("Wash clothes","Lava i vestiti"),
-            "rebirth-home-buy-washer":GeoLang.choose("Buy washing machine (€60)","Compra lavatrice (€60)"),
-            "rebirth-home-exit":GeoLang.choose("Leave home","Esci di casa")}
-        var available: Dictionary={}
-        for action in residents.world.get("actions",[]):
-            available[str(action.get("id",""))]=true
-        for id in labels:
-            if available.has(id):_add_custody_button(str(id),str(labels[id]))
-        if not available.has("rebirth-home-meal") and not available.has("rebirth-wake"):
-            WorkPanel.label(action_list,GeoLang.choose("No meal currently available: check food supplies and hunger.","Pasto non disponibile: controlla le scorte e la fame."))
-        var fridge_button:=Button.new()
-        fridge_button.text=GeoLang.choose("Bag and fridge · K","Borsa e frigorifero · K")
-        fridge_button.pressed.connect(_open_groceries)
-        action_list.add_child(fridge_button)
-        if available.has("local-grocery-unload"):
-            _add_custody_button("local-grocery-unload",GeoLang.choose("Unload all groceries","Svuota borsa nel frigo"))
+        WorkPanel.label(action_list,GeoLang.choose("Walk to an object and press E to use it. This menu is for household information.","Avvicinati a un oggetto e premi E per usarlo. Questo menu mostra le informazioni sulla casa."))
+        if residents.world.get("actions",[]).any(func(a):return str(a.get("id",""))=="rebirth-wake"):
+            _add_custody_button("rebirth-wake",GeoLang.choose("Wake up","Svegliati"))
         var more_home:=Button.new()
         more_home.text=GeoLang.choose("Other activities","Altre attività")
         more_home.pressed.connect(func():_open_actions(false,true))
@@ -2128,6 +2107,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         var id:=str(action.get("id",""))
         if work_only and not id.begins_with("firm:"):continue
         if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" and (id.begins_with("rebirth-travel-") or id.begins_with("rebirth-job-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-chat-")):continue
+        if str(room.get("id",""))=="HOME" and not InteriorScene.action_fixture(id).is_empty():continue
         if id.begins_with("local-tattoo-"):
             _add_tattoo_card(id.trim_prefix("local-tattoo-"),GeoLang.pair(str(action.get("label",""))),id)
             continue
@@ -2183,7 +2163,9 @@ func _add_custody_button(id: String,label: String) -> void:
 func _home_fixture_label(id: String) -> String:
     match id:
         "tap":return GeoLang.choose("Drink tap water","Bevi dal rubinetto")
-        "meal":return GeoLang.choose("Cook a meal","Prepara un pasto")
+        "meal":return GeoLang.choose("Use stove","Usa i fornelli")
+        "wash":return GeoLang.choose("Wash at the sink","Lavati al lavandino")
+        "clean":return GeoLang.choose("Clean home","Pulisci casa")
         "fridge":return GeoLang.choose("Open fridge","Apri frigorifero")
         "rest":return GeoLang.choose("Rest on bed","Riposa sul letto")
         "tv":return GeoLang.choose("Watch TV","Guarda la TV")
@@ -2199,14 +2181,43 @@ func _use_home_fixture(id: String,pos: Vector2) -> void:
         return
     var actions: Array=residents.world.get("actions",[])
     var action_id: String="rebirth-home-"+id
-    if id=="laundry" and not actions.any(func(a):return str(a.get("id",""))==action_id):
-        _open_actions()
+    if id in ["meal","laundry"]:
+        _open_fixture_actions(id)
         return
     if actions.any(func(a):return str(a.get("id",""))==action_id):
         residents.perform(action_id,pos)
     else:
         residents.last_message=GeoLang.choose("Activity unavailable: check your needs, supplies or utilities.","Attività non disponibile: controlla necessità, scorte o servizi.")
     _update_navigation()
+
+func _open_fixture_actions(fixture: String) -> void:
+    for child in action_list.get_children():
+        action_list.remove_child(child)
+        child.queue_free()
+    var heading:=Label.new()
+    heading.text=_home_fixture_label(fixture)
+    action_list.add_child(heading)
+    var count: int=0
+    for action in residents.world.get("actions",[]):
+        var id: String=str(action.get("id",""))
+        if InteriorScene.action_fixture(id)!=fixture:continue
+        if fixture=="meal" and id=="rebirth-home-meal":
+            _add_custody_button(id,GeoLang.choose("Prepare a meal","Prepara un pasto"))
+        elif fixture=="laundry" and id=="rebirth-home-buy-washer":
+            _add_custody_button(id,GeoLang.choose("Buy washing machine (€60)","Compra lavatrice (€60)"))
+        elif fixture=="laundry" and id=="rebirth-home-laundry":
+            _add_custody_button(id,GeoLang.choose("Wash clothes","Lava i vestiti"))
+        else:_add_custody_button(id,str(action.get("label",id)))
+        count+=1
+    if count==0:WorkPanel.label(action_list,GeoLang.choose("Nothing available: check supplies and needs.","Nessuna azione disponibile: controlla scorte e necessità."))
+    var close:=Button.new()
+    close.text=GeoLang.choose("Close","Chiudi")
+    close.pressed.connect(func():
+        actions_panel.hide()
+        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+    action_list.add_child(close)
+    actions_panel.show()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _home_action_completed(id: String) -> void:
     if str(room.get("id",""))=="HOME" and is_instance_valid(interior_node):
@@ -2215,7 +2226,12 @@ func _home_action_completed(id: String) -> void:
 func _perform_action(id: String) -> void:
     actions_panel.hide()
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
-    residents.perform(id,Vector2(walker.position.x,walker.position.z))
+    var pos:=Vector2(walker.position.x,walker.position.z)
+    var fixture: String=InteriorScene.action_fixture(id)
+    if str(room.get("id",""))=="HOME" and not fixture.is_empty() and InteriorScene.home_fixture(pos-room_exit)!=fixture:
+        residents.last_message=GeoLang.choose("Approach the correct object first.","Avvicinati prima all’oggetto giusto.")
+        return
+    residents.perform(id,pos)
 
 func _change_interior(next_room: Dictionary) -> void:
     if is_instance_valid(town_audio):town_audio.play_effect("door")

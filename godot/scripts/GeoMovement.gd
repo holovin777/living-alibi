@@ -1,9 +1,10 @@
 extends RefCounted
+const Lang=preload("res://scripts/GeoLanguage.gd")
 ## UI restrictions and authoritative life rules are distinct from network errors.
 static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone_open: bool,shared: bool,has_snapshot: bool,world: Dictionary,room_id: String="") -> String:
     if map_open:return "Map open / Mappa aperta · M or Esc"
     if chat_open:return "Chat open / Chat aperta · Esc"
-    if actions_open:return "Actions open / Azioni aperte · Esc"
+    if actions_open:return Lang.choose("Actions open · Esc","Azioni aperte · Esc")
     if phone_open:return "Phone open / Telefono aperto · P or Esc"
     if not shared:return ""
     if not has_snapshot:return "Waiting for world / Attesa del mondo..."

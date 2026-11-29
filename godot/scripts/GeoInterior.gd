@@ -14,8 +14,26 @@ const HOME_POINTS={
     "tap":Vector2(2.2,-4.9), "meal":Vector2(4.4,-4.9),
     "fridge":Vector2(6.0,-4.6), "rest":Vector2(-3.35,-5.2),
     "tv":Vector2(-4.5,3.4), "shower":Vector2(5.5,4.65),
-    "toilet":Vector2(5.6,3.5), "laundry":Vector2(1.45,4.5)
+    "toilet":Vector2(5.6,3.5), "laundry":Vector2(1.45,4.5),
+    "wash":Vector2(2.2,5.15), "clean":Vector2(-1.8,0.8)
 }
+static func action_fixture(id: String) -> String:
+    match id:
+        "rebirth-home-tap":return "tap"
+        "rebirth-home-meal","rebirth-home-microwave":return "meal"
+        "rebirth-home-drink","local-grocery-unload":return "fridge"
+        "rebirth-home-rest":return "rest"
+        "rebirth-home-tv":return "tv"
+        "rebirth-home-shower":return "shower"
+        "rebirth-home-toilet":return "toilet"
+        "rebirth-home-wash":return "wash"
+        "rebirth-home-clean":return "clean"
+        "rebirth-home-laundry","rebirth-home-buy-washer","rebirth-home-furnish-laundry":return "laundry"
+        "rebirth-home-exit":return "exit"
+    if id.begins_with("local-grocery-cook-"):return "meal"
+    if id.begins_with("local-grocery-store-") or id.begins_with("local-grocery-pack-"):return "fridge"
+    return ""
+
 static func home_fixture(local: Vector2) -> String:
     var selected: String=""
     var nearest: float=1.25
@@ -433,8 +451,11 @@ func _home() -> void:
     tv_screen.position=Vector3(-3,1.22,6.46)
     add_child(tv_screen)
     tv_screen.hide()
+    # Cleaning equipment near the hallway; bathroom has a clear entry.
+    _box(Vector3(-1.8,.62,.1),Vector3(.045,1.2,.045),wood,false)
+    _box(Vector3(-1.8,.10,.1),Vector3(.32,.12,.15),Color("#809a9a"),false)
     # Bathroom behind a partition; functional washing is handled by Java.
-    _box(Vector3(3.8,1.4,2.7),Vector3(4.5,2.8,0.13),Color("#c4cecc"))
+    _box(Vector3(4.35,1.4,2.7),Vector3(3.4,2.8,0.13),Color("#c4cecc"))
     _box(Vector3(5.6,0.35,5.6),Vector3(1.7,0.7,1.2),linen)
     _box(Vector3(2.2,0.43,6),Vector3(0.7,0.86,0.6),linen)
     _box(Vector3(2.2,1.35,6.72),Vector3(0.7,0.8,0.06),Color("#aec8cb"),false)

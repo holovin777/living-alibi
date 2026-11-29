@@ -23,6 +23,8 @@ func _check() -> void:
             for fixture in Room.HOME_POINTS:
                 if Room.home_fixture(Room.HOME_POINTS[fixture])!=fixture:
                     push_error("Home fixture unreachable: "+fixture);quit(1);return
+            if Room.action_fixture("rebirth-home-tap")!="tap" or Room.action_fixture("local-grocery-cook-soup")!="meal" or Room.action_fixture("rebirth-home-exit")!="exit":
+                push_error("Home action routing missing");quit(1);return
             room.animate_home_action("tap")
             if not room.tap_stream.visible:
                 push_error("Tap effect missing");quit(1);return
