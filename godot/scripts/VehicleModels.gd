@@ -84,12 +84,13 @@ static func mark_wheels(node: Node3D) -> void:
     if n.begins_with("wheel-") and (n.ends_with("-l") or n.ends_with("-r") or n.ends_with("-left") or n.ends_with("-right") or n in ["wheel-fl","wheel-fr","wheel-rl","wheel-rr"]):
         node.set_meta("rolling_wheel",true)
         node.set_meta("wheel_rest",node.basis)
+        node.set_meta("wheel_front",n.contains("front") or n in ["wheel-fl","wheel-fr","wheel-f-l","wheel-f-r"])
         node.set_meta("wheel_right",n.ends_with("-r") or n.ends_with("-right") or n in ["wheel-fr","wheel-rr"])
         return
     for child in node.get_children():
         if child is Node3D:mark_wheels(child)
 
-static func roll_wheel(wheel: Node3D,distance: float,radius: float=0.36) -> void:
+static func roll_wheel(wheel: Node3D,distance: float,radius: float=0.36,steering: float=0.0) -> void:
     if not wheel.has_meta("wheel_rest"):
         wheel.rotation.x=fposmod(wheel.rotation.x+distance/radius,TAU)
         return
@@ -97,14 +98,15 @@ static func roll_wheel(wheel: Node3D,distance: float,radius: float=0.36) -> void
     var angle:=fposmod(float(wheel.get_meta("wheel_angle",0.0))+direction*distance/radius,TAU)
     wheel.set_meta("wheel_angle",angle)
     var rest: Basis=wheel.get_meta("wheel_rest")
-    wheel.basis=rest*Basis(Vector3.RIGHT,angle)
+    var turn: float=steering if wheel.get_meta("wheel_front",false) else 0.0
+    wheel.basis=Basis(Vector3.UP,turn)*rest*Basis(Vector3.RIGHT,angle)
 
-static func roll_tree(node: Node3D,distance: float,radius: float=0.36) -> void:
+static func roll_tree(node: Node3D,distance: float,radius: float=0.36,steering: float=0.0) -> void:
     if node.has_meta("rolling_wheel"):
-        roll_wheel(node,distance,radius)
+        roll_wheel(node,distance,radius,steering)
         return
     for child in node.get_children():
-        if child is Node3D:roll_tree(child,distance,radius)
+        if child is Node3D:roll_tree(child,distance,radius,steering)
 
 static func _paint(node: Node, color: Color, cache: Dictionary) -> void:
     if node is MeshInstance3D:
