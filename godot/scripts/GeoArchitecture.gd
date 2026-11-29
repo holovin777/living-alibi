@@ -32,7 +32,43 @@ func _box(kind: String,at: Vector3,dimensions: Vector3,tangent: Vector3,normal: 
     _quad(kind,at-x+y-z,at+x+y-z,at+x+y+z,at-x+y+z)
     _quad(kind,at-x-y+z,at+x-y+z,at+x-y-z,at-x-y-z)
 
-func facade(feature: Dictionary) -> void:
+# Decorative arcade relief on existing solid OSM walls; not a walkable portico.
+static func faces_square(a: Vector3,b: Vector3,normal: Vector3,square: PackedVector2Array) -> bool:
+    if square.size()<3:return false
+    var mid:=Vector2((a.x+b.x)*0.5,(a.z+b.z)*0.5)
+    var center:=Vector2.ZERO
+    var distance:=INF
+    for i in range(square.size()):
+        center+=square[i]
+        distance=minf(distance,mid.distance_to(Geometry2D.get_closest_point_to_segment(mid,square[i],square[(i+1)%square.size()])))
+    center/=float(square.size())
+    return distance<10.0 and Vector2(normal.x,normal.z).dot((center-mid).normalized())>0.55
+
+func _arcade(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_height: float) -> void:
+    var length:=a.distance_to(b)
+    var count:=clampi(roundi(length/3.2),1,20)
+    var bay:=length/float(count)
+    var radius:=minf(bay*0.40,1.2)
+    var spring:=minf(2.15,floor_height*0.61)
+    var thickness:=0.18
+    for i in range(count):
+        var base:=a.lerp(b,(i+0.5)/count)+normal*0.12
+        _rect("arcade_shadow",base+Vector3.UP*spring*0.5,tangent,radius*2,spring)
+        for step in range(12):
+            var t0:=PI*step/12.0
+            var t1:=PI*(step+1)/12.0
+            var p0:=base+Vector3.UP*spring
+            var inner_a:=p0+tangent*cos(t0)*radius+Vector3.UP*sin(t0)*radius
+            var inner_b:=p0+tangent*cos(t1)*radius+Vector3.UP*sin(t1)*radius
+            var outer_a:=p0+tangent*cos(t0)*(radius+thickness)+Vector3.UP*sin(t0)*(radius+thickness)
+            var outer_b:=p0+tangent*cos(t1)*(radius+thickness)+Vector3.UP*sin(t1)*(radius+thickness)
+            _quad("arcade_shadow",p0,inner_a,inner_b,inner_b)
+            _quad("stone",inner_a+normal*0.03,outer_a+normal*0.03,outer_b+normal*0.03,inner_b+normal*0.03)
+        for side in [-1.0,1.0]:
+            _box("stone",base+tangent*side*(radius+thickness*0.5)+Vector3.UP*spring*0.5,Vector3(thickness,spring,0.20),tangent,normal)
+        _box("stone",base+Vector3.UP*(spring+radius+thickness+0.08),Vector3(bay,0.16,0.18),tangent,normal)
+
+func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array()) -> void:
     var points: Array=feature["points"]
     var h:=float(feature["height"])
     var type:=str(feature.get("kind","yes"))
@@ -69,12 +105,14 @@ func facade(feature: Dictionary) -> void:
                 for floor_index in range(1,floors):
                     _box("stone",mid+normal*0.05+Vector3.UP*(floor_index*floor_height),Vector3(length,0.13,0.13),tangent,normal)
         if length<3.2 or floor_height<2.0 or type in ["garage","garages","shed","roof","ruins","church","chapel","industrial","warehouse"]:continue
-        var storefront:=commercial and i==0 and length>=5.0 and floor_height>=2.6 and windows_count<MAX_WINDOWS
+        var arcade:=length>=3.2 and floor_height>=2.5 and faces_square(a,b,normal,square)
+        if arcade:_arcade(a,b,tangent,normal,floor_height)
+        var storefront:=not arcade and commercial and i==0 and length>=5.0 and floor_height>=2.6 and windows_count<MAX_WINDOWS
         if storefront:_shopfront(a,b,tangent,normal,floor_height,id_hash)
         var columns:=clampi(floori(length/3.0),1,14)
         var door_column:=columns/2
         for floor_index in range(floors):
-            if storefront and floor_index==0:continue
+            if (storefront or arcade) and floor_index==0:continue
             for column in range(columns):
                 if windows_count>=MAX_WINDOWS:break
                 var middle:=a.lerp(b,(column+0.5)/columns)+normal*0.04
@@ -273,7 +311,7 @@ static func street_sign_candidate(record: Dictionary) -> bool:
 
 static func material(kind: String) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
-    var colors: Dictionary={"shop_frame":Color("#424c4b"),"shop_glass":Color("#586b70"),"awning_red":Color("#963e37"),"awning_green":Color("#486b53"),"bridge_concrete":Color("#a4a39a"),"waterway":Color("#467b80"),"stone_road":Color("#8b8378"),"dirt_road":Color("#9b896b"),"stone":Color("#d7cab4"),"glass":Color("#43555e"),"door":Color("#6c4c38"),"frame":Color("#a9a197"),"shutter":Color("#526c5a"),"iron":Color("#40484b"),"pavement":Color("#b2aba1"),"curb":Color("#d0c9bd"),"mark":Color("#e0d9c4"),"lamp":Color("#f4db9a"),"bark":Color("#70543d"),"leaves":Color("#657e4c"),"leaves_light":Color("#80985c")}
+    var colors: Dictionary={"arcade_shadow":Color("#50483f"),"shop_frame":Color("#424c4b"),"shop_glass":Color("#586b70"),"awning_red":Color("#963e37"),"awning_green":Color("#486b53"),"bridge_concrete":Color("#a4a39a"),"waterway":Color("#467b80"),"stone_road":Color("#8b8378"),"dirt_road":Color("#9b896b"),"stone":Color("#d7cab4"),"glass":Color("#43555e"),"door":Color("#6c4c38"),"frame":Color("#a9a197"),"shutter":Color("#526c5a"),"iron":Color("#40484b"),"pavement":Color("#b2aba1"),"curb":Color("#d0c9bd"),"mark":Color("#e0d9c4"),"lamp":Color("#f4db9a"),"bark":Color("#70543d"),"leaves":Color("#657e4c"),"leaves_light":Color("#80985c")}
     mat.albedo_color=PALETTE[int(kind.trim_prefix("wall_"))] if kind.begins_with("wall_") else colors.get(kind,Color.WHITE)
     if kind=="shutter_blue":mat.albedo_color=Color("#526c7b")
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
