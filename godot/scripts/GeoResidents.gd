@@ -138,7 +138,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
     _update_remark(pos,delta)
     if elapsed>=1.0 and (not action_pending or driving_request) and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
         elapsed=0
-        http.request("http://127.0.0.1:8091/geo/nearby?x=%.3f&z=%.3f" % [pos.x,pos.y])
+        http.request("http://127.0.0.1:8091/geo/nearby?x=%.3f&z=%.3f&conversation=%s" % [pos.x,pos.y,conversation_id.uri_encode()])
     for id in people:
         var record: Dictionary=people[id]
         var node: Node3D=record["node"]
@@ -407,6 +407,9 @@ func nearby_talker(pos: Vector2,available_only: bool=true,facing: Vector2=Vector
         var offset:=Vector2(node.position.x,node.position.z)-pos
         var distance:=offset.length()
         if distance>TALK_RANGE:continue
+        # The visible model can lag behind the authoritative route position.
+        var goal: Vector3=record.get("goal",node.position)
+        if Vector2(goal.x,goal.z).distance_to(pos)>TALK_RANGE:continue
         var alignment:=facing.dot(offset.normalized()) if not facing.is_zero_approx() and distance>0.1 else 1.0
         if alignment<0.25:continue
         var score:=distance+(1.0-alignment)*3.0
@@ -417,9 +420,13 @@ func nearby_talker(pos: Vector2,available_only: bool=true,facing: Vector2=Vector
 
 func begin_conversation(id: String) -> void:
     conversation_id=id
-    conversation_remaining=45.0
+    conversation_remaining=60.0
+    # Announce the conversation before the player starts typing.
+    if is_instance_valid(http) and http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()
+    elapsed=1.0
 
 func end_conversation() -> void:
+    if not conversation_id.is_empty():elapsed=1.0
     conversation_id=""
     conversation_remaining=0.0
 
@@ -491,10 +498,10 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         if ok and not conversation_id.is_empty():
             speaking_id=conversation_id
             speaking_remaining=clampf(float(last_message.length())/18.0,1.0,10.0)
-            conversation_remaining=45.0
+            conversation_remaining=60.0
         elif not ok:
             # A timeout is not an NPC refusal. Allow another attempt if still nearby.
-            if (result==HTTPRequest.RESULT_TIMEOUT or code==503) and not conversation_id.is_empty():conversation_remaining=45.0
+            if (result==HTTPRequest.RESULT_TIMEOUT or code==503) and not conversation_id.is_empty():conversation_remaining=60.0
             else:end_conversation()
         var ended:=bool(parsed.get("ended",false))
         if ended:end_conversation()

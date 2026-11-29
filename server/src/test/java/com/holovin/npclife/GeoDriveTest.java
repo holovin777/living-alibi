@@ -6,6 +6,23 @@ import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoDriveTest {
     @TempDir Path dir;
+    @Test void heavyVehiclesReverseMoreSlowlyAndTurnLessSharply(){
+        var space=new GeoFreeSpace();
+        var car=new GeoDrive(false,"unused");var bus=new GeoDrive(false,true,"unused");
+        car.enableFree(new GeoProjection.Point(0,0),0);bus.enableFree(new GeoProjection.Point(0,0),0);
+        for(int i=0;i<70;i++){car.arcadeStep(space,"reverse",0,.1,20);bus.arcadeStep(space,"reverse",0,.1,15);}
+        assertEquals(-4.5,car.speed,.01);assertEquals(-2.5,bus.speed,.01);
+        car.speed=bus.speed=5;
+        car.enableFree(new GeoProjection.Point(0,0),0);bus.enableFree(new GeoProjection.Point(0,0),0);
+        for(int i=0;i<10;i++){car.arcadeStep(space,"coast",1,.1,20);bus.arcadeStep(space,"coast",1,.1,15);}
+        assertTrue(Math.abs(car.freeHeading)>Math.abs(bus.freeHeading));
+    }
+    @Test void geographicConversationRequiresTalkableActorWithinSixMeters(){
+        var actor=new GeoProjection.Actor("npc",3,4,"FREE_TIME",true);
+        assertTrue(GameSession.geoConversationInRange(actor,0,0));
+        assertFalse(GameSession.geoConversationInRange(actor,20,0));
+        assertFalse(GameSession.geoConversationInRange(new GeoProjection.Actor("npc",3,4,"SLEEPING",false),0,0));
+    }
     @Test void arcadeAcceleratesBrakesReversesAndHasGrip(){
         var space=new GeoFreeSpace();
         var car=new GeoDrive(false,"unused");car.enableFree(new GeoProjection.Point(0,0),0);

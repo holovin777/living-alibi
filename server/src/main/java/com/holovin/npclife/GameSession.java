@@ -788,6 +788,70 @@ public final class GameSession implements AutoCloseable {
         c.health=copy.player.health;
         endLinkedMotorAction(copy,c);
     }
+    // Ephemeral, per-session conversation lease. No saved NPC is locked after
+    // a disconnect, and the rest of the world continues to advance.
+    private record GeoConversation(GeoProjection.Actor actor,TownLife.Place room,
+            boolean outside,boolean confined,String incarnation,long until){}
+    private GeoConversation geoConversation;
+    private GeoProjection.View geoLastView;
+    private long geoLastViewAt;
+    private static final long GEO_CHAT_NANOS=65_000_000_000L;
+    private GeoConversation activeGeoConversation(){
+        var c=geoConversation;
+        if(c==null)return null;
+        if(System.nanoTime()-c.until()>=0||geoDrive!=null||c.room()!=geoInterior
+                ||c.confined()!=JusticeLife.confined(town)
+                ||!c.incarnation().equals(String.valueOf(town.player.incarnation))){
+            geoConversation=null;return null;
+        }
+        var resident=town.people.get(c.actor().id());
+        if((resident==null&&!c.confined())||(resident!=null&&(!resident.alive
+                ||PedestrianImpactLife.fallen(town,state,resident)||PedestrianEmergencyLife.waiting(town,resident)))){
+            geoConversation=null;return null;
+        }
+        return c;
+    }
+    static boolean geoConversationInRange(GeoProjection.Actor actor,double x,double z){
+        return actor.talkable()&&Math.hypot(actor.x()-x,actor.z()-z)<=6;
+    }
+    private void rememberGeoConversation(GeoProjection.Actor actor,GeoProjection.View view){
+        geoConversation=new GeoConversation(actor,geoInterior,view.interior()==null,
+                JusticeLife.confined(town),String.valueOf(town.player.incarnation),System.nanoTime()+GEO_CHAT_NANOS);
+    }
+    synchronized void geoConversation(String id,double x,double z){
+        if(id==null||id.isBlank()||geoDrive!=null){geoConversation=null;return;}
+        var current=activeGeoConversation();
+        if(current!=null&&current.actor().id().equals(id)){
+            if(!geoConversationInRange(current.actor(),x,z))geoConversation=null;
+            return;
+        }
+        geoConversation=null;
+        // Only accept a real, talkable actor from a recently delivered server
+        // snapshot. Never accept an arbitrary client-supplied NPC position.
+        if(geoLastView==null||System.nanoTime()-geoLastViewAt>5_000_000_000L)return;
+        geoLastView.residents().stream().filter(a->a.id().equals(id)&&geoConversationInRange(a,x,z))
+                .findFirst().ifPresent(a->rememberGeoConversation(a,geoLastView));
+    }
+    private GeoProjection.Actor geoConversationAnchor(GeoProjection.Point player){
+        var c=activeGeoConversation();
+        if(c==null||!c.outside()||!geoConversationInRange(c.actor(),player.x(),player.z()))return null;
+        var resident=town.people.get(c.actor().id());
+        return resident!=null&&!ConversationAvailability.urgent(resident)
+                &&ConversationAvailability.allowed(town,resident,state.day,state.minute)
+                &&!NpcTransportLife.displaced(town,resident,state)?c.actor():null;
+    }
+    private void holdGeoConversation(TownLife.Town candidate,WorldState clock){
+        var c=activeGeoConversation();
+        if(c==null||c.confined())return;
+        var resident=candidate.people.get(c.actor().id());
+        if(resident!=null&&resident.alive&&!ConversationAvailability.urgent(resident)
+                &&!"SEARCHING_FOR_CHILD".equals(resident.activity)
+                &&!PedestrianImpactLife.fallen(candidate,clock,resident)
+                &&!PedestrianEmergencyLife.waiting(candidate,resident)
+                &&ConversationAvailability.allowed(candidate,resident,clock.day,clock.minute))
+            candidate.industryStocks.put(TownLife.conversationHoldKey(resident.id),1);
+    }
+
     private TownLife.Place geoInterior;
     private GeoResponse geoResponse;
     private long geoLastImpact;
@@ -1071,8 +1135,10 @@ public final class GameSession implements AutoCloseable {
             if(!GeoLife.canWalk(town,state)||linked==null||geoInterior!=linked.place)geoInterior=null;
         }else if(JusticeLife.confined(town)||!town.player.alive||geoInterior!=null&&town.player.place!=geoInterior)geoInterior=null;
         if(geoInterior!=null&&GeoProjection.residential(geoInterior)&&!GeoProjection.ownHome(town,state)&&!IntercomLife.insideVisit(town,state.day,state.minute))geoInterior=null;
-        var view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior);
-        if(trafficInjuries(map,view,target))view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior);
+        var anchor=geoConversationAnchor(target);
+        var view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior,anchor);
+        if(trafficInjuries(map,view,target))view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior,geoConversationAnchor(target));
+        geoLastView=view;geoLastViewAt=System.nanoTime();
         impactActors=view.interior()==null?view.residents():List.of();
         if(geoDrive!=null)captureDriveObstacles(view);
         return view;
@@ -1083,7 +1149,7 @@ public final class GameSession implements AutoCloseable {
         int minutes=(int)Math.max(0,Math.min(15,target-persistentMinute()));
         if(minutes==0&&!justWentOffline)return;
         var copy=town.copy();
-        if(justWentOffline)OfflineRoutineLife.prepare(copy);
+        if(justWentOffline){geoConversation=null;OfflineRoutineLife.prepare(copy);}
         boolean confined=JusticeLife.confined(copy);
         if(confined&&minutes>0)minutes=Math.min(minutes,JusticeLife.waitDuration(copy,state,minutes));
         applyInternal(copy,minutes,"Persistent world routine.",RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),confined);
@@ -1160,12 +1226,15 @@ public final class GameSession implements AutoCloseable {
     synchronized GeoSpeech geoSpeakReply(GeoProjection map,String id,String message,String language,double x,double z) throws SQLException {
         if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
         if(RebirthLife.active(town)&&!RebirthLife.linkedAdult(town,RebirthLife.child(town))&&map.point(town.player.place).distance(new GeoProjection.Point(x,z))>24)throw new IllegalArgumentException("Stay in your current district.");
+        geoConversation(id,x,z);
         var view=geoNearby(map,x,z);
-        var actor=view.residents().stream().filter(a->a.id().equals(id)&&a.talkable()
-                &&Math.hypot(a.x()-x,a.z()-z)<=6).findFirst().orElseThrow(()->new IllegalArgumentException("The person is no longer nearby or available. / La persona non è più vicina o disponibile."));
+        var actor=view.residents().stream().filter(a->a.id().equals(id)&&geoConversationInRange(a,x,z))
+                .findFirst().orElseThrow(()->new IllegalArgumentException("The person is no longer nearby or available. / La persona non è più vicina o disponibile."));
+        rememberGeoConversation(actor,view);
         if(JusticeLife.confined(town)){
             var copy=town.copy();var reply=GeoCustodyDialogue.reply(copy,state,actor.id(),message,language,true);
             applyInternal(copy,0,reply.text(),RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),true);
+            if(reply.ended())geoConversation=null;else rememberGeoConversation(actor,view);
             return new GeoSpeech(reply.text(),reply.ended(),reply.speaker(),reply.text());
         }
         boolean geoStreet=view.interior()==null&&RebirthLife.active(town)&&GeoLife.canGeoStreetTalk(town,state,town.get(actor.id()));
@@ -1174,6 +1243,7 @@ public final class GameSession implements AutoCloseable {
         boolean ended=farewell!=null&&!farewell.isBlank();
         String text=reply.message();
         if(ended&&!text.endsWith(farewell))text+="\n"+farewell;
+        if(ended)geoConversation=null;else rememberGeoConversation(actor,view);
         return new GeoSpeech(text,ended);
     }
 
@@ -2054,7 +2124,12 @@ public final class GameSession implements AutoCloseable {
         int initialMaxDays=RebirthLife.maxWaitDays(candidateTown);
         boolean background="Persistent world routine.".equals(message)||"Routine while away.".equals(message);
         events.addAll(LifeSimulation.advance(candidateState,minutes,
-                current->TownLife.tick(candidateTown,current,truth,observations,interactions),
+                current->{
+                    if(background||"Time passed.".equals(message)||message.startsWith("Waited "))holdGeoConversation(candidateTown,current);
+                    TownLife.tick(candidateTown,current,truth,observations,interactions);
+                    // Holds are per simulated minute; recheck urgency and patience on the next one.
+                    TownLife.clearConversationHolds(candidateTown);
+                },
                 ()->(initiallyConfined||!JusticeLife.confined(candidateTown))&&(!rebirthAction||minutes==0||background&&RebirthLife.returnPending(candidateTown)||(initialPhase==RebirthLife.LINKED_ADULT?RebirthLife.continueAdultWaiting(candidateTown):RebirthLife.canContinueWaiting(candidateTown,initialPhase,initialMaxDays)))));
         if(!initiallyConfined&&JusticeLife.confined(candidateTown))message+=" Police detained you.";
         TownLife.clearConversationHolds(candidateTown);

@@ -82,7 +82,7 @@ final class GeoDrive {
         int steps=Math.max(1,(int)Math.ceil(duration*120));
         double dt=duration/steps,requested=0,traveled=0;
         boolean handbrake=command.equals("handbrake");
-        double wheelbase=bus||truck?4.2:lightKind.isEmpty()?2.65:1.35;
+        double wheelbase=bus?4.8:truck?4.2:lightKind.isEmpty()?2.65:1.35;
         double engine=truck?2.2:bus?2.5:lightKind.equals("motorcycle")?7:lightKind.equals("scooter")?3.5:5.0;
         engine*=powerFactor(condition);
         limit*=speedFactor(condition);
@@ -93,10 +93,12 @@ final class GeoDrive {
             updateSteering(turn,dt);
             double oldSpeed=speed;
             double throttle=command.equals("step")?1:0;
-            double target=command.equals("reverse")&&speed<=0?-4.5:throttle>0&&speed>=0?limit:0;
-            double rate=handbrake?4.8:command.equals("brake")||command.equals("reverse")&&speed>0||throttle>0&&speed<0?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
+            double reverseLimit=bus||truck?2.5:lightKind.isEmpty()?4.5:1.5;
+            double target=command.equals("reverse")&&speed<=0?-Math.min(reverseLimit,limit):throttle>0&&speed>=0?limit:0;
+            double rate=handbrake?(bus||truck?3.8:6.0)*gripHealth:command.equals("brake")||command.equals("reverse")&&speed>0||throttle>0&&speed<0?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
             speed+=Math.copySign(Math.min(Math.abs(target-speed),rate*dt),target-speed);
-            double angle=Math.toRadians(37)/(1+Math.pow(Math.abs(speed)/15,2))*steering;
+            double maxSteer=bus?31:truck?34:lightKind.isEmpty()?37:42;
+            double angle=Math.toRadians(maxSteer)/(1+Math.pow(Math.abs(speed)/(bus||truck?11:15),2))*steering;
             double targetYaw=-speed*Math.tan(angle)/wheelbase;
             double grip=(handbrake?2.1:9.0)*gripHealth;
             double targetSlip=Math.abs(speed)>3?-targetYaw*Math.abs(speed)*(handbrake?.48:(1-gripHealth)*.35):0;

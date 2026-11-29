@@ -342,8 +342,9 @@ final class GeoProjection {
     }
     // Multiple commuters can share the same route and tick. Assign distinct
     // nearby positions in stable identity order, also used by speech validation.
-    void separatePedestrians(List<Actor> actors){
-        actors.sort(Comparator.comparing(Actor::id));
+    void separatePedestrians(List<Actor> actors){separatePedestrians(actors,null);}
+    void separatePedestrians(List<Actor> actors,Actor conversation){
+        actors.sort(Comparator.comparingInt((Actor a)->conversation!=null&&a.id().equals(conversation.id())?0:1).thenComparing(Actor::id));
         var occupied=new ArrayList<Point>();
         for(int i=0;i<actors.size();i++){
             var a=actors.get(i);
@@ -742,7 +743,8 @@ final class GeoProjection {
     }
     View view(TownLife.Town t,WorldState s,Point player){return view(t,s,player,null);}
     View view(TownLife.Town t,WorldState s,Point player,Patrol response){return view(t,s,player,response,null);}
-    View view(TownLife.Town t,WorldState s,Point player,Patrol response,TownLife.Place room){
+    View view(TownLife.Town t,WorldState s,Point player,Patrol response,TownLife.Place room){return view(t,s,player,response,room,null);}
+    View view(TownLife.Town t,WorldState s,Point player,Patrol response,TownLife.Place room,Actor conversation){
         var p=t.player;
         boolean confined=JusticeLife.confined(t),rebirth=RebirthLife.active(t);
         var linked=RebirthLife.child(t);
@@ -772,7 +774,12 @@ final class GeoProjection {
             boolean displaced=NpcTransportLife.displaced(t,c,s);
             if(!fallen&&!displaced&&!outdoor(c))continue;
             Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):leisurePosition(c,s);
-            if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,c.activity,!fallen&&(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c))),fallen?"FALLEN":"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
+            boolean talkable=!fallen&&(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c)));
+            if(room==null&&conversation!=null&&c.id.equals(conversation.id())&&talkable&&!displaced){
+                var anchor=new Point(conversation.x(),conversation.z());
+                if(freeSpace.clear(anchor,.35))at=anchor;
+            }
+            if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,c.activity,talkable,fallen?"FALLEN":"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
         }
         for(int id:MunicipalBusFleetLife.IDS){
             if(!MunicipalBusFleetLife.owned(t,id)||MunicipalBusFleetLife.get(t,id,"end")==0)continue;
@@ -792,7 +799,7 @@ final class GeoProjection {
         if(fire!=null&&new Point(fire.x(),fire.z()).distance(player)<=220)traffic.put(fire.id(),fire);
         var ambulance=ambulanceVehicle(t,s);
         if(ambulance!=null&&new Point(ambulance.x(),ambulance.z()).distance(player)<=220)traffic.put(ambulance.id(),ambulance);
-        separatePedestrians(nearby);
+        separatePedestrians(nearby,conversation);
         nearby.sort(Comparator.comparingDouble((Actor a)->new Point(a.x,a.z).distance(viewer)).thenComparing(Actor::id));
         var nearest=room==null?nearestEntrance(player,rebirth?linked:null):room;
         boolean canEnter=!confined&&point(nearest).distance(player)<=18&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&RebirthLife.linkedAdult(t,linked):p.alive&&p.travelRemaining==0);

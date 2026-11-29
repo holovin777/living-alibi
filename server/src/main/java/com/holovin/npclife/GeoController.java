@@ -21,12 +21,16 @@ public final class GeoController {
             throw new IllegalArgumentException("Invalid map coordinates");
     }
     @GetMapping("/nearby")
-    public synchronized GeoProjection.View nearby(@RequestParam(name="x",defaultValue="0") double x,@RequestParam(name="z",defaultValue="0") double z)throws SQLException{
+    public synchronized GeoProjection.View nearby(@RequestParam(name="x",defaultValue="0") double x,@RequestParam(name="z",defaultValue="0") double z,
+            @RequestParam(name="conversation",defaultValue="") String conversation)throws SQLException{
         validate(x,z);
+        session.geoConversation(conversation,x,z);
         long now=System.nanoTime();int minutes=(int)Math.min(3,(now-lastTick)/5_000_000_000L);
         if(minutes>0){lastTick=now;session.geoTick(minutes);}
         return session.geoNearby(map,x,z);
     }
+    // Preserve the direct Java entry point used by older fixtures.
+    public GeoProjection.View nearby(double x,double z)throws SQLException{return nearby(x,z,"");}
     public record Enter(String destination,double x,double z){}
     public record Speak(String id,String message,String language,double x,double z){}
     @PostMapping("/enter")

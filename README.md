@@ -321,3 +321,9 @@ Java stores separate front/rear/left/right body damage, windshield damage and fo
 ### Arcade suspension and boarding
 
 The Java drive model now integrates four independent damped spring states at its existing physics substeps. Acceleration, braking, lateral load, collision impulses and punctured tires change the chassis pitch, roll and height; the Godot first-person cabin interpolates the resulting heave. This is a flat-world arcade suspension, not a raycast-wheel contact solver, and the roughness term is procedural rather than measured road elevation. The driver-side cabin door and mirror now animate during entry and stopped exit, with a short camera settling movement. Imported front-wheel nodes with supported names steer as NPC cars turn. Exterior compact-car door meshes, visible driver boarding and terrain-dependent wheel contact remain incomplete. Independent Java suspension assertions passed in a standalone javac harness; full Maven and Godot tests still need execution.
+
+### Geographic conversation and vehicle handling
+
+Opening a nearby conversation (`T`) announces the NPC to the Java session. A bounded, in-memory conversation lease keeps an available pedestrian in place while the player types; urgent needs, injury, custody, NPC patience and leaving the area still take precedence. The world clock and other residents continue. Closing the dialogue releases the lease on the next nearby refresh. The HUD uses the authoritative NPC position as well as the rendered position for the talk range.
+
+Cars, buses, trucks and light vehicles now have distinct reverse limits and steering response; handbrake deceleration also reflects grip and vehicle type.
