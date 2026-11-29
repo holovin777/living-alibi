@@ -5,7 +5,10 @@ signal destination_selected(point: Vector2)
 signal closed
 var content: VBoxContainer
 var data: Dictionary={}
-var current_tab:="Calls"
+const Lang=preload("res://scripts/GeoLanguage.gd")
+var current_tab:="Home"
+var viewer:=Vector2.ZERO
+var place_filter:=""
 var fingerprint:=0
 var status: Label
 
@@ -16,7 +19,8 @@ func _ready() -> void:
     var heading:=HBoxContainer.new()
     outer.add_child(heading)
     var name_label:=Label.new()
-    name_label.text="LIVING · Phone"
+    name_label.text="LIVING · "+Lang.choose("Smartphone","Smartphone")
+    name_label.add_theme_font_size_override("font_size",20)
     name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     heading.add_child(name_label)
     var close:=Button.new()
@@ -29,9 +33,9 @@ func _ready() -> void:
     var tabs:=GridContainer.new()
     tabs.columns=3
     outer.add_child(tabs)
-    for tab in ["Web","Calls","Messages","Contacts","Jobs","Bank","Meetings"]:
+    for tab in ["Home","Places","Web","Calls","Messages","Contacts","Jobs","Bank","Meetings"]:
         var btn:=Button.new()
-        btn.text=tab
+        btn.text=_tab_name(tab)
         btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         btn.pressed.connect(_switch.bind(tab))
         tabs.add_child(btn)
@@ -47,7 +51,8 @@ func _ready() -> void:
 
 func open_phone(world: Dictionary) -> void:
     show()
-    if bool(world.get("rebirth",false)):current_tab="Web"
+    current_tab="Home"
+    place_filter=""
     refresh(world,"",false,true)
 
 func refresh(world: Dictionary,message: String,pending: bool,force: bool=false) -> void:
@@ -59,6 +64,13 @@ func refresh(world: Dictionary,message: String,pending: bool,force: bool=false) 
         data=next
         fingerprint=digest
         _render()
+
+func set_viewer(point: Vector2) -> void:
+    viewer=point
+
+func _tab_name(tab: String) -> String:
+    var names={"Home":"Home","Places":"Luoghi","Web":"Internet","Calls":"Telefono","Messages":"Messaggi","Contacts":"Contatti","Jobs":"Lavoro","Bank":"Banca","Meetings":"Incontri"}
+    return Lang.choose(tab,str(names.get(tab,tab)))
 
 func _switch(tab: String) -> void:
     current_tab=tab
@@ -91,6 +103,22 @@ func _render() -> void:
         content.remove_child(child)
         child.queue_free()
     var report: Dictionary=data.get("report",{})
+    if current_tab=="Home":
+        _label(Lang.choose("Explore your city","Esplora la città"))
+        var grid:=GridContainer.new()
+        grid.columns=2
+        content.add_child(grid)
+        for tab in ["Places","Web","Calls","Messages","Contacts","Jobs","Bank","Meetings"]:
+            var app:=Button.new()
+            app.text=_tab_name(tab)
+            app.custom_minimum_size=Vector2(140,64)
+            app.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+            app.pressed.connect(_switch.bind(tab))
+            grid.add_child(app)
+        return
+    if current_tab=="Places":
+        _render_places()
+        return
     if current_tab=="Web":
         _render_web()
         return
@@ -143,6 +171,26 @@ func _render() -> void:
             for meeting in report.get("meetings",[]):
                 var minute:=int(meeting.get("minute",0))
                 _label("%s · Day %s %02d:%02d\n%s · %s" % [meeting.get("name",""),meeting.get("day",0),int(float(minute)/60.0),minute%60,meeting.get("place",""),meeting.get("status","")])
+
+func _render_places() -> void:
+    _label(Lang.choose("City directory · select walking directions","Luoghi della città · scegli le indicazioni a piedi"))
+    var services: Array=data.get("services",[]).duplicate()
+    services.sort_custom(func(a,b):
+        var pa: Dictionary=a.get("location",{})
+        var pb: Dictionary=b.get("location",{})
+        return viewer.distance_squared_to(Vector2(float(pa.get("x",0)),float(pa.get("z",0))))<viewer.distance_squared_to(Vector2(float(pb.get("x",0)),float(pb.get("z",0)))))
+    for service in services:
+        var location: Dictionary=service.get("location",{})
+        if location.is_empty():continue
+        var distance:=roundi(viewer.distance_to(Vector2(float(location["x"]),float(location["z"]))))
+        var name:=Lang.choose(str(location.get("label","")),str(service.get("italian","")))
+        var info:=Lang.choose("Public space","Spazio pubblico")
+        if bool(service.get("enterable",false)):
+            info=Lang.choose("Interior · people inside: ","Interno · persone presenti: ")+str(service.get("occupants",0))
+        if not bool(service.get("accessible",true)):info=Lang.choose("Temporarily inaccessible","Temporaneamente inaccessibile")
+        _label("%s · ~%d m\n%s" % [name,distance,info])
+        _button(Lang.choose("Directions","Indicazioni"),_route.bind(location))
+        content.add_child(HSeparator.new())
 
 func _render_web() -> void:
     var web=data.get("digital")
