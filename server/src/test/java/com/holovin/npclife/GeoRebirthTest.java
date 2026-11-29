@@ -5,6 +5,16 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void acceleratedAdulthoodPreservesFamilyHome(){
+        var s=new WorldState();var t=TownLife.create(s);
+        RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var c=RebirthLife.child(t);String unit=c.homeUnit;var home=c.home;
+        assertTrue(ParentingLife.livingWithParents(t,c));
+        ChildhoodPrologue.skipToAdult(t);
+        assertEquals(18,c.age);assertEquals(unit,c.homeUnit);assertEquals(home,c.home);
+        assertTrue(ParentingLife.livingWithParents(t,c));
+        assertTrue(GeoLife.view(t,s).livingWithParents());
+    }
     @Test void teenageShiftRequiresAgeTimeAndConservesLibraryBudget(){
         var s=new WorldState();s.day=2;s.minute=900;
         var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);

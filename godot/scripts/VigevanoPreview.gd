@@ -2148,6 +2148,17 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     if str(room.get("id",""))=="HOME" and not expanded and not work_only:
         title.text=GeoLang.choose("My home","Casa mia")
         info.text=GeoLang.choose("Household members","Membri della famiglia")
+        var family_life: Dictionary=residents.world.get("life",{})
+        if bool(family_life.get("livingWithParents",false)):
+            WorkPanel.label(action_list,GeoLang.choose("You live with your parents. Moving out is optional.","Vivi con i tuoi genitori. Trasferirti è una scelta."))
+        for notice in family_life.get("parenting",[]):
+            var words:=GeoLang.choose(str(notice.get("message","")),str(notice.get("messageIt","")))
+            var amount:=int(notice.get("euros",0))
+            if amount>0:words+=" · €"+str(amount)
+            WorkPanel.label(action_list,str(notice.get("parentName",""))+": "+words)
+            var parent_id:=str(notice.get("parentId",""))
+            if bool(notice.get("canAccept",false)):_add_custody_button("rebirth-parent:accept:"+parent_id,GeoLang.choose("Accept","Accetta"))
+            _add_custody_button("rebirth-parent:decline:"+parent_id,GeoLang.choose("Decline","Rifiuta"))
         for member in residents.world.get("household",[]):
             var state: String=str(member.get("status",""))
             var status: String

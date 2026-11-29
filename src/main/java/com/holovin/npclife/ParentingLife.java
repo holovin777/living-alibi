@@ -30,6 +30,9 @@ final class ParentingLife {
         }
         return result;
     }
+    static boolean livingWithParents(TownLife.Town t,TownLife.Citizen c){
+        return c!=null&&c.alive&&parents(t,c).stream().anyMatch(p->p.homeUnit.equals(c.homeUnit));
+    }
     static boolean together(TownLife.Citizen c,TownLife.Citizen p){
         return RebirthLife.awakePresent(c)&&RebirthLife.awakePresent(p)&&HomeRoutineLife.atHome(c)
                 &&HomeRoutineLife.atHome(p)&&c.homeUnit.equals(p.homeUnit);

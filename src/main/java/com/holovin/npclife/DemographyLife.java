@@ -198,7 +198,8 @@ final class DemographyLife {
                         EducationLife.graduate(t,c);
                         ArchiveLife.record(t,"adulthood:"+c.id,day,360,"Population",c.name+" reached adulthood.");
                         c.occupation="Job seeker";c.employed=false;c.unemploymentDays=0;
-                        RentalLife.moveHome(t,c,c.home,TownLife.privateUnit(c.id));
+                        // Adulthood changes education and employment, not the family address.
+                        // Independent housing is a separate voluntary decision.
                     }
                     if(c.age>=67&&!"Retired".equals(c.occupation)){
                         c.occupation="Retired";c.employed=false;

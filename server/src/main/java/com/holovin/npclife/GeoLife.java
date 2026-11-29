@@ -4,14 +4,14 @@ import java.util.*;
 /** An adapter for the original linked life, not a second playable identity. */
 final class GeoLife {
     record View(String phase,String name,int age,String activity,int savings,int maxWaitDays,
-                int schoolDays,boolean graduated,String parentA,String parentB,boolean canWalk,int radius,List<GenealogyLife.Relative> familyTree,ChildhoodLife.View upbringing,ChildSearchLife.View childSearch,PassportLife.View passport,ConvictionLife.View conviction,PsychologyLife.View psychology,SubstanceLife.View substance,ClinicalLife.View clinical,AthleticsLife.View athletics,CultureLife.View culture,ChildProtectionLife.FamilyScene familyScene,SchoolCommunityLife.View schoolLife,YouthClubLife.View youthLife,TeenLife.View teenLife){}
+                int schoolDays,boolean graduated,String parentA,String parentB,boolean canWalk,int radius,List<GenealogyLife.Relative> familyTree,ChildhoodLife.View upbringing,ChildSearchLife.View childSearch,PassportLife.View passport,ConvictionLife.View conviction,PsychologyLife.View psychology,SubstanceLife.View substance,ClinicalLife.View clinical,AthleticsLife.View athletics,CultureLife.View culture,ChildProtectionLife.FamilyScene familyScene,SchoolCommunityLife.View schoolLife,YouthClubLife.View youthLife,TeenLife.View teenLife,boolean livingWithParents,List<ParentingLife.Notice> parenting){}
     static View view(TownLife.Town t,WorldState s){
         int phase=RebirthLife.phase(t);var c=RebirthLife.child(t);
         var a=c==null?null:DemographyLife.byIndex(t,DemographyLife.get(t,c,"parent-a"));
         var b=c==null?null:DemographyLife.byIndex(t,DemographyLife.get(t,c,"parent-b"));
         return new View(switch(phase){case RebirthLife.CHOICE->"CHOICE";case RebirthLife.CHILDHOOD->"CHILDHOOD";case RebirthLife.LINKED_ADULT->"LINKED_ADULT";default->"ADULT";},
             c==null?null:c.name,c==null?0:c.age,c==null?"":c.activity,c==null?t.player.money:c.money,RebirthLife.maxWaitDays(t),
-            c==null?0:EducationLife.get(t,c,"school-days"),c!=null&&EducationLife.get(t,c,"graduate")>0,a==null?null:a.name,b==null?null:b.name,canWalk(t,s),c!=null&&RebirthLife.linkedAdult(t,c)?0:24,GenealogyLife.relatives(t,c),ChildhoodLife.view(t,c),ChildSearchLife.view(t,c,s),PassportLife.view(t,s),ConvictionLife.view(t,c),PsychologyLife.view(t,c),SubstanceLife.view(t,c,s),ClinicalLife.view(t,c,s),AthleticsLife.view(t,c,s),CultureLife.view(t,c),ChildProtectionLife.scene(t,s,c),SchoolCommunityLife.view(t,s,c),YouthClubLife.view(t,s,c),TeenLife.view(t,s,c));
+            c==null?0:EducationLife.get(t,c,"school-days"),c!=null&&EducationLife.get(t,c,"graduate")>0,a==null?null:a.name,b==null?null:b.name,canWalk(t,s),c!=null&&RebirthLife.linkedAdult(t,c)?0:24,GenealogyLife.relatives(t,c),ChildhoodLife.view(t,c),ChildSearchLife.view(t,c,s),PassportLife.view(t,s),ConvictionLife.view(t,c),PsychologyLife.view(t,c),SubstanceLife.view(t,c,s),ClinicalLife.view(t,c,s),AthleticsLife.view(t,c,s),CultureLife.view(t,c),ChildProtectionLife.scene(t,s,c),SchoolCommunityLife.view(t,s,c),YouthClubLife.view(t,s,c),TeenLife.view(t,s,c),ParentingLife.livingWithParents(t,c),ParentingLife.view(t,c));
     }
     static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s,GeoProjection map){
         var result=new ArrayList<GeoProjection.Choice>();
@@ -121,6 +121,10 @@ final class GeoLife {
                 if(child.outing())add(result,"rebirth-child-home","Return home / Torna a casa");
             }
         }else{
+            if(GeoLife.atHome(c))for(var notice:life.parenting()){
+                if(notice.canAccept())add(result,"rebirth-parent:accept:"+notice.parentId(),"Accept request from "+notice.parentName()+" / Accetta la richiesta di "+notice.parentName());
+                add(result,"rebirth-parent:decline:"+notice.parentId(),"Decline request from "+notice.parentName()+" / Rifiuta la richiesta di "+notice.parentName());
+            }
             add(result,"rebirth-wait-hour","Advance 1 hour / Avanza un'ora");
             add(result,"rebirth-wait-adult-day","Advance 1 day / Avanza un giorno");
             if(RebirthLife.partner(t,c)!=null)add(result,"rebirth-separate","End partnership / Termina la relazione");
