@@ -1,0 +1,27 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("_check")
+
+func _check() -> void:
+    var fx=preload("res://scripts/GeoVehicleEffects.gd").new()
+    root.add_child(fx)
+    fx.configure("CAR")
+    fx.update_effects(true,false,false,0,100)
+    if fx.lamps["frontL"].emission_energy_multiplier<=0 or fx.smoke.emitting:
+        push_error("Healthy vehicle lights or smoke state incorrect");quit(1);return
+    fx.update_effects(false,true,true,0,20)
+    if fx.lamps["frontL"].emission_energy_multiplier!=0 or fx.lamps["rearR"].emission_energy_multiplier<2 or fx.lamps["reverseL"].emission_energy_multiplier<=0 or not fx.smoke.emitting:
+        push_error("Brake, reverse or engine damage effects incorrect");quit(1);return
+    fx.update_effects(false,false,false,0,20,false)
+    if fx.smoke.emitting or fx.lamps["rearR"].emission_energy_multiplier!=0:
+        push_error("Inactive vehicle effects were not cleared");quit(1);return
+    var cockpit=preload("res://scripts/GeoCockpit.gd").new()
+    root.add_child(cockpit)
+    cockpit.update_signals(true,0,20)
+    if not cockpit.signal_display.text.contains("LIGHT") or not cockpit.signal_display.text.contains("ENGINE"):
+        push_error("Cockpit warning missing");quit(1);return
+    var sound: AudioStreamWAV=fx._horn_sound()
+    if sound.data.size()!=11200:
+        push_error("Horn audio missing");quit(1);return
+    quit(0)
