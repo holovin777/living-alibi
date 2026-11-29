@@ -6,6 +6,39 @@ import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoDriveTest {
     @TempDir Path dir;
+    @Test void arcadeAcceleratesBrakesReversesAndHasGrip(){
+        var space=new GeoFreeSpace();
+        var car=new GeoDrive(false,"unused");car.enableFree(new GeoProjection.Point(0,0),0);
+        for(int i=0;i<20;i++)car.arcadeStep(space,"step",0,.1,20);
+        assertTrue(car.speed>7);assertTrue(car.freePosition.z()<-7);
+        var coasting=car.copy();coasting.arcadeStep(space,"coast",0,.2,20);
+        assertTrue(coasting.speed<car.speed);assertTrue(coasting.speed>car.speed-1);
+        var corner=car.copy();var drift=car.copy();
+        for(int i=0;i<5;i++){
+            corner.arcadeStep(space,"step",1,.1,20);
+            drift.arcadeStep(space,"handbrake",1,.1,20);
+        }
+        assertTrue(corner.freeHeading<0);assertTrue(Math.abs(drift.lateralSpeed)>.1);
+        assertEquals(0,corner.lateralSpeed,.001);
+        for(int i=0;i<20;i++)car.arcadeStep(space,"brake",0,.1,20);
+        assertEquals(0,car.speed,.001);
+        for(int i=0;i<5;i++)car.arcadeStep(space,"reverse",1,.1,20);
+        assertTrue(car.speed<0);assertTrue(car.freeHeading>0);
+        var before=car.freePosition;
+        car.arcadeStep(space,"step",0,5,20);
+        assertEquals(before,car.freePosition);assertEquals(0,car.speed,.001);
+    }
+    @Test void arcadeVehicleStopsAtOtherVehicleAndCanBackAway(){
+        var space=new GeoFreeSpace();var d=new GeoDrive(false,"unused");
+        d.enableFree(new GeoProjection.Point(0,0),0);
+        var obstacle=new GeoDrive.Obstacle(new GeoProjection.Point(0,-8),0,2,.92);
+        for(int i=0;i<30&&!d.vehicleImpact;i++)d.arcadeStep(space,"step",0,.1,20,java.util.List.of(obstacle));
+        assertTrue(d.vehicleImpact);assertEquals(0,d.speed,.001);
+        assertFalse(GeoDrive.overlaps(d.freePosition,d.freeHeading,d.halfLength(),d.halfWidth(),obstacle));
+        double z=d.freePosition.z();
+        d.arcadeStep(space,"reverse",0,.3,20,java.util.List.of(obstacle));
+        assertTrue(d.freePosition.z()>z);assertFalse(d.vehicleImpact);
+    }
     @Test void freeDrivingTurnsOffRoadAndCannotCrossBuilding(){
         var space=new GeoFreeSpace();
         space.read(new String[]{"FOOTPRINT","wall","-10","-12","10","-12","10","-9","-10","-9"});
