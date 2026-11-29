@@ -1061,7 +1061,7 @@ public final class GameSession implements AutoCloseable {
         if(geoDrive==null){var at=map.point(town.player.place);return new GeoDrive.Pose(false,false,at.x(),at.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);}
         var p=geoDrive.position(map);
         return new GeoDrive.Pose(true,geoDrive.stolen,p.x(),p.z(),geoDrive.heading(map),
-            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)(geoDrive.vehicleLimit(geoDrive.targetLimit(map))*GeoDrive.speedFactor(driveResource(geoDrive,"condition"))),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch,driveParts(geoDrive));
+            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)(geoDrive.vehicleLimit(geoDrive.targetLimit(map))*GeoDrive.speedFactor(driveResource(geoDrive,"condition"))),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch,driveParts(geoDrive),geoDrive.suspension.view());
     }
     synchronized GeoProjection.View geoNearby(GeoProjection map,double x,double z)throws SQLException{
         var target=geoDrive==null?new GeoProjection.Point(x,z):geoDrive.position(map);
