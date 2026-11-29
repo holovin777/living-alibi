@@ -314,7 +314,7 @@ final class PlayerLife {
     static void setPrivateName(Player p,String name) {p.privateName=validateName(name);}
     static Contact introduce(TownLife.Town town,String id,String alias,int day,int minute) {
         var resident=nearby(town,id);
-        if(resident.activity.equals("SLEEPING")||resident.activity.equals("TRAVELING"))
+        if(resident.activity.equals("SLEEPING")||(!geoStreet&&resident.activity.equals("TRAVELING")))
             throw new IllegalArgumentException(resident.name+" cannot respond to an introduction right now.");
         String disclosed=validateName(alias);
         Contact contact=town.player.contacts.computeIfAbsent(resident.id,Contact::new);
