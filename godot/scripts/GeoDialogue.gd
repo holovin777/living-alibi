@@ -142,7 +142,7 @@ func reply(message: String, ok: bool,speaker: String="",speech: String="") -> vo
 # Stable variation by resident ID, even when only one system voice is installed.
 static func voice_profile(id: String,count: int) -> Dictionary:
     var seed_value:=id.hash()
-    return {"index":posmod(seed_value,maxi(1,count)),"pitch":0.82+float(posmod(seed_value,19))*0.02,"rate":0.86+float(posmod(id.reverse().hash(),15))*0.02}
+    return {"index":posmod(seed_value,maxi(1,count)),"pitch":0.82+float(posmod(seed_value,19))*0.02,"rate":0.86+float(posmod(("rate:"+id).hash(),15))*0.02}
 
 func finish(reason: String) -> void:
     set_waiting(false)
