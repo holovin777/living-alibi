@@ -41,9 +41,14 @@ var dialogue_speech: String=""
 var speech_request:=false
 var speaking_id:=""
 var speaking_remaining:=0.0
+var pedestrian_shape:=SphereShape3D.new()
+var navigation_graph: RefCounted
+signal pedestrian_hit
+var impact_serial: int=-1
 
 func configure(source: Node3D, use_server: bool) -> void:
     traffic=source
+    pedestrian_shape.radius=0.28
     enabled=use_server
     if not enabled:return
     http=HTTPRequest.new()
@@ -54,6 +59,62 @@ func configure(source: Node3D, use_server: bool) -> void:
     action_http.timeout=30.0
     add_child(action_http)
     action_http.request_completed.connect(_action_received)
+
+func _walk_clear(at: Vector3,step: Vector3) -> bool:
+    if step.length_squared()<0.000001:return true
+    var query:=PhysicsShapeQueryParameters3D.new()
+    query.shape=pedestrian_shape
+    query.transform=Transform3D(Basis.IDENTITY,at+Vector3.UP*0.7)
+    query.motion=step
+    query.collision_mask=1
+    var state:=get_world_3d().direct_space_state
+    var fractions:=state.cast_motion(query)
+    if fractions.size()>0 and fractions[0]<0.99:return false
+    query.transform.origin+=step
+    query.motion=Vector3.ZERO
+    return state.intersect_shape(query,1).is_empty()
+
+func _walk_step(node: Node3D,goal: Vector3,delta: float,record: Dictionary) -> Vector3:
+    var direct:=node.position.move_toward(goal,delta*WALK_SPEED)-node.position
+    if _walk_clear(node.position,direct):
+        record.erase("detour")
+        return direct
+    var path: PackedVector2Array=record.get("detour",PackedVector2Array())
+    var cooldown: float=float(record.get("detour_wait",0.0))-delta
+    record["detour_wait"]=cooldown
+    if path.is_empty() and cooldown<=0.0 and navigation_graph!=null:
+        path=navigation_graph.route(Vector2(node.position.x,node.position.z),Vector2(goal.x,goal.z),"walk")
+        record["detour_wait"]=3.0
+    while not path.is_empty() and Vector2(node.position.x,node.position.z).distance_to(path[0])<0.6:
+        path.remove_at(0)
+    record["detour"]=path
+    if not path.is_empty():
+        var next:=Vector3(path[0].x,node.position.y,path[0].y)
+        var detour:=node.position.move_toward(next,delta*WALK_SPEED)-node.position
+        if _walk_clear(node.position,detour):return detour
+    for angle in [0.7,-0.7,1.35,-1.35]:
+        var side:=direct.rotated(Vector3.UP,float(angle))
+        if _walk_clear(node.position,side):return side
+    return Vector3.ZERO
+
+func _blood(node: Node3D,record: Dictionary) -> void:
+    if record.has("blood"):return
+    var stain:=MeshInstance3D.new()
+    var disk:=CylinderMesh.new()
+    disk.top_radius=0.36
+    disk.bottom_radius=0.36
+    disk.height=0.008
+    disk.radial_segments=12
+    stain.mesh=disk
+    var material:=StandardMaterial3D.new()
+    material.albedo_color=Color("#762221")
+    material.roughness=0.92
+    stain.material_override=material
+    node.add_child(stain)
+    stain.top_level=true
+    stain.global_position=Vector3(node.global_position.x,0.035,node.global_position.z)
+    stain.scale=Vector3(1.25,1,0.7)
+    record["blood"]=stain
 
 func update_residents(pos: Vector2,delta: float) -> void:
     if not enabled:return
@@ -77,6 +138,22 @@ func update_residents(pos: Vector2,delta: float) -> void:
                 direction+=Vector3(step.x,0,step.y)
                 goal=node.position+direction
         var pose:=str(record.get("pose","STAND"))
+        if pose=="FALLEN":
+            var fall: float=minf(1.0,float(record.get("fall",0.0))+delta*3.0)
+            record["fall"]=fall
+            node.rotation.x=lerpf(0.0,-PI*0.5,smoothstep(0.0,1.0,fall))
+            node.position.y=0.18 if fall>0.8 else 0.05
+            if fall>0.75 and room.is_empty():_blood(node,record)
+            continue
+        if float(record.get("fall",0.0))>0.0:
+            var recover: float=maxf(0.0,float(record["fall"])-delta*1.5)
+            record["fall"]=recover
+            node.rotation.x=-PI*0.5*recover
+            node.position.y=lerpf(0.05,0.18,recover)
+            if recover>0.0:continue
+            if record.has("blood"):
+                record["blood"].queue_free()
+                record.erase("blood")
         var left: Node3D=node.get_node("ArmL")
         var right: Node3D=node.get_node("ArmR")
         var leg_l: Node3D=node.get_node("LegL")
@@ -112,8 +189,13 @@ func update_residents(pos: Vector2,delta: float) -> void:
             left.rotation.x=0 if pose=="GUARD" else -0.8+wave*0.15
             right.rotation.x=0 if pose=="GUARD" else ((-1.4+wave*0.45) if pose=="TEACH" else (-0.8-wave*0.28))
         elif direction.length()>0.03:
-            node.position=node.position.move_toward(goal,delta*WALK_SPEED)
-            node.rotation.y=atan2(-direction.x,-direction.z)
+            var step: Vector3=_walk_step(node,goal,delta,record) if room.is_empty() else node.position.move_toward(goal,delta*WALK_SPEED)-node.position
+            node.position+=step
+            if step.length_squared()<0.000001:
+                leg_l.rotation.x=0.0
+                leg_r.rotation.x=0.0
+                continue
+            node.rotation.y=atan2(-step.x,-step.z)
             record["phase"]=float(record["phase"])+delta*3.0
             node.get_node("LegL").rotation.x=sin(float(record["phase"]))*0.32
             node.get_node("LegR").rotation.x=-sin(float(record["phase"]))*0.32
@@ -146,6 +228,9 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     var newly_confined:=bool(parsed.get("confined",false)) and not bool(world.get("confined",false))
     var newly_released:=bool(world.get("confined",false)) and not bool(parsed.get("confined",false)) and str(parsed.get("justice",{}).get("status",""))=="RELEASED"
     world=parsed
+    var serial: int=int(parsed.get("pedestrianImpactSerial",0))
+    if impact_serial>=0 and serial>impact_serial:pedestrian_hit.emit()
+    impact_serial=serial
     if bool(parsed.get("confined",false)):
         if bool(driving.get("active",false)):
             driving.clear()
