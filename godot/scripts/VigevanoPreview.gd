@@ -474,6 +474,7 @@ func _input(event: InputEvent) -> void:
         if driving:
             if event.keycode==KEY_H:
                 driving_effects.honk()
+                residents.alert_near(pos,12.0)
             elif event.keycode==KEY_L:
                 headlight_mode=(headlight_mode+1)%3
                 residents.last_message=GeoLang.choose("Lights: ","Luci: ")+["AUTO","ON","OFF"][headlight_mode]
@@ -1130,7 +1131,9 @@ func _update_navigation() -> void:
     if not route_status.is_empty():hud.text+="\n"+route_status
 
 func _drive_pose(pose: Dictionary) -> void:
-    if str(pose.get("message","")).begins_with("Collision:"):impact_flash=1.0
+    if str(pose.get("message","")).begins_with("Collision:"):
+        impact_flash=1.0
+        residents.alert_near(Vector2(walker.position.x,walker.position.z),15.0,true)
     var was_driving:=driving
     driving=bool(pose.get("active",false))
     driving_body.visible=driving
