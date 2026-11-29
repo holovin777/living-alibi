@@ -5,6 +5,8 @@ var route := PackedVector2Array()
 var player := Vector2.ZERO
 var district: Dictionary={}
 var heading:=0.0
+var origin:=Vector2(45.3173,8.8579)
+var landmarks: Array=[]
 var min_point := Vector2.ZERO
 var max_point := Vector2.ONE
 var scale_factor := 1.0
@@ -53,6 +55,12 @@ func _draw() -> void:
     var center:=_screen(Vector2.ZERO)
     draw_circle(center,5,Color("#e9c45f"))
     draw_string(font,center+Vector2(9,-9),"Centro",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#f4e4b8"))
+    for item in landmarks:
+        var p: Array=item["point"]
+        var at:=_screen(Vector2(float(p[0]),float(p[1])))
+        if at.distance_to(_screen(player))<130.0 or str(item["name"])=="Piazza Ducale":
+            draw_circle(at,3,Color("#f0dcb7"))
+            draw_string(font,at+Vector2(5,-6),str(item["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#f0dcb7"))
     if not district.is_empty():
         var at:=_screen(Vector2(float(district.get("x",0)),float(district.get("z",0))))
         draw_circle(at,5,Color("#e5a77e"))
@@ -62,7 +70,9 @@ func _draw() -> void:
     var facing:=Vector2(-sin(heading),-cos(heading))
     draw_line(_screen(player),_screen(player)+facing*16,Color.WHITE,2.0,true)
     draw_string(font,_screen(player)+Vector2(12,-12),"You / Tu",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#6bd4f0"))
-    draw_string(font,Vector2(12,23),"VIGEVANO · click a street for a walking route",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
+    var latitude:=origin.x-player.y/111132.0
+    var longitude:=origin.y+player.x/(111320.0*cos(deg_to_rad(origin.x)))
+    draw_string(font,Vector2(12,23),"VIGEVANO · %.6f, %.6f · click a street for a walking route" % [latitude,longitude],HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
     draw_string(font,Vector2(12,size.y-12),"M / Esc: close · © OpenStreetMap contributors",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
 
 func _gui_input(event: InputEvent) -> void:

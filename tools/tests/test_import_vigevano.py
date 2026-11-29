@@ -45,6 +45,21 @@ class ImportTest(unittest.TestCase):
             self.assertGreater(edge["meters"], 50)
             self.assertEqual(30, edge["speed_ab"])
             self.assertEqual(30, edge["speed_ba"])
+    def test_pedestrian_square_is_a_filled_area(self):
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d)/"square.osm"
+            import xml.etree.ElementTree as ET
+            tree = ET.parse(ROOT/"tools/tests/vigevano_fixture.osm")
+            original = next(w for w in tree.getroot().findall("way") if any(t.get("k")=="building" for t in w.findall("tag")))
+            square = ET.SubElement(tree.getroot(), "way", {"id":"33439855"})
+            for nd in original.findall("nd"):
+                ET.SubElement(square, "nd", {"ref":nd.get("ref")})
+            for key, value in (("highway","pedestrian"),("area","yes"),("name","Piazza Ducale")):
+                ET.SubElement(square,"tag",{"k":key,"v":value})
+            tree.write(source, encoding="utf-8")
+            result = module.convert(source, Path(d)/"map.json")
+            self.assertEqual("paved_square", result["land"]["square-33439855"]["kind"])
+            self.assertTrue(any(l["name"]=="Piazza Ducale" for l in result["landmarks"]))
     def test_speed_targets(self):
         self.assertEqual(72, module.driving_limit({"highway":"trunk","maxspeed":"90"}))
         self.assertEqual(25, module.driving_limit({"highway":"primary","junction":"roundabout"}))

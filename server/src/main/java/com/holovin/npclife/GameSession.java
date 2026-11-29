@@ -748,26 +748,35 @@ public final class GameSession implements AutoCloseable {
             boolean stolen=command.startsWith("steal");
             if(!stolen)TowServiceLife.requireAvailable(town,lightKind.isEmpty()?"car":lightKind);
             var civilian=map.civilian(town,point);
+            GeoProjection.Point parkedAt=point;
+            Double parkedHeading=null;
             if(!lightKind.isEmpty()){
                 if(!stolen)LightMotorLife.present(town,lightKind);
                 var parked=!stolen?map.ownedLight(town,point,lightKind):lightKind.equals("scooter")?map.parkedScooter(town,point):map.parkedMotorcycle(town,point);
                 if(parked==null||Math.hypot(parked.x()-x,parked.z()-z)>5)throw new IllegalArgumentException("Approach the parked two-wheeler.");
+                parkedAt=new GeoProjection.Point(parked.x(),parked.z());parkedHeading=parked.heading();
             }else if(truck){
                 var parked=map.parkedTruck(town,point);
                 if(parked==null||Math.hypot(parked.x()-x,parked.z()-z)>5)throw new IllegalArgumentException("Approach the reserve truck at the workshop.");
+                parkedAt=new GeoProjection.Point(parked.x(),parked.z());parkedHeading=parked.heading();
             }else if(bus){
                 var parked=map.parkedBus(town,point);
                 if(parked==null||Math.hypot(parked.x()-x,parked.z()-z)>5)throw new IllegalArgumentException("Approach the municipal reserve bus at the station.");
+                parkedAt=new GeoProjection.Point(parked.x(),parked.z());parkedHeading=parked.heading();
             }else if(stolen){
                 if(civilian==null||!civilian.district().equals(p.place.name())||Math.hypot(civilian.x()-x,civilian.z()-z)>5)
                     throw new IllegalArgumentException("Approach a civilian car in your current district.");
-            }else if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
+                parkedAt=new GeoProjection.Point(civilian.x(),civilian.z());parkedHeading=civilian.heading();
+            }else{
+                if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
+                var at=map.point(p.carPlace);parkedAt=new GeoProjection.Point(at.x()+2.5,at.z());
+            }
             String node=map.motorNode(point);
             if(node==null||map.motorNodes.get(node).distance(point)>30)throw new IllegalArgumentException("No motor road nearby.");
             var candidate=new GeoDrive(stolen,bus,truck,lightKind,node);
             candidate.to=map.motorEdges.get(node).get(0);
-            double yaw=candidate.heading(map);
-            var spawn=map.freeSpace.spawn(point,yaw,candidate.halfLength(),candidate.halfWidth());
+            double yaw=parkedHeading!=null?parkedHeading:candidate.heading(map);
+            var spawn=map.freeSpace.spawn(parkedAt,yaw,candidate.halfLength(),candidate.halfWidth());
             if(spawn==null)throw new IllegalArgumentException("Not enough room for the vehicle here.");
             candidate.enableFree(spawn,yaw);
             if(stolen){

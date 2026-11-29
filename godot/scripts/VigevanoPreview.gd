@@ -265,6 +265,9 @@ func _ready() -> void:
     city_map.offset_right=-16
     city_map.offset_bottom=-42
     city_map.configure(city.get("graph",{}))
+    var origin: Array=city.get("origin",[45.3173,8.8579])
+    city_map.origin=Vector2(float(origin[0]),float(origin[1]))
+    city_map.landmarks=city.get("landmarks",[])
     city_map.destination_selected.connect(_select_destination)
     city_map.hide()
     game_menu=GameMenu.new()

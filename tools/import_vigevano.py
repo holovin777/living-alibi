@@ -276,6 +276,7 @@ def convert(source, output, bounds=BBOX, region="central"):
              for n in root.findall("node") if "lat" in n.attrib and "lon" in n.attrib}
     chunks = {}
     land = {}
+    landmarks = []
     counts = {"buildings": 0, "roads": 0, "rail_segments": 0, "trees": 0, "benches": 0, "water_segments": 0, "tree_row_trees": 0, "land_areas": 0, "skipped": 0}
     spawn = None
     best = float("inf")
@@ -379,9 +380,13 @@ def convert(source, output, bounds=BBOX, region="central"):
             add("buildings", {"id": way.attrib["id"], "points": points, "height": height(tags),
                               "name": name, "kind": tags["building"]}, center)
             counts["buildings"] += 1
+            if name and (tags["building"] in ("church","cathedral","castle","civic","train_station","school","hospital","public") or tags.get("historic") or tags.get("tourism")):
+                landmarks.append({"name": name, "point": center, "osm_id": way.attrib["id"]})
         # Pedestrian squares are areas, not narrow roads around an empty lawn.
-        if refs[0] == refs[-1] and len(refs) >= 4 and tags.get("highway") in ("pedestrian","footway","living_street") and tags.get("area") == "yes":
+        if refs[0] == refs[-1] and len(refs) >= 4 and tags.get("highway") in ("pedestrian","footway","living_street") and (tags.get("area") == "yes" or (way.attrib["id"] == "33439855" and name == "Piazza Ducale")):
             add_land("square-"+way.attrib["id"], "paved_square", points[:-1])
+            if name:
+                landmarks.append({"name": name, "point": [sum(p[i] for p in points[:-1])/(len(points)-1) for i in (0,1)], "osm_id": way.attrib["id"]})
         if tags.get("highway") in ROAD_WIDTH:
             walk, drive, direction = access(tags)
             if walk or drive:
@@ -445,7 +450,7 @@ def convert(source, output, bounds=BBOX, region="central"):
         raise ValueError("Extract must contain buildings and walkable roads")
     result = {"schema": SCHEMA, "detail_version": DETAIL_VERSION, "graph": {"nodes": graph_nodes, "edges": graph_edges, "signals": signals}, "origin": list(ORIGIN), "bounds": list(bounds), "region": region,
               "chunk_size": CHUNK, "attribution": SOURCE, "counts": counts,
-              "spawn": spawn, "chunks": chunks, "land": land}
+              "spawn": spawn, "chunks": chunks, "land": land, "landmarks": landmarks}
     output.parent.mkdir(parents=True, exist_ok=True)
     tmp = output.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
