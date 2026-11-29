@@ -1438,6 +1438,36 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
+    if str(room.get("id",""))=="HOME" and not expanded and not work_only:
+        title.text=GeoLang.choose("My home","Casa mia")
+        info.text=GeoLang.choose("Choose a household activity","Scegli un’attività domestica")
+        var labels: Dictionary={
+            "rebirth-wake":GeoLang.choose("Wake up","Svegliati"),
+            "rebirth-home-meal":GeoLang.choose("Eat a meal","Mangia"),
+            "rebirth-home-drink":GeoLang.choose("Drink water","Bevi acqua"),
+            "rebirth-home-rest":GeoLang.choose("Rest","Riposa"),
+            "rebirth-home-wash":GeoLang.choose("Wash","Lavati"),
+            "rebirth-home-exit":GeoLang.choose("Leave home","Esci di casa")}
+        var available: Dictionary={}
+        for action in residents.world.get("actions",[]):
+            available[str(action.get("id",""))]=true
+        for id in labels:
+            if available.has(id):_add_custody_button(str(id),str(labels[id]))
+        if not available.has("rebirth-home-meal") and not available.has("rebirth-wake"):
+            WorkPanel.label(action_list,GeoLang.choose("No meal currently available: check food supplies and hunger.","Pasto non disponibile: controlla le scorte e la fame."))
+        var more_home:=Button.new()
+        more_home.text=GeoLang.choose("Other activities","Altre attività")
+        more_home.pressed.connect(func():_open_actions(false,true))
+        action_list.add_child(more_home)
+        var close_home:=Button.new()
+        close_home.text=GeoLang.choose("Close","Chiudi")
+        close_home.pressed.connect(func():
+            actions_panel.hide()
+            Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+        action_list.add_child(close_home)
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
     if str(room.get("id","")) in ["PIZZERIA","GELATERIA","RESTAURANT","PHARMACY","BARBERSHOP","SUPERMARKET","HOTEL"] and not expanded and not work_only:
         var venue_id:=str(room.get("id",""))
         title.text=GeoLang.pair(str(room.get("label",venue_id)))
