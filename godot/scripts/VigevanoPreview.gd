@@ -417,6 +417,11 @@ func _material(color: Color) -> StandardMaterial3D:
 
 func _input(event: InputEvent) -> void:
     if not ready_to_walk:return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F9 and driving:
+        var station: String=background_music.next_station()
+        residents.last_message="Radio · "+station
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F8:
         background_music.toggle()
         residents.last_message=GeoLang.choose("Music toggled","Musica attivata/disattivata")
