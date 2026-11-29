@@ -25,6 +25,7 @@ var remark_time:=0.0
 var remark_label: Label3D
 var action_pending:=false
 var pending_action_label:=""
+var awaiting_home_snapshot:=false
 const WALK_SPEED=1.55
 const TALK_RANGE=6.0
 const SPEECH_TIMEOUT=145.0
@@ -124,6 +125,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
 
 func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     if action_pending:return
+    awaiting_home_snapshot=false
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
         if speech_request:return
         _offline()
@@ -309,6 +311,9 @@ func perform(id: String,pos: Vector2) -> void:
 
 func _action(endpoint: String,data: Dictionary) -> void:
     if not connected or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
+    if awaiting_home_snapshot and endpoint!="drive":
+        last_message="Updating activities / Aggiornamento attività..."
+        return
     # Discard any in-flight pre-action snapshot; refresh after the server responds.
     if http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()
     # Long childhood batches still simulate every minute; do not abandon a
@@ -341,6 +346,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty():
         var reason:=response_message.replace("\n"," ").replace("\r"," ").left(240)
         push_warning("Geographic HTTP action %s: result=%d status=%d body_bytes=%d reason=%s" % [pending_action_label,result,code,body.size(),reason])
+    awaiting_home_snapshot=pending_action_label.begins_with("action:rebirth-home-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
     pending_action_label=""
     if was_speech:
         var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200 and not str(parsed.get("message","")).is_empty()
