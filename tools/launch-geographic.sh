@@ -108,8 +108,33 @@ if [[ "$TEST_ADULT" == true ]]; then
     SAVE="$ROOT/data/test-adult.db"
     echo "Adult test world: $SAVE (normal world.db untouched)."
 fi
-POPULATION="${LIVING_ALIBI_POPULATION:-1800}"
+POPULATION="${LIVING_ALIBI_POPULATION:-5000}"
+if [[ ! "$POPULATION" =~ ^[0-9]{1,5}$ ]] || (( 10#$POPULATION < 12 || 10#$POPULATION > 24000 )); then
+    echo "Population must be between 12 and 24000." >&2; exit 2
+fi
+POPULATION=$((10#$POPULATION))
 echo "City population target: $POPULATION persistent residents (existing identities preserved)."
+# Preserve a consistent pre-expansion snapshot once per requested target.
+# SQLite backup includes committed WAL data, unlike copying a live database file.
+if [[ -s "$SAVE" ]]; then
+    python3 - "$SAVE" "$POPULATION" <<'PY_BACKUP'
+import os, sqlite3, sys
+from pathlib import Path
+source = Path(sys.argv[1])
+target = int(sys.argv[2])
+backup = source.with_name(source.stem + ".before-population-" + str(target) + ".db")
+if not backup.exists():
+    temporary = backup.with_suffix(".tmp")
+    try:
+        with sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as src:
+            with sqlite3.connect(temporary) as dst:
+                src.backup(dst)
+        os.replace(temporary, backup)
+        print("Pre-launch world backup:", backup)
+    finally:
+        temporary.unlink(missing_ok=True)
+PY_BACKUP
+fi
 if [[ "$SERVER_ONLY" == true ]]; then
     echo "Persistent geographic server: http://127.0.0.1:8091 (save: $SAVE)"
     exec java -jar server/target/living-alibi-server-1.16.0.jar --living-alibi.population="$POPULATION" --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$SAVE" --living-alibi.test-adult="$TEST_ADULT" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" --living-alibi.persistent-world=true
@@ -121,7 +146,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 READY=false
-for _ in {1..180}; do
+for _ in {1..600}; do
     if curl -fsS --max-time 2 http://127.0.0.1:8091/geo/nearby >/dev/null 2>&1; then READY=true; break; fi
     kill -0 "$SERVER_PID" 2>/dev/null || break
     sleep 1
