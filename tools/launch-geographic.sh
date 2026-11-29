@@ -60,7 +60,7 @@ if ! bash "$ROOT/tools/install-realistic-vehicles.sh" --auto; then
 fi
 "$GODOT" --headless --path "$ROOT/godot" --import
 # Import can succeed despite a script parse error. Refuse to start a broken client.
-for script in GeoArchitecture.gd GeoInterior.gd GeoPedestrianRagdoll.gd GeoResidents.gd GeoBackgroundMusic.gd VigevanoPreview.gd; do
+for script in GeoArchitecture.gd GeoInterior.gd GeoVehicleEffects.gd GeoCockpit.gd GeoPedestrianRagdoll.gd GeoResidents.gd GeoBackgroundMusic.gd VigevanoPreview.gd; do
     if ! "$GODOT" --headless --path "$ROOT/godot" --check-only --script "res://scripts/$script"; then
         echo "Godot script check failed: $script. SQLite save untouched." >&2
         exit 1
