@@ -123,7 +123,7 @@ var drive_steering:=0.0
 var requested_turn:=0
 var impact_flash:=0.0
 var pedestrian_fall: float=0.0
-var background_music: AudioStreamPlayer
+var background_music
 var impact_overlay: ColorRect
 const InteriorScene=preload("res://scripts/GeoInterior.gd")
 var interior_node: Node3D
