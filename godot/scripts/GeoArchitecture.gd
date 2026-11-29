@@ -47,6 +47,9 @@ func facade(feature: Dictionary) -> void:
     var floors:=clampi(roundi(h/3.2),1,12)
     var floor_height:=h/floors
     var residential:=type in ["yes","residential","apartments","house","terrace","detached"]
+    var first: Array=points[0]
+    var historic:=Vector2(float(first[0]),float(first[1])).length()<450.0 and residential
+    var shutter_kind: String=["shutter","shutter_blue","shutter_brown"][posmod(id_hash,3)]
     var commercial:=type in ["retail","commercial","supermarket","shop"]
     for i in range(points.size()):
         var p: Array=points[i]
@@ -58,6 +61,13 @@ func facade(feature: Dictionary) -> void:
         var tangent: Vector3=(b-a)/length
         var normal:=Vector3(tangent.z,0,-tangent.x) if signed_area>=0 else Vector3(-tangent.z,0,tangent.x)
         _quad(wall_key,a,b,b+Vector3.UP*h,a+Vector3.UP*h)
+        if residential and length>=3.2:
+            var mid: Vector3=(a+b)*0.5
+            _box("stone",mid+normal*0.045+Vector3.UP*0.22,Vector3(length,0.44,0.12),tangent,normal)
+            _box("stone",mid+normal*0.08+Vector3.UP*(h-0.18),Vector3(length,0.22,0.22),tangent,normal)
+            if historic:
+                for floor_index in range(1,floors):
+                    _box("stone",mid+normal*0.05+Vector3.UP*(floor_index*floor_height),Vector3(length,0.13,0.13),tangent,normal)
         if length<3.2 or floor_height<2.0 or type in ["garage","garages","shed","roof","ruins","church","chapel","industrial","warehouse"]:continue
         var storefront:=commercial and i==0 and length>=5.0 and floor_height>=2.6 and windows_count<MAX_WINDOWS
         if storefront:_shopfront(a,b,tangent,normal,floor_height,id_hash)
@@ -80,8 +90,10 @@ func facade(feature: Dictionary) -> void:
                     _rect("frame",at+normal*0.035,tangent,0.055,wh)
                     _rect("frame",at+normal*0.035,tangent,1.05,0.055)
                     if residential:
-                        _rect("shutter",at-tangent*0.69+normal*0.03,tangent,0.28,wh)
-                        _rect("shutter",at+tangent*0.69+normal*0.03,tangent,0.28,wh)
+                        _rect(shutter_kind,at-tangent*0.69+normal*0.03,tangent,0.28,wh)
+                        _rect(shutter_kind,at+tangent*0.69+normal*0.03,tangent,0.28,wh)
+                    if historic:
+                        _box("stone",at+normal*0.065-Vector3.UP*(wh*0.5+0.06),Vector3(1.43,0.12,0.16),tangent,normal)
                     if residential and floor_index>0 and floor_index<5 and posmod(id_hash+i+column,5)==0:
                         var deck:=middle+Vector3.UP*(floor_index*floor_height+0.12)+normal*0.46
                         _box("stone",deck,Vector3(1.65,0.15,0.9),tangent,normal)
@@ -249,7 +261,7 @@ static func roof_kind(building_kind: String) -> String:
 static func texture_kind(kind: String) -> String:
     if kind.begins_with("wall_") or kind in ["stone","bridge_concrete"]:return "stucco"
     if kind in ["pavement","stone_road","curb"]:return "paving"
-    if kind in ["door","shutter","bark"]:return "wood"
+    if kind in ["door","shutter","shutter_blue","shutter_brown","bark"]:return "wood"
     return ""
 
 static func street_sign_candidate(record: Dictionary) -> bool:
@@ -263,6 +275,8 @@ static func material(kind: String) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
     var colors: Dictionary={"shop_frame":Color("#424c4b"),"shop_glass":Color("#586b70"),"awning_red":Color("#963e37"),"awning_green":Color("#486b53"),"bridge_concrete":Color("#a4a39a"),"waterway":Color("#467b80"),"stone_road":Color("#8b8378"),"dirt_road":Color("#9b896b"),"stone":Color("#d7cab4"),"glass":Color("#43555e"),"door":Color("#6c4c38"),"frame":Color("#a9a197"),"shutter":Color("#526c5a"),"iron":Color("#40484b"),"pavement":Color("#b2aba1"),"curb":Color("#d0c9bd"),"mark":Color("#e0d9c4"),"lamp":Color("#f4db9a"),"bark":Color("#70543d"),"leaves":Color("#657e4c"),"leaves_light":Color("#80985c")}
     mat.albedo_color=PALETTE[int(kind.trim_prefix("wall_"))] if kind.begins_with("wall_") else colors.get(kind,Color.WHITE)
+    if kind=="shutter_blue":mat.albedo_color=Color("#526c7b")
+    if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
     mat.roughness=0.87
     if kind=="shop_glass":

@@ -29,5 +29,11 @@ func _initialize() -> void:
         push_error("one-way road failed")
         quit(1)
         return
+    var map=preload("res://scripts/GeoCityMap.gd")
+    var clipped: PackedVector2Array=map.clip_line(Vector2(-10,5),Vector2(20,5),Rect2(0,0,10,10))
+    if clipped.size()!=2 or not clipped[0].is_equal_approx(Vector2(0,5)) or not clipped[1].is_equal_approx(Vector2(10,5)):
+        push_error("Map line clipping failed");quit(1);return
+    if not map.clip_line(Vector2(-3,-1),Vector2(12,-1),Rect2(0,0,10,10)).is_empty():
+        push_error("Map offscreen clipping failed");quit(1);return
     print("GeoRoadGraphSmoke: ALL CHECKS PASSED")
     quit(0)

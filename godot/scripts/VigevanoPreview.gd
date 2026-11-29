@@ -42,6 +42,10 @@ const RoadGraph=preload("res://scripts/GeoRoadGraph.gd")
 const CityMap=preload("res://scripts/GeoCityMap.gd")
 var roads=RoadGraph.new()
 var city_map: Control
+var minimap: Control
+var minimap_enabled:=true
+var map_route_origin:=Vector2(INF,INF)
+var map_timer:=0.0
 var route_status := ""
 var street_timer := 0.0
 var street_name := ""
@@ -268,12 +272,22 @@ func _ready() -> void:
     city_map.offset_top=65
     city_map.offset_right=-16
     city_map.offset_bottom=-42
-    city_map.configure(city.get("graph",{}))
+    city_map.configure(city.get("graph",{}),city)
     var origin: Array=city.get("origin",[45.3173,8.8579])
     city_map.origin=Vector2(float(origin[0]),float(origin[1]))
     city_map.landmarks=city.get("landmarks",[])
     city_map.destination_selected.connect(_select_destination)
     city_map.hide()
+    minimap=CityMap.new()
+    minimap.mini=true
+    canvas.add_child(minimap)
+    minimap.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    minimap.offset_left=-244
+    minimap.offset_right=-16
+    minimap.offset_top=42
+    minimap.offset_bottom=270
+    minimap.configure(city.get("graph",{}),city)
+    minimap.open_requested.connect(_show_city_map)
     game_menu=GameMenu.new()
     canvas.add_child(game_menu)
     game_menu.requested.connect(_menu_action)
@@ -505,11 +519,22 @@ func _input(event: InputEvent) -> void:
     if not room.is_empty() and event is InputEventKey and event.keycode==KEY_M:return
     if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_M or (event.keycode==KEY_ESCAPE and city_map.visible)):
         city_map.visible=not city_map.visible
+        if city_map.visible:city_map.focus_player()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if city_map.visible else Input.MOUSE_MODE_CAPTURED
+        _update_minimap()
         city_map.queue_redraw()
         get_viewport().set_input_as_handled()
         return
-    if city_map.visible:return
+    if city_map.visible:
+        if event is InputEventKey and event.pressed and not event.echo:
+            if event.keycode==KEY_C:city_map.focus_player()
+            elif event.keycode==KEY_O:city_map.fit_city()
+        return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_N:
+        minimap_enabled=not minimap_enabled
+        _update_minimap()
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
@@ -532,9 +557,7 @@ func _menu_action(action: String) -> void:
     match action:
         "map":
             if room.is_empty():
-                city_map.show()
-                Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-                city_map.queue_redraw()
+                _show_city_map()
         "identity":
             if residents.connected:_open_identity()
         "actions":
@@ -587,6 +610,10 @@ func _physics_process(delta: float) -> void:
         _resolve_street_spawn()
     mountain_horizon.position=Vector3(walker.position.x,0,walker.position.z)
     mountain_horizon.visible=room.is_empty() and daylight.light_energy>0.13
+    map_timer+=delta
+    if map_timer>=0.16:
+        map_timer=0.0
+        _update_minimap()
     var direction := Vector3.ZERO
     traffic.update_traffic(Vector2(walker.position.x,walker.position.z),delta)
     var second:=Signals.seconds()
@@ -700,7 +727,25 @@ func _stream() -> void:
         if not chunks.has(key):_build_chunk(key,city["chunks"][key])
     _update_navigation()
 
+func _show_city_map() -> void:
+    if not room.is_empty():return
+    city_map.show()
+    city_map.focus_player()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    _update_minimap()
+
+func _update_minimap() -> void:
+    if not is_instance_valid(minimap):return
+    minimap.visible=minimap_enabled and room.is_empty() and not city_map.visible and not game_menu.visible
+    if not minimap.visible:return
+    minimap.player=Vector2(walker.position.x,walker.position.z)
+    minimap.heading=walker.rotation.y
+    minimap.route=city_map.route
+    minimap.street_name=street_name
+    minimap.queue_redraw()
+
 func _select_destination(point: Vector2) -> void:
+    map_route_origin=Vector2(INF,INF)
     route_destination=point
     has_destination=true
     _update_navigation()
@@ -775,13 +820,15 @@ func _update_navigation() -> void:
     street_name=roads.street(pos)
     route_status=""
     if has_destination:
-        var path: PackedVector2Array=roads.route(pos,route_destination)
-        city_map.route=path
+        if map_route_origin.distance_to(pos)>=12.0 or city_map.route.is_empty():
+            city_map.route=roads.route(pos,route_destination)
+            map_route_origin=pos
+        var path: PackedVector2Array=city_map.route
         if path.is_empty():
             route_status="No connected walking route"
         else:
             route_status="Walking route: %.0f m along streets" % RoadGraph.length(path)
-    city_map.queue_redraw()
+    if city_map.visible:city_map.queue_redraw()
     hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc menu | chunks %s/9" % chunks.size()
     if not talk_hint.is_empty():hud.text+="\n"+talk_hint
     hud.text+="\nPosition / Posizione: %.0f, %.0f · Centro: %.0f m · M: map / mappa" % [pos.x,pos.y,pos.length()]
@@ -1186,9 +1233,7 @@ func _phone_route(point: Vector2) -> void:
     _close_phone()
     _select_destination(point)
     if room.is_empty():
-        city_map.show()
-        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-        city_map.queue_redraw()
+        _show_city_map()
 
 func _life_summary() -> String:
     var life: Dictionary=residents.world.get("life",{})
@@ -1469,6 +1514,7 @@ func _change_interior(next_room: Dictionary) -> void:
         _sync_patrols([])
         _sync_commutes([])
         city_map.hide()
+        minimap.hide()
     else:
         for node in chunks.values():node.show()
         var place: Dictionary=residents.world.get("playerDistrict",{})
