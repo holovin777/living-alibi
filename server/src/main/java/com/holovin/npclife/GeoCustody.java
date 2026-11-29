@@ -26,15 +26,20 @@ final class GeoCustody {
         if(s.minute<900)return 900-s.minute;
         return 1440-s.minute+540;
     }
+    static long inmateCount(TownLife.Town t,WorldState s){
+        var self=RebirthLife.child(t);
+        return t.people.values().stream().filter(c->c!=self&&NpcJusticeLife.confined(t,c,s)).count()+(prison(t,s)?1:0);
+    }
     static List<TownLife.Citizen> yardResidents(TownLife.Town t,WorldState s){
         if(!inYard(t,s))return List.of();
         var self=RebirthLife.child(t);
         return t.people.values().stream().filter(c->c!=self&&NpcJusticeLife.confined(t,c,s))
-            .sorted(java.util.Comparator.comparing(c->c.id)).limit(6).toList();
+            .sorted(java.util.Comparator.comparing(c->c.id)).limit(12).toList();
     }
     static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s){
         if(!JusticeLife.confined(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>();
+        if(prison(t,s))result.add(new GeoProjection.Choice("custody-population","Inmates: "+inmateCount(t,s)+" / Detenuti: "+inmateCount(t,s)));
         if(inYard(t,s)){
             result.add(new GeoProjection.Choice("custody-yard-return","Return to cell / Torna in cella"));
             add(result,t,s,"exercise","Exercise / Fai esercizi · 10 min");
@@ -71,6 +76,7 @@ final class GeoCustody {
     static Activity perform(TownLife.Town t,WorldState s,String id){
         if(!JusticeLife.confined(t)||choices(t,s).stream().noneMatch(a->a.id().equals(id))||id.equals("custody-wait"))
             throw new IllegalArgumentException("Activity unavailable in custody / Attività non disponibile.");
+        if(id.equals("custody-population"))return new Activity(0,"Current inmate population / Detenuti presenti: "+inmateCount(t,s));
         if(id.equals("custody-yard-enter")){
             int end=s.minute<660?660:1020;
             t.industryStocks.put(yardKey(t,s),time(s)+Math.min(end-s.minute,JusticeLife.view(t,s).minutesRemaining()));
