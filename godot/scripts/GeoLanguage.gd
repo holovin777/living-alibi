@@ -27,6 +27,19 @@ static func status(value: String) -> String:
         "RELEASED":return choose("Released","Rilasciato")
     return value
 
+# The server's action list is authoritative; the clock only explains the next period.
+static func yard_hint(stage: String,actions: Array,minute: int) -> String:
+    var ids: Array=[]
+    for action in actions:
+        ids.append(str(action.get("id","")))
+    if "custody-yard-return" in ids:return choose("E: return to cell","E: torna in cella")
+    if "custody-yard-enter" in ids:return choose("Yard open · E: go outside","Cortile aperto · E: esci")
+    if stage!="PRISON":return choose("Detention · no outdoor recreation","Custodia · ora d’aria non disponibile")
+    if "custody-yard-wait" in ids:
+        var next_hour:="15:00" if minute>=660 and minute<900 else "09:00"
+        return choose("Yard opens at ","Cortile apre alle ")+next_hour+choose(" · F: wait"," · F: attendi")
+    return choose("Yard unavailable · F: activities","Cortile non disponibile · F: attività")
+
 static func custody_action(id: String,label: String) -> String:
     match id:
         "custody-meal":return choose("Eat a meal","Mangia")+" · 15 min"
