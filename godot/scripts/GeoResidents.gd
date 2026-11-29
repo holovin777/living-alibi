@@ -62,7 +62,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
     if not speech_request:conversation_remaining=maxf(0.0,conversation_remaining-delta)
     if conversation_remaining<=0.0:conversation_id=""
     _update_remark(pos,delta)
-    if elapsed>=1.0 and not action_pending and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
+    if elapsed>=1.0 and (not action_pending or driving_request) and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
         elapsed=0
         http.request("http://127.0.0.1:8091/geo/nearby?x=%.3f&z=%.3f" % [pos.x,pos.y])
     for id in people:
@@ -130,7 +130,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
         if speaking and id==conversation_id:right.rotation.x=-0.25+wave*0.18
 
 func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
-    if action_pending:return
+    if action_pending and not driving_request:return
     awaiting_home_snapshot=false
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
         if speech_request:return
@@ -327,7 +327,7 @@ func _action(endpoint: String,data: Dictionary) -> void:
         last_message="Updating activities / Aggiornamento attività..."
         return
     # Discard any in-flight pre-action snapshot; refresh after the server responds.
-    if http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()
+    if endpoint!="drive" and http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
@@ -341,6 +341,7 @@ func _action(endpoint: String,data: Dictionary) -> void:
 func _action_received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     action_pending=false
     var was_speech:=speech_request
+    var was_driving:=driving_request
     speech_request=false
     var parsed:=HttpReply.decode(body)
     if driving_request:
@@ -375,7 +376,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         dialogue_speaker=str(parsed["speaker"]) if parsed.get("speaker") is String else ""
         dialogue_speech=str(parsed["speech"]) if parsed.get("speech") is String else ""
         dialogue_reply.emit(last_message,ok,ended)
-    elapsed=1.0
+    if not was_driving or not bool(driving.get("active",false)):elapsed=1.0
 
 func _offline() -> void:
     connected=false
