@@ -63,6 +63,11 @@ class GeoCustodyTest {
         assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Arrivederci","it",false).ended());
         assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,"missing","Ciao","it",false));
     }
+    @Test void modelFailureIsNotNpcMisunderstanding(){
+        assertThrows(GeoCustodyDialogue.ModelUnavailable.class,()->GeoCustodyDialogue.requireGenerated(null,true));
+        assertThrows(GeoCustodyDialogue.ModelUnavailable.class,()->GeoCustodyDialogue.requireGenerated(" ",false));
+        assertEquals("Certo!",GeoCustodyDialogue.requireGenerated("Certo!",true));
+    }
     @Test void freePlayerCannotUseInstitutionalActivities(){
         var s=new WorldState();var t=TownLife.create(s);
         assertTrue(GeoCustody.choices(t,s).isEmpty());

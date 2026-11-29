@@ -54,6 +54,9 @@ public final class GeoController {
     public GeoProjection.ActionResult action(@RequestBody Action r)throws SQLException{
         validate(r.x,r.z);return session.geoAction(map,r.id,r.x,r.z);
     }
+    @ExceptionHandler(GeoCustodyDialogue.ModelUnavailable.class)
+    @ResponseStatus(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)
+    public Map<String,String> dialogueUnavailable(GeoCustodyDialogue.ModelUnavailable e){return Map.of("message",e.getMessage());}
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(org.springframework.http.HttpStatus.BAD_REQUEST)
     public Map<String,String> error(IllegalArgumentException e){return Map.of("message",e.getMessage());}

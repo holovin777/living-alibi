@@ -2,6 +2,8 @@
 # Select an already installed supported chat model, never download multi-GB models.
 # Explicit user configuration always takes priority.
 configure_game_dialogue() {
+    export LIVING_ALIBI_DIALOGUE_TIMEOUT="${LIVING_ALIBI_DIALOGUE_TIMEOUT:-60}"
+    echo "NPC dialogue: response timeout ${LIVING_ALIBI_DIALOGUE_TIMEOUT}s (model listing is not a generation test)."
     local requested="${LIVING_ALIBI_OLLAMA_MODEL:-}"
     local tags model
     if ! tags="$(curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags 2>/dev/null)"; then

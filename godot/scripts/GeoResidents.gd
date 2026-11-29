@@ -26,7 +26,7 @@ var remark_label: Label3D
 var action_pending:=false
 const WALK_SPEED=1.55
 const TALK_RANGE=6.0
-const SPEECH_TIMEOUT=75.0
+const SPEECH_TIMEOUT=145.0
 const HttpReply=preload("res://scripts/GeoHttpReply.gd")
 var conversation_id:=""
 var conversation_remaining:=0.0
@@ -109,6 +109,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
 
 func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
+        if speech_request:return
         _offline()
         return
     var parsed=JSON.parse_string(body.get_string_from_utf8())
@@ -324,7 +325,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
             conversation_remaining=45.0
         elif not ok:
             # A timeout is not an NPC refusal. Allow another attempt if still nearby.
-            if result==HTTPRequest.RESULT_TIMEOUT and not conversation_id.is_empty():conversation_remaining=45.0
+            if (result==HTTPRequest.RESULT_TIMEOUT or code==503) and not conversation_id.is_empty():conversation_remaining=45.0
             else:end_conversation()
         var ended:=bool(parsed.get("ended",false))
         if ended:end_conversation()

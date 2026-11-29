@@ -23,6 +23,13 @@ final class GeoCustodyDialogue {
                 "when can i go to the yard","can i go to the yard","when is outdoor recreation");
     }
     private GeoCustodyDialogue(){}
+    static final class ModelUnavailable extends RuntimeException {
+        ModelUnavailable(boolean it){super(it?"Ollama non ha risposto. Riprova; controlla data/vigevano-server.log.":"Ollama did not respond. Retry; check data/vigevano-server.log.");}
+    }
+    static String requireGenerated(String reply,boolean it){
+        if(reply==null||reply.isBlank())throw new ModelUnavailable(it);
+        return reply;
+    }
     static Reply reply(TownLife.Town t,WorldState s,String id,String message,String language,boolean model){
         if(!JusticeLife.confined(t)||message==null||message.isBlank()||message.strip().length()>1000)
             throw new IllegalArgumentException("Speak 1–1000 characters in custody.");
@@ -64,8 +71,7 @@ final class GeoCustodyDialogue {
             answer=guard?(it?"Non sono sicuro di aver capito. Puoi spiegarmi meglio?":"I'm not sure I understood. Could you explain?"):(it?"Ti ascolto. Come stai vivendo questo periodo?":"I'm listening. How are you getting through this?");
             if(model){
                 String generated=guard?LocalDialogue.custodyOfficer(t,person,id,desk&&PlayerLife.knowsResident(t,id)?DUTY_NAME:null,contact,previous,raw,it?"it":"en",s):LocalDialogue.custody(t,person,contact,previous,raw,it?"it":"en",s);
-                if(generated!=null)answer=generated;
-                else if(guard&&raw.equals(previous))answer=it?"Scusami, non riesco a rispondere a questa domanda.":"Sorry, I can't answer that question.";
+                answer=requireGenerated(generated,it);
             }
         }
         contact.conversations++;contact.lastDay=s.day;contact.lastMinute=s.minute;contact.lastHeard=raw;

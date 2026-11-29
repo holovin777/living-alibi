@@ -105,7 +105,7 @@ func reply(message: String, ok: bool,speaker: String="",speech: String="") -> vo
         if separator>0 and separator<60 and not message.substr(0,separator).contains("\n"):
             title.text=message.substr(0,separator)
             words=message.substr(separator+2)
-    add_line(words if ok else message)
+    add_line(words if ok else Lang.choose("[System] ","[Sistema] ")+message)
     set_waiting(false)
     input.grab_focus()
     if ok and voice.button_pressed:
