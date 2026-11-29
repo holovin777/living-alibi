@@ -896,6 +896,10 @@ func _update_navigation() -> void:
             route_status="No connected walking route"
         else:
             route_status="Walking route: %.0f m along streets" % RoadGraph.length(path)
+    if has_destination and not driving:
+        var navigation:=GeoLang.choose("No walking route","Nessun percorso pedonale") if city_map.route.is_empty() else GeoLang.choose("Route","Percorso")+": "+str(roundi(RoadGraph.length(city_map.route)))+" m"
+        if pos.distance_to(route_destination)<18.0:navigation=GeoLang.choose("Destination nearby","Destinazione vicina")
+        status_hud.refresh(residents.world,location,hint+" · "+navigation,residents.last_message,residents.connected)
     if city_map.visible:city_map.queue_redraw()
     hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc menu | chunks %s/9" % chunks.size()
     if not talk_hint.is_empty():hud.text+="\n"+talk_hint
@@ -1431,6 +1435,24 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_custody)
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
+    if str(room.get("id",""))=="CAFE" and not expanded and not work_only:
+        title.text="Bar Centrale"
+        info.text=GeoLang.choose("Open 07:00–21:00 · choose an order","Aperto 07:00–21:00 · scegli cosa ordinare")
+        var count:=0
+        for action in residents.world.get("actions",[]):
+            var id:=str(action.get("id",""))
+            if id.begins_with("rebirth-cafe-") or id.begins_with("cafe:"):
+                _add_custody_button(id,str(action.get("label","")))
+                count+=1
+        if count==0:
+            WorkPanel.label(action_list,GeoLang.choose("No orders currently available. Check time, cash and needs.","Nessun ordine disponibile. Controlla orario, contanti e bisogni."))
+        var more:=Button.new()
+        more.text=GeoLang.choose("Other actions","Altre azioni")
+        more.pressed.connect(func():_open_actions(false,true))
+        action_list.add_child(more)
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
