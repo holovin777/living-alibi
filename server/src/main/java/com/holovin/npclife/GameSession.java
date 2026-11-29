@@ -896,7 +896,8 @@ public final class GameSession implements AutoCloseable {
         }
         if(command.equals("status"))return drivePose(map,"");
         boolean occupied=command.startsWith("steal-moving:npc-car-");
-        if(occupied||command.equals("start")||command.equals("steal")||command.equals("steal-bus")||command.equals("steal-truck")||command.equals("steal-scooter")||command.equals("steal-motorcycle")||command.equals("start-scooter")||command.equals("start-motorcycle")){
+        boolean parkedTarget=command.startsWith("steal-parked:npc-car-");
+        if(occupied||parkedTarget||command.equals("start")||command.equals("steal")||command.equals("steal-bus")||command.equals("steal-truck")||command.equals("steal-scooter")||command.equals("steal-motorcycle")||command.equals("start-scooter")||command.equals("start-motorcycle")){
             if(geoDrive!=null)throw new IllegalArgumentException("Already driving.");
             var p=town.player;if(!RebirthLife.active(town))TransportLife.ready(p);
             if(p.ownsBicycle&&p.bicycleParked==null)throw new IllegalArgumentException("Park your bicycle first.");
@@ -906,7 +907,9 @@ public final class GameSession implements AutoCloseable {
             String lightKind=command.endsWith("-scooter")?"scooter":command.endsWith("-motorcycle")?"motorcycle":"";
             boolean stolen=command.startsWith("steal");
             if(!stolen)TowServiceLife.requireAvailable(town,lightKind.isEmpty()?"car":lightKind);
-            var civilian=map.civilian(town,point);
+            var civilian=parkedTarget?map.parkedResidents(town,point).stream()
+                .filter(car->car.id().equals(command.substring("steal-parked:".length())))
+                .findFirst().orElse(null):map.civilian(town,point);
             GeoProjection.Point parkedAt=point;
             Double parkedHeading=null;
             TownLife.Citizen occupiedDriver=null;
@@ -938,7 +941,7 @@ public final class GameSession implements AutoCloseable {
                 parkedAt=new GeoProjection.Point(parked.x(),parked.z());parkedHeading=parked.heading();
             }else if(stolen){
                 if(civilian==null||Math.hypot(civilian.x()-x,civilian.z()-z)>5)
-                    throw new IllegalArgumentException("Approach a civilian car in your current district.");
+                    throw new IllegalArgumentException("The selected parked car is no longer nearby / L’auto parcheggiata selezionata non è più vicina.");
                 parkedAt=new GeoProjection.Point(civilian.x(),civilian.z());parkedHeading=civilian.heading();
             }else{
                 if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
