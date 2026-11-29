@@ -540,26 +540,11 @@ func _input(event: InputEvent) -> void:
                 get_viewport().set_input_as_handled()
                 return
             pending_occupied_car=""
-            var occupied_id: String=_near_occupied_car(pos)
-            if not occupied_id.is_empty():
-                pending_occupied_car=occupied_id
-                residents.drive_command("steal-moving:"+occupied_id,pos)
-            elif owned_car.visible and walker.position.distance_to(owned_car.position)<5:
-                residents.drive_command("start",pos)
-            elif own_scooter.visible and walker.position.distance_to(own_scooter.position)<5:
-                residents.drive_command("start-scooter",pos)
-            elif own_motorcycle.visible and walker.position.distance_to(own_motorcycle.position)<5:
-                residents.drive_command("start-motorcycle",pos)
-            elif reserve_scooter.visible and walker.position.distance_to(reserve_scooter.position)<5:
-                residents.drive_command("steal-scooter",pos)
-            elif reserve_motorcycle.visible and walker.position.distance_to(reserve_motorcycle.position)<5:
-                residents.drive_command("steal-motorcycle",pos)
-            elif reserve_truck.visible and walker.position.distance_to(reserve_truck.position)<5:
-                residents.drive_command("steal-truck",pos)
-            elif reserve_bus.visible and walker.position.distance_to(reserve_bus.position)<5:
-                residents.drive_command("steal-bus",pos)
-            elif civilian_car.visible and walker.position.distance_to(civilian_car.position)<5:
-                residents.drive_command("steal",pos)
+            var command:=_near_vehicle_command(pos)
+            if not command.is_empty():
+                if command.begins_with("steal-moving:") or command.begins_with("steal-parked:"):
+                    pending_occupied_car=command.get_slice(":",1)
+                residents.drive_command(command,pos)
             else:
                 residents.last_message=GeoLang.choose("Approach a resident car or parked vehicle.","Avvicinati a un’auto o a un veicolo parcheggiato.")
                 _update_navigation()
@@ -1104,9 +1089,35 @@ func _near_intercom(entrances: Array,pos: Vector2) -> String:
     return result
 
 func _near_parked_vehicle() -> bool:
-    for vehicle in [owned_car,civilian_car,reserve_bus,reserve_truck,reserve_scooter,reserve_motorcycle,own_scooter,own_motorcycle]:
-        if is_instance_valid(vehicle) and vehicle.visible and walker.position.distance_to(vehicle.position)<5.0:return true
-    return false
+    return not _near_vehicle_command(Vector2(walker.position.x,walker.position.z)).is_empty()
+
+# Use the same target for the HUD and the actual entry command.
+func _near_vehicle_command(pos: Vector2) -> String:
+    var facing:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
+    var candidates: Array=[
+        [owned_car,"start"],[own_scooter,"start-scooter"],[own_motorcycle,"start-motorcycle"],
+        [reserve_scooter,"steal-scooter"],[reserve_motorcycle,"steal-motorcycle"],
+        [reserve_truck,"steal-truck"],[reserve_bus,"steal-bus"]]
+    if not civilian_id.is_empty():candidates.append([civilian_car,"steal-parked:"+civilian_id])
+    for id in commute_models:
+        if not str(id).begins_with("npc-car-"):continue
+        var prefix: String="steal-moving:" if commute_motion.has(id) else "steal-parked:"
+        if not commute_motion.has(id) and str(commute_goals.get(id,{}).get("trip",""))!="parked":continue
+        candidates.append([commute_models[id],prefix+str(id)])
+    var best: String=""
+    var best_score: float=INF
+    for candidate in candidates:
+        var vehicle: Node3D=candidate[0]
+        if not is_instance_valid(vehicle) or not vehicle.visible:continue
+        var offset:=Vector2(vehicle.position.x,vehicle.position.z)-pos
+        var distance:=offset.length()
+        if distance>4.5:continue
+        var alignment:=facing.dot(offset.normalized()) if distance>0.1 else 1.0
+        var score:=distance+(1.0-alignment)*2.0
+        if score<best_score:
+            best_score=score
+            best=str(candidate[1])
+    return best
 
 func _resolve_home_location(home: Dictionary) -> Dictionary:
     if home.is_empty():
@@ -1253,7 +1264,7 @@ func _update_navigation() -> void:
         hint+=" · "+GeoLang.choose("Home","Casa")+": %d m · %s" % [roundi(pos.distance_to(home_at)),_home_direction(pos,home_at)]
         hint+=" · "+(GeoLang.choose("E: enter home","E: entra a casa") if pos.distance_to(home_at)<=3.5 else GeoLang.choose("H: route home","H: percorso verso casa"))
     if room.is_empty() and _near_parked_vehicle():
-        hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
+        hint+=" · "+(GeoLang.choose("G: enter vehicle","G: sali sul veicolo") if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else GeoLang.choose("Adult life required","Vita adulta necessaria"))
     var nearby_service:=_near_service(pos) if room.is_empty() else {}
     if not nearby_service.is_empty():
         var loc: Dictionary=nearby_service["location"]
@@ -1747,7 +1758,7 @@ func _sync_commutes(records: Array) -> void:
         traffic.set_plate(commute_models[id],str(record.get("plate","")),str(record.get("kind","CAR")))
         var kind:=str(record.get("kind","CAR"))
         var responding:=kind in ["AMBULANCE","FIRE"] and not str(record.get("trip","")).ends_with(":arrived")
-        commute_goals[id]={"point":goal,"heading":float(record.get("heading",0)),"kind":kind,"responding":responding}
+        commute_goals[id]={"point":goal,"heading":float(record.get("heading",0)),"kind":kind,"responding":responding,"trip":str(record.get("trip",""))}
         _vehicle_shape(commute_models[id],kind,room.is_empty())
         var fx=_traffic_effects(commute_models[id],kind)
         fx.last_condition=int(record.get("condition",100))
