@@ -70,7 +70,7 @@ func _arcade(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_height
             _quad("historic_trim",inner_a+normal*depth,outer_a+normal*depth,outer_b+normal*depth,inner_b+normal*depth)
             _quad("historic_shade",inner_a,inner_b,inner_b+normal*depth,inner_a+normal*depth)
         for side in [-1.0,1.0]:
-            var column:=base+tangent*side*(radius+thickness*0.5)+normal*depth*0.5
+            var column: Vector3=base+tangent*float(side)*(radius+thickness*0.5)+normal*depth*0.5
             _box("historic_trim",column+Vector3.UP*spring*0.5,Vector3(0.22,spring,depth+0.12),tangent,normal)
             _box("historic_stone",column+Vector3.UP*0.16,Vector3(0.39,0.32,depth+0.26),tangent,normal)
             _box("historic_stone",column+Vector3.UP*(spring-0.10),Vector3(0.38,0.20,depth+0.26),tangent,normal)
