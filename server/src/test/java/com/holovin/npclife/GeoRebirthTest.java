@@ -25,6 +25,24 @@ class GeoRebirthTest {
         other.activity="SLEEPING";other.travelRemaining=0;
         assertFalse(GeoLife.canGeoStreetTalk(t,s,other));
     }
+    @Test void homeTapDoesNotRequireBottlesOrMoney(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=25;c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="AT_HOME";
+        t.industryStocks.put(RebirthLife.PHASE,RebirthLife.LINKED_ADULT);
+        t.industryStocks.put(RebirthLife.CHILD,c.generationIndex);
+        c.water=0;c.money=0;c.thirst=80;
+        assertTrue(RebirthLife.atHome(c));
+        assertTrue(RebirthLife.homeOptions(t,s.day).actions().contains("tap"));
+        assertFalse(RebirthLife.homeOptions(t,s.day).actions().contains("drink"));
+        assertEquals(2,RebirthLife.homeAction(t,s.day,"tap").minutes());
+        assertEquals(28,c.thirst);assertEquals(0,c.water);assertEquals(0,c.money);
+        RebirthLife.homeAction(t,s.day,"tap");
+        assertEquals(0,c.thirst);
+        assertFalse(RebirthLife.homeOptions(t,s.day).actions().contains("tap"));
+        c.thirst=70;c.place=TownLife.Place.PARK;c.destination=c.place;c.activity="FREE_TIME";
+        assertThrows(IllegalArgumentException.class,()->RebirthLife.homeAction(t,s.day,"tap"));
+    }
     @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
         var s=new WorldState();s.day=2;s.minute=312;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();

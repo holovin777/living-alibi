@@ -309,6 +309,7 @@ final class RebirthLife {
         if(atHome(c)){
             DomesticLife.actions(t,c,actions);
             if(c.food>0&&c.hunger>0)actions.add("meal");
+            if(c.thirst>0)actions.add("tap");
             if(c.water>0&&c.thirst>0)actions.add("drink");
             if(c.fatigue>0)actions.add("rest");
             if(hygiene(t,c)<100&&c.water>0)actions.add("wash");
@@ -329,6 +330,8 @@ final class RebirthLife {
         if(List.of("microwave","clean","laundry").contains(action))return DomesticLife.act(t,c,action);
         return switch(action){
             case "meal" -> {c.food--;c.hunger=Math.max(0,c.hunger-50);yield new HomeAction(15,"Prepared a meal from your food supplies.");}
+            // Household plumbing is covered by the abstract municipal domestic allocation.
+            case "tap" -> {c.thirst=Math.max(0,c.thirst-52);yield new HomeAction(2,"Drank tap water / Hai bevuto acqua dal rubinetto.");}
             case "drink" -> {c.water--;c.thirst=Math.max(0,c.thirst-52);yield new HomeAction(5,"Drank water from your supplies.");}
             case "rest" -> {c.fatigue=Math.max(0,c.fatigue-20-5*furnitureLevel(t,c));yield new HomeAction(60,"Rested at home.");}
             case "wash" -> {c.water--;EducationLife.set(t,c,"dirt",0);yield new HomeAction(10,"Washed using one unit of water.");}

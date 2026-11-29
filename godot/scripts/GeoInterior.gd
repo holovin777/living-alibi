@@ -1,6 +1,12 @@
 extends Node3D
 ## Modular fictional interiors, streamed separately from the OSM exterior.
 const LEVEL=150.0
+const TAP_POSITION=Vector2(2.2,-6.1)
+const TAP_REACH=1.9
+var kitchen_tap: Node3D
+
+static func near_tap(local: Vector2) -> bool:
+    return local.distance_to(TAP_POSITION)<=TAP_REACH
 var materials: Dictionary={}
 var task_board: Label3D
 var task_board_text:=""
@@ -322,6 +328,34 @@ func _home() -> void:
     _box(Vector3(3.3,0.5,-6.15),Vector3(4.0,1.0,0.85),wood)
     _box(Vector3(3.3,1.04,-6.15),Vector3(4.1,0.10,0.95),Color("#9faaa9"))
     _box(Vector3(2.2,1.11,-6.1),Vector3(0.8,0.06,0.55),Color("#67797d"),false)
+    _box(Vector3(2.2,1.145,-6.1),Vector3(.65,.018,.41),Color("#3e5056"),false)
+    kitchen_tap=Node3D.new()
+    kitchen_tap.name="KitchenTap"
+    kitchen_tap.position=Vector3(TAP_POSITION.x,1.1,TAP_POSITION.y)
+    add_child(kitchen_tap)
+    var metal:=StandardMaterial3D.new()
+    metal.albedo_color=Color("#b5c2c8")
+    metal.metallic=.8
+    metal.roughness=.26
+    for segment in [Vector3(0,.16,-.24),Vector3(0,.31,-.13),Vector3(0,.27,-.025)]:
+        var pipe:=MeshInstance3D.new()
+        var cylinder:=CylinderMesh.new()
+        cylinder.top_radius=.026
+        cylinder.bottom_radius=.026
+        cylinder.height=.30 if segment.y<.2 else (.24 if segment.y>.30 else .10)
+        pipe.mesh=cylinder
+        pipe.position=segment
+        if segment.y>.30:pipe.rotation.x=PI/2.0
+        pipe.material_override=metal
+        kitchen_tap.add_child(pipe)
+    var tap_label:=Label3D.new()
+    tap_label.text="WATER / ACQUA"
+    tap_label.font_size=32
+    tap_label.pixel_size=.005
+    tap_label.position=Vector3(0,.67,-.47)
+    tap_label.modulate=Color("#f5f8fc")
+    tap_label.outline_size=6
+    kitchen_tap.add_child(tap_label)
     _box(Vector3(4.4,1.11,-6.1),Vector3(0.85,0.05,0.55),Color("#343739"),false)
     _box(Vector3(6.15,1.0,-5.9),Vector3(0.9,2.0,0.95),linen)
     _box(Vector3(6.15,1.44,-5.39),Vector3(0.85,1.08,0.08),Color("#e7e8e5"),false)

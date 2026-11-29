@@ -550,6 +550,14 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
+            if str(room.get("id",""))=="HOME" and InteriorScene.near_tap(pos-room_exit) and residents.connected:
+                if not residents.action_pending:
+                    if residents.world.get("actions",[]).any(func(action):return str(action.get("id",""))=="rebirth-home-tap"):
+                        residents.perform("rebirth-home-tap",pos)
+                    else:residents.last_message=GeoLang.choose("No need to drink right now.","Non hai bisogno di bere adesso.")
+                _update_navigation()
+                get_viewport().set_input_as_handled()
+                return
             if bool(residents.world.get("confined",false)):
                 var id: String="custody-yard-return" if str(room.get("id",""))=="PRISON_YARD" else "custody-yard-enter"
                 if residents.world.get("actions",[]).any(func(action):return str(action.get("id",""))==id):
@@ -947,8 +955,10 @@ func _update_navigation() -> void:
             hint=GeoLang.choose("F: wake up","F: svegliati")
         elif local.distance_to(Vector2(0,5.6))<=3.0:
             hint=GeoLang.choose("E: leave home · F: activities","E: esci di casa · F: attività")
+        elif InteriorScene.near_tap(local):
+            hint=GeoLang.choose("E: drink tap water · F: kitchen","E: bevi dal rubinetto · F: cucina")
         elif local.distance_to(Vector2(3.5,-5.0))<=3.2:
-            hint=GeoLang.choose("F: kitchen · eat or drink","F: cucina · mangia o bevi")
+            hint=GeoLang.choose("Kitchen sink: E near the tap · F: activities","Lavello: E vicino al rubinetto · F: attività")
         else:hint=GeoLang.choose("F: home activities · exit near the door","F: attività domestiche · uscita vicino alla porta")
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
@@ -1763,7 +1773,8 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         var labels: Dictionary={
             "rebirth-wake":GeoLang.choose("Wake up","Svegliati"),
             "rebirth-home-meal":GeoLang.choose("Eat a meal","Mangia"),
-            "rebirth-home-drink":GeoLang.choose("Drink water","Bevi acqua"),
+            "rebirth-home-tap":GeoLang.choose("Drink tap water (free)","Bevi dal rubinetto (gratis)"),
+            "rebirth-home-drink":GeoLang.choose("Drink stored water","Bevi acqua dalle scorte"),
             "rebirth-home-rest":GeoLang.choose("Rest","Riposa"),
             "rebirth-home-wash":GeoLang.choose("Wash","Lavati"),
             "rebirth-home-exit":GeoLang.choose("Leave home","Esci di casa")}

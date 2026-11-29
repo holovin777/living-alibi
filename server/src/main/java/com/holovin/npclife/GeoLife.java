@@ -128,7 +128,11 @@ final class GeoLife {
                 if(offer.canSell())add(result,"rebirth-property-sell-"+offer.id(),"Sell / Vendi "+offer.name()+" · €"+(offer.resale()-offer.arrears())+" net");
             }
             if(home!=null){
-                for(String action:home.actions())add(result,"rebirth-home-"+action,"Home / Casa: "+action);
+                for(String action:home.actions())add(result,"rebirth-home-"+action, switch(action){
+                    case "tap" -> "Drink tap water / Bevi dal rubinetto";
+                    case "drink" -> "Drink stored water / Bevi acqua dalle scorte";
+                    default -> "Home / Casa: "+action;
+                });
                 if(home.atHome()){
                     add(result,"rebirth-home-exit","Leave home / Esci");
                     if(FamilyDoorLife.canManage(t,c)){

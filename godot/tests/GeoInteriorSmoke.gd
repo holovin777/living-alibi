@@ -17,6 +17,9 @@ func _check() -> void:
                 if child is StaticBody3D and is_equal_approx(child.position.z,2.65):bars+=1
             if bars<21:
                 push_error("Cell front must have solid bars");quit(1);return
+        if kind=="HOME":
+            if not is_instance_valid(room.get_node_or_null("KitchenTap")) or not Room.near_tap(Vector2(2.2,-4.7)) or Room.near_tap(Vector2(0,5.6)):
+                push_error("Kitchen tap or interaction reach missing");quit(1);return
         if kind=="OFFICE":
             room.update_work_board({"projects":[{"title":"Water control","phase":"DEPLOYED"}]})
             if not is_instance_valid(room.task_board) or not room.task_board.text.contains("DEPLOYED"):
