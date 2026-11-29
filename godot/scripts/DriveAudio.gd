@@ -4,10 +4,15 @@ const RATE=16000
 const Cabin=preload("res://scripts/GeoCockpit.gd")
 var engine: AudioStreamPlayer
 var tires: AudioStreamPlayer
+var impact: AudioStreamPlayer
 
 func _ready() -> void:
     engine=_player(false)
     tires=_player(true)
+    impact=AudioStreamPlayer.new()
+    impact.stream=_impact_sound()
+    impact.volume_db=-9.0
+    add_child(impact)
 
 func _player(rolling: bool) -> AudioStreamPlayer:
     var player:=AudioStreamPlayer.new()
@@ -37,6 +42,29 @@ func _player(rolling: bool) -> AudioStreamPlayer:
     player.volume_db=-40
     add_child(player)
     return player
+
+func _impact_sound() -> AudioStreamWAV:
+    var bytes:=PackedByteArray()
+    var frames: int=int(RATE*.42)
+    bytes.resize(frames*2)
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=845
+    var low: float=0.0
+    for i in range(frames):
+        var t: float=float(i)/RATE
+        var noise: float=rng.randf_range(-1.0,1.0)
+        low=lerpf(low,noise,.18)
+        var envelope: float=exp(-t*12.0)*minf(1.0,t/.006)
+        var sound: float=(low*.72+sin(TAU*(96.0*t-55.0*t*t))*.38+noise*.15)*envelope
+        bytes.encode_s16(i*2,roundi(clampf(sound,-1.0,1.0)*32767.0))
+    var stream:=AudioStreamWAV.new()
+    stream.format=AudioStreamWAV.FORMAT_16_BITS
+    stream.mix_rate=RATE
+    stream.data=bytes
+    return stream
+
+func collision() -> void:
+    if is_instance_valid(impact):impact.play()
 
 func update_drive(active: bool,speed_kmh: float,accelerating: bool,delta: float) -> void:
     if not active:
