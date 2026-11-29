@@ -950,11 +950,20 @@ public final class GameSession implements AutoCloseable {
                 geoInterior=null;return;
             }
             var requested=PlayerLife.destination(destination);
-            if(requested!=c.place||Math.hypot(x-door.x(),z-door.z())>18)
-                throw new IllegalArgumentException("Approach a building in your current district. Use F for travel.");
-            if(c.place==c.home){gardenAction("rebirth-home-go");return;}
-            if(!GeoProjection.hasInterior(requested)||FireRecoveryLife.closed(town,requested))
+            var target=map.point(requested);
+            if(target==null||Math.hypot(x-target.x(),z-target.z())>18)
+                throw new IllegalArgumentException("Approach the entrance. / Avvicinati all'ingresso.");
+            if(requested!=c.home&&(!GeoProjection.hasInterior(requested)||FireRecoveryLife.closed(town,requested)))
                 throw new IllegalArgumentException("This building is closed or has no interior.");
+            if(requested!=c.place){
+                var copy=town.copy();var resident=RebirthLife.child(copy);
+                resident.place=requested;resident.destination=requested;resident.travelRemaining=0;
+                resident.activity=requested==resident.home?"OUTSIDE_HOME":"FREE_TIME";
+                RebirthLife.holdPublicPlace(copy,resident);RebirthLife.synchronize(copy);
+                applyInternal(copy,0,"Arrived on foot / Arrivato a piedi.",true);
+                c=RebirthLife.child(town);
+            }
+            if(requested==c.home){gardenAction("rebirth-home-go");return;}
             geoInterior=requested;return;
         }
         PlayerLife.requireAlive(town.player);
