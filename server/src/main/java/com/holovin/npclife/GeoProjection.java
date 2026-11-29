@@ -27,14 +27,18 @@ final class GeoProjection {
     record CityService(District location,String category,String italian,boolean enterable,int occupants,boolean accessible){}
     static final List<TownLife.Place> CITY_SERVICES=List.of(TownLife.Place.CAFE,TownLife.Place.BAKERY,TownLife.Place.MARKET,TownLife.Place.LIBRARY,TownLife.Place.OFFICE,TownLife.Place.CLINIC,TownLife.Place.SCHOOL,TownLife.Place.WORKSHOP,TownLife.Place.FACTORY,TownLife.Place.PORTICI,TownLife.Place.PARK,TownLife.Place.CENTRO,TownLife.Place.GIARDINI,TownLife.Place.STAZIONE,TownLife.Place.FUEL_STATION);
     static String serviceItalian(TownLife.Place p){return switch(p){
-        case CAFE->"Bar / Caffetteria";case BAKERY->"Panetteria";case MARKET->"Mercato";case LIBRARY->"Biblioteca";case OFFICE->"Uffici comunali";case CLINIC->"Clinica";case SCHOOL->"Scuola";case WORKSHOP->"Officina";case FACTORY->"Fabbrica";case PORTICI->"Studio tatuaggi";case PARK->"Parco";case CENTRO->"Centro storico";case GIARDINI->"Giardini comunali";case STAZIONE->"Stazione";case FUEL_STATION->"Distributore";default->p.label;};}
-    List<CityService> cityServices(TownLife.Town t){
+        case CAFE->"Bar Centrale";case BAKERY->"Panetteria";case MARKET->"Mercato";case LIBRARY->"Biblioteca";case OFFICE->"Uffici comunali";case CLINIC->"Clinica";case SCHOOL->"Scuola";case WORKSHOP->"Officina";case FACTORY->"Fabbrica";case PORTICI->"Studio tatuaggi";case PARK->"Parco";case CENTRO->"Centro storico";case GIARDINI->"Giardini comunali";case STAZIONE->"Stazione";case FUEL_STATION->"Distributore";default->p.label;};}
+    static boolean serviceAccessible(TownLife.Town t,WorldState s,TownLife.Place p){
+        return !FireRecoveryLife.closed(t,p)&&(p!=TownLife.Place.CAFE||s.minute>=420&&s.minute<1260);
+    }
+    List<CityService> cityServices(TownLife.Town t,WorldState s){
         var counts=new EnumMap<TownLife.Place,Integer>(TownLife.Place.class);
         for(var c:t.people.values())if(c.alive&&c.travelRemaining==0&&indoor(c))counts.merge(c.place,1,Integer::sum);
-        return CITY_SERVICES.stream().map(p->new CityService(district(p),hasInterior(p)?"INTERIOR":"PUBLIC",serviceItalian(p),hasInterior(p),counts.getOrDefault(p,0),!FireRecoveryLife.closed(t,p))).toList();
+        return CITY_SERVICES.stream().map(p->new CityService(district(p),hasInterior(p)?"INTERIOR":"PUBLIC",serviceItalian(p),hasInterior(p),counts.getOrDefault(p,0),serviceAccessible(t,s,p))).toList();
     }
     TownLife.Place nearestEntrance(Point at,TownLife.Citizen self){
-        var choices=new ArrayList<>(CITY_SERVICES.stream().filter(GeoProjection::hasInterior).toList());
+        var choices=new ArrayList<>(CITY_SERVICES);
+        choices.add(TownLife.Place.NORTH_RESIDENCES);choices.add(TownLife.Place.SOUTH_RESIDENCES);
         if(self!=null&&!choices.contains(self.home))choices.add(self.home);
         return choices.stream().filter(p->point(p)!=null).min(Comparator.comparingDouble((TownLife.Place p)->point(p).distance(at))).orElseThrow();
     }
@@ -48,7 +52,7 @@ final class GeoProjection {
             var actions=new ArrayList<Choice>();
             if(digital!=null&&digital.canPay())actions.add(new Choice("phone-digital-pay","Pay outstanding bills / Paga bollette"));
             if(digital!=null&&digital.telecom().canSubscribe())actions.add(new Choice("phone-telecom-subscribe","Activate or renew SIM / Attiva o rinnova SIM · €"+TelecomLife.FEE));
-            return new PhoneView(report,List.of(),null,List.of(),null,List.copyOf(actions),Map.of(),digital,cityServices(t));
+            return new PhoneView(report,List.of(),null,List.of(),null,List.copyOf(actions),Map.of(),digital,cityServices(t,s));
         }
         var jobs=CareerLife.offers().stream().map(j->new PhoneJob(j.id(),j.title(),district(j.workplace()),j.subject(),
             j.requiredSkill(),CareerLife.skill(t,j.subject()),j.wage(),t.employerFunds.getOrDefault(CareerLife.payrollAccount(j.id()),0)>=j.wage())).toList();
@@ -81,7 +85,7 @@ final class GeoProjection {
             int building=AddressLife.sharedBuilding(t,contact.residentId());
             if(building>=1&&building<=3)locations.put(contact.residentId(),entrance(building));
         }
-        return new PhoneView(report,contacts,BankLife.report(t),jobs,district(TownLife.Place.OFFICE),List.copyOf(actions),Map.copyOf(locations),digital,cityServices(t));
+        return new PhoneView(report,contacts,BankLife.report(t),jobs,district(TownLife.Place.OFFICE),List.copyOf(actions),Map.copyOf(locations),digital,cityServices(t,s));
     }
     record Interior(String id,String label,double x,double z,int occupants){}
     record Weather(String season,String sky,int temperatureC,boolean raining,boolean snowing){}
@@ -271,7 +275,16 @@ final class GeoProjection {
             return route(c.place,c.destination).at(1.0-c.travelRemaining/(double)duration);
         }
         Point at=point(c.place);int h=c.id.hashCode();
-        return new Point(at.x+(Math.floorMod(h,7)-3)*.6,at.z+(Math.floorMod(h/7,7)-3)*.6);
+        // Spread genuine public-space residents around their anchor without
+        // putting them inside building footprints. No additional actors.
+        double radius=outdoor(c)?3+Math.floorMod(h,15):1.8;
+        double angle=Math.floorMod(h/31,360)*Math.PI/180.0;
+        for(int attempt=0;attempt<8;attempt++){
+            double a=angle+attempt*Math.PI/4;
+            var candidate=new Point(at.x+radius*Math.cos(a),at.z+radius*Math.sin(a));
+            if(freeSpace.clear(candidate,0.45))return candidate;
+        }
+        return at;
     }
     static boolean ownHome(TownLife.Town t,WorldState s){
         var p=t.player;
@@ -685,7 +698,7 @@ final class GeoProjection {
         if(ambulance!=null&&new Point(ambulance.x(),ambulance.z()).distance(player)<=220)traffic.put(ambulance.id(),ambulance);
         nearby.sort(Comparator.comparingDouble((Actor a)->new Point(a.x,a.z).distance(viewer)).thenComparing(Actor::id));
         var nearest=room==null?nearestEntrance(player,rebirth?linked:null):room;
-        boolean canEnter=!confined&&point(nearest).distance(player)<=18&&!FireRecoveryLife.closed(t,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&RebirthLife.linkedAdult(t,linked)&&(hasInterior(nearest)||nearest==linked.home):p.alive&&p.travelRemaining==0&&hasInterior(nearest));
+        boolean canEnter=!confined&&point(nearest).distance(player)<=18&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&RebirthLife.linkedAdult(t,linked):p.alive&&p.travelRemaining==0);
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();
