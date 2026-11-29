@@ -85,6 +85,7 @@ public final class GameSession implements AutoCloseable {
         changed=PoliceLife.establish(town,state,population)||changed;
         changed=VenueLife.migrate(town,state)||changed;
         changed=StaffingLife.establish(town,state,population,firstNew)||changed;
+        changed=VenueLife.balanceShifts(town)||changed;
         changed=FactoryNetworkLife.ensure(town)||changed;
         if(population>=24&&!NpcTransportLife.enabled(town)){town.industryStocks.put(NpcTransportLife.ENABLED,1);changed=true;}
         if(randomBirth){
@@ -1048,6 +1049,13 @@ public final class GameSession implements AutoCloseable {
             return new GeoProjection.ActionResult(gardenAction(action).message(),null);
         }
         if(RebirthLife.active(town)){
+            if("rebirth-wake".equals(action)){
+                var c=RebirthLife.child(town);
+                if(RebirthLife.canWake(town,state))return new GeoProjection.ActionResult(gardenAction(action).message(),null);
+                if(RebirthLife.linkedAdult(town,c)&&RebirthLife.awakePresent(c))
+                    return new GeoProjection.ActionResult("Already awake / Sei già sveglio.",null);
+                throw new IllegalArgumentException("Cannot wake now / Non puoi svegliarti ora.");
+            }
             boolean lifeAction=action!=null&&geoNearby(map,x,z).actions().stream().anyMatch(a->a.id().equals(action));
             boolean workAction=GeoWork.accepts(GeoWork.view(town,state),action);
             if(!lifeAction&&!workAction)throw new IllegalArgumentException("This life action is not available. Check qualification, location, hours and current task.");
