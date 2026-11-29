@@ -332,8 +332,13 @@ final class GeoProjection {
         else result.add(new Actor(GeoCustodyDialogue.DUTY,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,"POLICE","POLICE","ADULT"));
         int n=0;
         for(var prisoner:GeoCustody.yardResidents(t,s)){
+            int routine=Math.floorMod(s.minute/15+prisoner.personalSeed,3);
             double phase=(s.minute/2.0+n*2.0)*0.13;
-            result.add(new Actor(prisoner.id,center.x+Math.cos(phase)*5,center.z+Math.sin(phase)*4,"OUTDOOR_RECREATION",true,"STAND",phase,GameSession.workVisual(prisoner),GameSession.outfitVisual(prisoner),GameSession.appearanceStage(prisoner)));n++;
+            double x=Math.cos(phase)*5,z=Math.sin(phase)*4;
+            String activity="OUTDOOR_RECREATION",pose="STAND";
+            if(routine==1){x=8+(n%3)*1.6;z=-4+(n/3)*2.0;activity="OUTDOOR_EXERCISE";pose="EXERCISE";}
+            else if(routine==2){x=-7.5;z=-5+n*1.8;activity="OUTDOOR_REST";}
+            result.add(new Actor(prisoner.id,center.x+x,center.z+z,activity,true,pose,phase,GameSession.workVisual(prisoner),GameSession.outfitVisual(prisoner),GameSession.appearanceStage(prisoner)));n++;
         }
         return List.copyOf(result);
     }
