@@ -718,6 +718,7 @@ final class TownLife {
         ReserveFleetLife.tick(town,marco);
         TowServiceLife.tick(town,marco);
         AmbulanceLife.tick(town,marco);
+        PedestrianEmergencyLife.tick(town,marco);
         FireServiceLife.tick(town,marco);
         FireHousingLife.prepare(town,marco);
         StallSupplyLife.tick(town,marco.day,marco.minute);
