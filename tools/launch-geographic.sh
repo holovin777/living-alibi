@@ -108,7 +108,7 @@ if [[ "$TEST_ADULT" == true ]]; then
     SAVE="$ROOT/data/test-adult.db"
     echo "Adult test world: $SAVE (normal world.db untouched)."
 fi
-POPULATION="${LIVING_ALIBI_POPULATION:-1200}"
+POPULATION="${LIVING_ALIBI_POPULATION:-1800}"
 echo "City population target: $POPULATION persistent residents (existing identities preserved)."
 if [[ "$SERVER_ONLY" == true ]]; then
     echo "Persistent geographic server: http://127.0.0.1:8091 (save: $SAVE)"
