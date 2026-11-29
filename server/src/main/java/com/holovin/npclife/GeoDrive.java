@@ -30,7 +30,18 @@ final class GeoDrive {
         double change=Math.max(0,Math.min(.35,elapsed))*(turn==0?6.0:4.5);
         steering+=Math.copySign(Math.min(Math.abs(target-steering),change),target-steering);
     }
-    boolean buildingImpact;
+    boolean buildingImpact,vehicleImpact;
+    record Obstacle(GeoProjection.Point at,double yaw,double halfLength,double halfWidth){}
+    static boolean overlaps(GeoProjection.Point a,double yaw,double l,double w,Obstacle b){
+        double dx=b.at.x()-a.x(),dz=b.at.z()-a.z();
+        for(double axis:new double[]{yaw,yaw+Math.PI/2,b.yaw,b.yaw+Math.PI/2}){
+            double distance=Math.abs(dx*Math.cos(axis)-dz*Math.sin(axis));
+            double reach=w*Math.abs(Math.cos(axis-yaw))+l*Math.abs(Math.sin(axis-yaw))
+                +b.halfWidth*Math.abs(Math.cos(axis-b.yaw))+b.halfLength*Math.abs(Math.sin(axis-b.yaw));
+            if(distance>=reach)return false;
+        }
+        return true;
+    }
     double halfLength(){return bus?3.75:truck?3.6:lightKind.isEmpty()?2.0:1.05;}
     double halfWidth(){return bus||truck?1.2:lightKind.isEmpty()?0.92:0.40;}
     void enableFree(GeoProjection.Point at,double yaw){freePosition=at;freeHeading=yaw;steering=0;lateralSpeed=0;yawRate=0;lastCheckpoint=System.nanoTime();}
@@ -56,7 +67,10 @@ final class GeoDrive {
     /** Arcade vehicle dynamics integrated at a fixed small timestep. Long
      * stalls discard input rather than teleporting. Positive steering is right. */
     Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit){
-        buildingImpact=false;waitingForSignal=false;impactSpeed=0;
+        return arcadeStep(space,command,turn,elapsed,limit,List.of());
+    }
+    Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit,List<Obstacle> obstacles){
+        buildingImpact=false;vehicleImpact=false;waitingForSignal=false;impactSpeed=0;
         if(elapsed>1.5){speed=0;lateralSpeed=0;yawRate=0;return new Motion(0,0);}
         double duration=Math.max(0,Math.min(.35,elapsed));
         int steps=Math.max(1,(int)Math.ceil(duration*120));
@@ -84,9 +98,18 @@ final class GeoDrive {
             double distance=Math.hypot(longitudinal,side);
             requested+=distance;
             var at=new GeoProjection.Point(freePosition.x()-Math.sin(mid)*longitudinal+Math.cos(mid)*side,freePosition.z()-Math.cos(mid)*longitudinal-Math.sin(mid)*side);
-            if(distance>1e-8&&!space.vehicleClear(at,yaw,halfLength(),halfWidth())){
-                impactSpeed=Math.hypot(oldSpeed,lateralSpeed)*3.6;
-                buildingImpact=true;speed=0;lateralSpeed=0;yawRate=0;break;
+            if(distance>1e-8){
+                buildingImpact=!space.vehicleClear(at,yaw,halfLength(),halfWidth());
+                for(var obstacle:obstacles){
+                    if(at.distance(obstacle.at)>halfLength()+obstacle.halfLength+2)continue;
+                    if(overlaps(at,yaw,halfLength(),halfWidth(),obstacle)
+                        &&(!overlaps(freePosition,freeHeading,halfLength(),halfWidth(),obstacle)
+                        ||at.distance(obstacle.at)<=freePosition.distance(obstacle.at))) {vehicleImpact=true;break;}
+                }
+                if(buildingImpact||vehicleImpact){
+                    impactSpeed=Math.hypot(oldSpeed,lateralSpeed)*3.6;
+                    speed=0;lateralSpeed=0;yawRate=0;break;
+                }
             }
             freePosition=at;freeHeading=Math.atan2(Math.sin(yaw),Math.cos(yaw));traveled+=distance;
             double rollTarget=Math.max(-.12,Math.min(.12,-yawRate*speed*.025));
