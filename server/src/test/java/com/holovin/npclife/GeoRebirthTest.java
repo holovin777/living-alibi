@@ -20,6 +20,9 @@ class GeoRebirthTest {
         assertThrows(IllegalArgumentException.class,()->PlayerLife.speak(t,other.id,"Hello",s.day,s.minute));
         assertFalse(PlayerLife.speak(t,other.id,"Hello",s.day,s.minute,false,true).isBlank());
         other.activity="TRAVELING";other.travelRemaining=3;
+        assertTrue(GeoLife.canGeoStreetTalk(t,s,other));
+        assertFalse(PlayerLife.speak(t,other.id,"Hello",s.day,s.minute,false,true).isBlank());
+        other.activity="SLEEPING";other.travelRemaining=0;
         assertFalse(GeoLife.canGeoStreetTalk(t,s,other));
     }
     @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
