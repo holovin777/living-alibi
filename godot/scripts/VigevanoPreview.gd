@@ -2062,7 +2062,31 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
                     tree_sites[site_key]=true
                     detail.tree({"id":"land-%s-%s-%s" % [key,x,y],"point":[site.x,site.y]})
     for kind in batches:
-        if not land_materials.has(kind):land_materials[kind]=Landscape.material(kind)
+        if not land_materials.has(kind):
+            land_materials[kind]=Landscape.material(kind)
+            if kind=="ducale_square":
+                var polygon:=Landscape.polygon(land_records.get("square-33439855",{}).get("points",[]))
+                if polygon.size()>=3:
+                    var axis:=Vector2.RIGHT
+                    var longest:=0.0
+                    for i in range(polygon.size()):
+                        var segment:=polygon[(i+1)%polygon.size()]-polygon[i]
+                        if segment.length_squared()>longest:
+                            longest=segment.length_squared()
+                            axis=segment.normalized()
+                    var side:=Vector2(-axis.y,axis.x)
+                    var lo:=Vector2(INF,INF)
+                    var hi:=Vector2(-INF,-INF)
+                    for vertex in polygon:
+                        var projected:=Vector2(vertex.dot(axis),vertex.dot(side))
+                        lo=lo.min(projected)
+                        hi=hi.max(projected)
+                    var middle: Vector2=(lo+hi)*0.5
+                    var mat: ShaderMaterial=land_materials[kind]
+                    mat.set_shader_parameter("square_center",axis*middle.x+side*middle.y)
+                    mat.set_shader_parameter("square_axis",axis)
+                    mat.set_shader_parameter("square_length",hi.x-lo.x)
+                    mat.set_shader_parameter("square_width",hi.y-lo.y)
         _surface(node,batches[kind],land_materials[kind],false)
 
 func _surface(parent: Node3D,vertices: PackedVector3Array,material: Material,collision: bool,visual: bool=true) -> void:
