@@ -38,6 +38,24 @@ final class VehicleTheftLife {
         incident(t,s,t.player.place,"A civilian vehicle was taken.",events,observations,sceneWitnesses);
         if(owner!=null)events.add(new TownLife.Event(s.day,s.minute,owner.id,owner.place,owner.currentSpace(),"The resident vehicle is missing."));
     }
+    /** A fictional occupied resident car, not a parked reserve vehicle. */
+    static void takeOccupied(TownLife.Town t,WorldState s,TownLife.Citizen driver,TownLife.Place scene,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
+        TransportLife.ready(t.player);JusticeLife.requireFree(t);
+        if(active(t)||driver==null||driver==RebirthLife.child(t)||!driver.alive||driver.age<18||
+            !NpcTransportLife.enabled(t)||!NpcTransportLife.owns(t,driver)||missing(t,driver)||
+            NpcTransportLife.mode(t,driver)!=NpcTransportLife.CAR)
+            throw new IllegalArgumentException("Occupied resident car unavailable.");
+        int fuel=NpcTransportLife.get(t,driver,"fuel"),condition=NpcTransportLife.get(t,driver,"condition");
+        if(fuel<1||condition<3)throw new IllegalArgumentException("Vehicle needs fuel or service.");
+        set(t,"light-kind",0);set(t,"bus",0);set(t,"truck",0);set(t,"active",1);
+        set(t,"fuel",fuel);set(t,"condition",condition);set(t,"owner",driver.generationIndex);set(t,"origin",scene.ordinal()+1);
+        driver.place=scene;driver.destination=scene;driver.travelRemaining=0;driver.activity="OUTSIDE_HOME";
+        NpcTransportLife.set(t,driver,"mode",NpcTransportLife.WALK);
+        NpcTransportLife.set(t,driver,"parked",scene.ordinal()+1);
+        var witnesses=new java.util.TreeSet<String>(sceneWitnesses);
+        witnesses.add(driver.id);
+        incident(t,s,scene,"A driver was removed from a resident vehicle.",events,observations,witnesses);
+    }
     static void takeBus(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){takeBus(t,s,events,observations,null);}
     static void takeBus(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
