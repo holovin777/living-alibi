@@ -4,6 +4,8 @@ var lamps: Dictionary={}
 var horn: AudioStreamPlayer3D
 var smoke: CPUParticles3D
 var last_condition: int=100
+var damage_meshes: Dictionary={}
+var tire_meshes: Array[MeshInstance3D]=[]
 
 func configure(kind: String,player: bool=false) -> void:
     var heavy: bool=kind in ["BUS","TRUCK","FIRE"]
@@ -20,6 +22,7 @@ func configure(kind: String,player: bool=false) -> void:
             _lamp("reverse"+suffix,Vector3(x*.72,height+.10,length),Color("#f1f5ff"),Vector3(.12,.065,.05))
             _lamp("turn_front"+suffix,Vector3(x,height-.11,-length),Color("#ffac2b"),Vector3(.13,.07,.05))
             _lamp("turn_rear"+suffix,Vector3(x,height-.12,length),Color("#ffac2b"),Vector3(.13,.07,.05))
+    if not player and kind=="CAR":_build_damage_proxies()
     if player:
         horn=AudioStreamPlayer3D.new()
         horn.max_distance=55.0
@@ -82,6 +85,42 @@ func update_effects(lights: bool,braking: bool,reversing: bool,indicator: int,co
         _glow("turn_rear"+suffix,2.5 if turn else 0.0)
     if is_instance_valid(smoke):smoke.emitting=active and condition<35
     last_condition=condition
+
+func _damage_patch(at: Vector3,size: Vector3,angle: float) -> MeshInstance3D:
+    var part:=MeshInstance3D.new()
+    var mesh:=BoxMesh.new()
+    mesh.size=size
+    part.mesh=mesh
+    var mat:=StandardMaterial3D.new()
+    mat.albedo_color=Color("#55575a")
+    mat.roughness=.92
+    part.material_override=mat
+    part.position=at
+    part.rotation.y=angle
+    add_child(part)
+    part.hide()
+    return part
+
+func _build_damage_proxies() -> void:
+    damage_meshes["front"]=_damage_patch(Vector3(0,.58,-1.81),Vector3(1.15,.18,.08),.08)
+    damage_meshes["rear"]=_damage_patch(Vector3(0,.59,1.81),Vector3(1.15,.18,.08),-.08)
+    damage_meshes["left"]=_damage_patch(Vector3(-.91,.66,.1),Vector3(.04,.24,.82),.04)
+    damage_meshes["right"]=_damage_patch(Vector3(.91,.66,.1),Vector3(.04,.24,.82),-.04)
+    for z in [-1.16,1.16]:
+        for x in [-.85,.85]:
+            var tire:=_damage_patch(Vector3(x,.13,z),Vector3(.20,.12,.48),0.0)
+            tire.material_override.albedo_color=Color("#242424")
+            tire_meshes.append(tire)
+
+func update_parts(parts: Dictionary) -> void:
+    for name in damage_meshes:
+        var patch: MeshInstance3D=damage_meshes[name]
+        var damage: float=clampf(float(parts.get(name,0))/100.0,0.0,1.0)
+        patch.visible=damage>0.05
+        patch.scale.y=.5+damage
+    var mask: int=int(parts.get("tires",0))
+    for i in range(tire_meshes.size()):
+        tire_meshes[i].visible=(mask & (1<<i))!=0
 
 func honk() -> void:
     if is_instance_valid(horn) and not horn.playing:horn.play()
