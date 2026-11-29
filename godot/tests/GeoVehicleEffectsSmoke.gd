@@ -21,6 +21,11 @@ func _check() -> void:
     cockpit.update_signals(true,0,20)
     if not cockpit.signal_display.text.contains("LIGHT") or not cockpit.signal_display.text.contains("ENGINE"):
         push_error("Cockpit warning missing");quit(1);return
+    if not cockpit.windshield_cracks.visible:
+        push_error("Damaged windshield missing");quit(1);return
+    cockpit.update_signals(false,0,100)
+    if cockpit.windshield_cracks.visible:
+        push_error("Repaired windshield still cracked");quit(1);return
     var sound: AudioStreamWAV=fx._horn_sound()
     if sound.data.size()!=11200:
         push_error("Horn audio missing");quit(1);return
