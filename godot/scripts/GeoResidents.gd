@@ -77,11 +77,19 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var wave:=sin(float(record["phase"]))
         if id==conversation_id and bool(record.get("talkable",false)):
             var toward:=pos-Vector2(node.position.x,node.position.z)
-            if toward.length()>0.1:node.rotation.y=lerp_angle(node.rotation.y,atan2(-toward.x,-toward.y),minf(1.0,delta*7.0))
+            var thinking:=speech_request
+            var phase:=float(record["phase"])
+            var glance:=sin(phase*0.16)*0.20 if thinking else 0.0
+            if toward.length()>0.1:node.rotation.y=lerp_angle(node.rotation.y,atan2(-toward.x,-toward.y)+glance,minf(1.0,delta*7.0))
             leg_l.rotation.x=0
             leg_r.rotation.x=0
             left.rotation.x=wave*0.06
             right.rotation.x=-wave*0.06
+            if thinking:
+                # Brief, smooth gestures while the asynchronous reply is pending.
+                var gesture:=pow(maxf(0.0,sin(phase*0.27)),4.0)
+                right.rotation.x=-0.42*gesture-wave*0.035
+                left.rotation.x=-0.12*gesture+wave*0.035
         elif not room.is_empty() and pose!="STAND":
             node.position=node.position.move_toward(goal,delta*WALK_SPEED)
             node.rotation.y=float(record.get("heading",0))
@@ -272,6 +280,7 @@ func speak(id: String,message: String,pos: Vector2) -> void:
     _action("speak",{"id":id,"message":message,"language":"it","x":pos.x,"z":pos.y})
     if action_pending:
         speech_request=true
+        speaking_remaining=0.0
         conversation_remaining=SPEECH_TIMEOUT+5.0
         last_message="Waiting for reply / In attesa di risposta..."
     else:
