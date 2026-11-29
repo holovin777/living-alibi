@@ -10,7 +10,7 @@ import java.util.SplittableRandom;
 final class PopulationGenerator {
     private PopulationGenerator() { }
 
-    static final int MAX_GENERATED = 512; // Experimental upper bound; performance still needs profiling.
+    static final int MAX_GENERATED = 4096; // Transitional population ceiling; historical IDs remain limited to 9999.
     private static final String[] FIRST = {"Amelia","Luca","Giulia","Pietro","Sofia","Davide",
             "Chiara","Matteo","Aurora","Nico","Beatrice","Alessandro","Marta","Andrea",
             "Valentina","Filippo","Elisa","Riccardo","Irene","Samuele","Sara","Leonardo",
