@@ -796,6 +796,9 @@ func _update_navigation() -> void:
         var nearest_label:=str(residents.world.get("nearestDistrict",{}).get("label",""))
         hint+=" · E: "+GeoLang.pair(nearest_label) if not nearest_label.is_empty() else GeoLang.choose(" · E: enter building"," · E: entra edificio")
     if not intercom.is_empty():hint+=" · F: "+GeoLang.choose("Intercom","Citofono")+" "+intercom
+    var nearby_fire=residents.world.get("fireVisual")
+    if room.is_empty() and nearby_fire is Dictionary and float(nearby_fire.get("intensity",0))>0.02 and pos.distance_to(Vector2(float(nearby_fire.get("x",0)),float(nearby_fire.get("z",0))))<=280:
+        hint+=" · "+GeoLang.choose("Smoke nearby: active fire","Fumo nelle vicinanze: incendio")
     if not movement_notice.is_empty():hint=movement_notice
     if driving:hint="%d km/h · W gas · S reverse/brake · A/D steer · Space brake · G exit" % roundi(drive_speed)
     if bool(residents.world.get("confined",false)):
@@ -1716,6 +1719,7 @@ func _update_daylight() -> void:
     var daylight_blend:=smoothstep(0.0,0.40,sun_amount)
     var horizon:=Color("#edc49a").lerp(Color("#d3e3ef"),smoothstep(0.0,0.75,sun_amount))
     if overcast:horizon=Color("#b4c1ca")
+    sky_material.sun_angle_max=0.0 if sun_amount<=0.06 else 20.0
     sky_material.sky_top_color=Color("#101b31").lerp(Color("#788995") if overcast else Color("#5284bd"),daylight_blend)
     sky_material.sky_horizon_color=Color("#263447").lerp(horizon,daylight_blend)
     sky_material.ground_horizon_color=sky_material.sky_horizon_color
@@ -1777,6 +1781,7 @@ func _build_chunk(key: String,data: Dictionary) -> void:
     node.add_child(controls)
     for record in data.get("controls",[]):Signals.create(controls,record)
     var detail=Architecture.new()
+    var ducale:=Landscape.polygon(land_records.get("square-33439855",{}).get("points",[]))
     _build_land(node,key,data,detail)
     var walls := PackedVector3Array()
     var roofs := PackedVector3Array()
@@ -1801,7 +1806,7 @@ func _build_chunk(key: String,data: Dictionary) -> void:
             _quad(walls,a,b,b+Vector3.UP*h,a+Vector3.UP*h)
             # Both faces are solid, including on the exterior irrespective of OSM winding.
             _quad(walls,b,a,a+Vector3.UP*h,b+Vector3.UP*h)
-        detail.facade(feature)
+        detail.facade(feature,ducale)
         var pitched: PackedVector3Array=detail.pitched_roof(feature)
         if not pitched.is_empty():
             roofs.append_array(pitched)
@@ -1905,13 +1910,13 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
     for id in data.get("land",[]):
         if not land_records.has(id):continue
         var area: Dictionary=land_records[id]
-        var kind:=str(area["kind"])
+        var kind:="ducale_square" if str(id)=="square-33439855" else str(area["kind"])
         for part in Landscape.pieces(area["points"],cell,chunk_size):
             var triangles:=Geometry2D.triangulate_polygon(part)
             if triangles.is_empty():continue
             if not batches.has(kind):batches[kind]=PackedVector3Array()
             var verts: PackedVector3Array=batches[kind]
-            var level: float=0.031 if kind=="paved_square" else (0.009 if kind=="water" else 0.004)
+            var level: float=0.031 if kind in ["paved_square","ducale_square"] else (0.009 if kind=="water" else 0.004)
             for i in triangles:verts.append(Vector3(part[i].x,level,part[i].y))
             batches[kind]=verts
             if kind not in ["forest","orchard"]:continue
