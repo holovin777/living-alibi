@@ -39,6 +39,24 @@ class GeoProjectionTest {
         var s=new WorldState();var t=TownLife.create(s);
         assertTrue(map.phone(t,s).contactEntrances().isEmpty());
     }
+    @Test void cityDirectoryUsesSimulationCoordinatesAndCafeHours()throws Exception{
+        var graph=folder.resolve("services.tsv");
+        var rows=new StringBuilder();
+        for(int i=0;i<30;i++){
+            rows.append("N\t").append(i).append("\t").append(i*100).append("\t0\n");
+            if(i>0)rows.append("E\t").append(i-1).append("\t").append(i).append("\n");
+        }
+        Files.writeString(graph,rows);
+        var map=new GeoProjection(graph);
+        var s=new WorldState();s.minute=600;var t=TownLife.create(s);
+        var cafe=map.phone(t,s).services().stream().filter(v->v.location().id().equals("CAFE")).findFirst().orElseThrow();
+        assertEquals(map.district(TownLife.Place.CAFE),cafe.location());
+        assertTrue(cafe.enterable());assertTrue(cafe.accessible());
+        assertEquals(GeoProjection.CITY_SERVICES.size(),map.phone(t,s).services().size());
+        assertEquals(TownLife.Place.CAFE,map.nearestEntrance(map.point(TownLife.Place.CAFE),null));
+        s.minute=1320;
+        assertFalse(map.phone(t,s).services().stream().filter(v->v.location().id().equals("CAFE")).findFirst().orElseThrow().accessible());
+    }
     @Test void sharesExistingWorld()throws Exception{
         var graph=folder.resolve("graph.tsv");
         Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nN\t3\t100\t100\nE\t1\t2\nE\t2\t3\n");
