@@ -698,7 +698,7 @@ func _physics_process(delta: float) -> void:
     direction=walker.basis*direction.normalized()
     var cycling:=room.is_empty() and bool(residents.world.get("cycling",false))
     var in_cell:=str(room.get("id","")) in ["CUSTODY","PRISON_CELL"]
-    var speed := 2.0 if in_cell else (8.0 if cycling else (7.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.5))
+    var speed := 2.0 if in_cell else (7.0 if cycling else (5.8 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.0))
     if linked:
         speed*=0.72 if age<13 else (0.88 if age<18 else 1.0)
         if room.is_empty():
@@ -710,10 +710,13 @@ func _physics_process(delta: float) -> void:
                 if Movement.outside_limit(life,center,current,predicted):
                     direction=Vector3.ZERO
                     movement_notice="Childhood boundary / Limite infanzia · F: permitted travel / spostamenti"
-    walker.velocity.x=direction.x*speed
-    walker.velocity.z=direction.z*speed
+    var target_velocity:=Vector2(direction.x,direction.z)*speed
+    var horizontal:=Vector2(walker.velocity.x,walker.velocity.z)
+    horizontal=horizontal.move_toward(target_velocity,delta*(20.0 if direction.is_zero_approx() else 16.0))
+    walker.velocity.x=horizontal.x
+    walker.velocity.z=horizontal.y
     if not walker.is_on_floor():walker.velocity.y-=9.8*delta
-    elif not cycling and not bool(residents.world.get("confined",false)) and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
+    elif not cycling and not bool(residents.world.get("confined",false)) and Input.is_action_just_pressed("ui_accept") and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
     else:walker.velocity.y=0
     var before:=walker.position
     var was_grounded:=walker.is_on_floor()
@@ -1204,6 +1207,7 @@ func _sync_commutes(records: Array) -> void:
         var kind:=str(record.get("kind","CAR"))
         var responding:=kind in ["AMBULANCE","FIRE"] and not str(record.get("trip","")).ends_with(":arrived")
         commute_goals[id]={"point":goal,"heading":float(record.get("heading",0)),"kind":kind,"responding":responding}
+        _vehicle_shape(commute_models[id],kind,room.is_empty())
         if kind in ["AMBULANCE","FIRE"]:EmergencySound.update(commute_models[id],kind,responding)
         if record.get("route",[]).size()>=2:
             if not commute_motion.has(id) or commute_motion[id].trip!=str(record.get("trip","")):
@@ -1220,6 +1224,39 @@ func _sync_commutes(records: Array) -> void:
             commute_models.erase(id)
             commute_goals.erase(id)
             commute_motion.erase(id)
+
+# Colliders belong to rendered vehicle instances, including parked vehicles.
+# Traffic yields locally to the first-person player instead of ghosting through.
+func _vehicle_shape(car: Node3D,kind: String,active: bool=true) -> void:
+    var body:=car.get_node_or_null("VehicleCollider") as StaticBody3D
+    if body==null:
+        body=StaticBody3D.new()
+        body.name="VehicleCollider"
+        body.collision_layer=1
+        body.collision_mask=0
+        var shape_node:=CollisionShape3D.new()
+        var shape:=BoxShape3D.new()
+        var large:=kind in ["BUS","TRUCK","FIRE"]
+        var light:=kind in ["SCOOTER","MOTORCYCLE"]
+        shape.size=Vector3(2.35,2.5,7.2) if large else (Vector3(0.75,1.1,1.8) if light else Vector3(1.7,1.35,3.7))
+        shape_node.shape=shape
+        shape_node.position.y=shape.size.y*0.5+0.08
+        body.add_child(shape_node)
+        car.add_child(body)
+    body.collision_layer=1 if active else 0
+
+func _yield_distance(car: Node3D,dir: Vector2,amount: float,kind: String) -> float:
+    if driving or not room.is_empty() or dir.length_squared()<0.001:return amount
+    var center:=Vector2(car.position.x,car.position.z)
+    var person:=Vector2(walker.position.x,walker.position.z)
+    var offset:=person-center
+    var large:=kind in ["BUS","TRUCK","FIRE"]
+    var half_length:=3.6 if large else 1.9
+    var half_width:=1.2 if large else 0.9
+    var ahead:=offset.dot(dir)
+    if absf(offset.cross(dir))<=half_width+0.65 and ahead>=-0.1 and ahead<=half_length+amount+2.0:
+        return minf(amount,maxf(0.0,ahead-half_length-1.0))
+    return amount
 
 func _animate_commutes(delta: float) -> void:
     for id in commute_models:
@@ -1243,13 +1280,16 @@ func _animate_commutes(delta: float) -> void:
                 var ahead:=offset.dot(dir)
                 if ahead>0.1 and ahead<9.0 and absf(offset.cross(dir))<1.6:
                     gap=minf(gap,maxf(0.0,ahead-5.5))
+            gap=_yield_distance(car,dir,gap,str(goal.get("kind","CAR")))
             motion.advance(gap,Signals.seconds())
             var at: Vector2=motion.at()
             var heading: Vector2=motion.direction()
             car.position=Vector3(at.x,0.05,at.y)
             car.rotation.y=lerp_angle(car.rotation.y,atan2(-heading.x,-heading.y),minf(1.0,delta*5.0))
         else:
-            car.position=car.position.move_toward(goal["point"],delta*12.0)
+            var target: Vector3=goal["point"]
+            var heading2:=Vector2(target.x-car.position.x,target.z-car.position.z).normalized()
+            car.position=car.position.move_toward(target,_yield_distance(car,heading2,delta*12.0,str(goal.get("kind","CAR"))))
             car.rotation.y=lerp_angle(car.rotation.y,float(goal["heading"]),minf(1.0,delta*5.0))
 
 func _sync_patrols(records: Array) -> void:
@@ -1267,6 +1307,7 @@ func _sync_patrols(records: Array) -> void:
             car.position=goal
             patrol_models[id]=car
         patrol_goals[id]={"point":goal,"heading":float(record.get("heading",0)),"responding":bool(record.get("responding",false))}
+        _vehicle_shape(patrol_models[id],"CAR",room.is_empty())
         EmergencySound.update(patrol_models[id],"POLICE",bool(record.get("responding",false)))
     for id in patrol_models.keys():
         if not seen.has(id):
@@ -1278,7 +1319,9 @@ func _animate_patrols(delta: float) -> void:
     for id in patrol_models:
         var car: Node3D=patrol_models[id]
         var goal: Dictionary=patrol_goals[id]
-        car.position=car.position.move_toward(goal["point"],delta*9.0)
+        var target: Vector3=goal["point"]
+        var heading2:=Vector2(target.x-car.position.x,target.z-car.position.z).normalized()
+        car.position=car.position.move_toward(target,_yield_distance(car,heading2,delta*9.0,"CAR"))
         car.rotation.y=lerp_angle(car.rotation.y,float(goal["heading"]),minf(1.0,delta*5.0))
         car.get_node("Beacon").visible=not bool(goal["responding"]) or (Time.get_ticks_msec()/250)%2==0
 
@@ -1299,12 +1342,15 @@ func _build_bicycle_marker(node: Node3D) -> void:
 func _sync_parked_vehicle(node: Node3D,record,pos: Vector2,offset: Vector3) -> void:
     if not record is Dictionary:
         node.hide()
+        var collider:=node.get_node_or_null("VehicleCollider") as StaticBody3D
+        if collider!=null:collider.collision_layer=0
         return
     var location:=Vector2(float(record["x"]),float(record["z"]))
     node.visible=pos.distance_to(location)<=110
     node.position=Vector3(location.x,0,location.y)+offset
     var id:=str(record.get("id",""))
     var kind: String="BUS" if id=="municipal-reserve-bus" else ("TRUCK" if id=="freight-reserve-truck" else ("SCOOTER" if id.ends_with("scooter") else ("MOTORCYCLE" if id.ends_with("motorcycle") else "CAR")))
+    _vehicle_shape(node,kind,node.visible and room.is_empty() and not driving)
     if node.visible:traffic.set_plate(node,str(record.get("plate","")),kind)
 
 func _close_phone() -> void:
