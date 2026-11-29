@@ -123,6 +123,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
         if speaking and id==conversation_id:right.rotation.x=-0.25+wave*0.18
 
 func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
+    if action_pending:return
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
         if speech_request:return
         _offline()
@@ -308,6 +309,8 @@ func perform(id: String,pos: Vector2) -> void:
 
 func _action(endpoint: String,data: Dictionary) -> void:
     if not connected or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
+    # Discard any in-flight pre-action snapshot; refresh after the server responds.
+    if http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
