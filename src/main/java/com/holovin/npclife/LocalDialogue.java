@@ -16,8 +16,8 @@ final class LocalDialogue {
     private static final System.Logger LOG=System.getLogger(LocalDialogue.class.getName());
     private static long lastWarning=0;
     static int timeoutSeconds(){
-        try{return Math.max(3,Math.min(120,Integer.parseInt(System.getenv().getOrDefault("LIVING_ALIBI_DIALOGUE_TIMEOUT","90"))));}
-        catch(NumberFormatException ex){return 90;}
+        try{return Math.max(3,Math.min(120,Integer.parseInt(System.getenv().getOrDefault("LIVING_ALIBI_DIALOGUE_TIMEOUT","12"))));}
+        catch(NumberFormatException ex){return 12;}
     } 
     static String completeReply(String reply,boolean truncated){
         if(!truncated)return reply;
@@ -83,8 +83,8 @@ final class LocalDialogue {
         return input;
     }
     private static String promptExcerpt(String text){
-        if(text.length()<=280)return text;
-        int end=Character.isHighSurrogate(text.charAt(279))?279:280;
+        if(text.length()<=160)return text;
+        int end=Character.isHighSurrogate(text.charAt(159))?159:160;
         return text.substring(0,end)+"…";
     }
     static String smallTalk(TownLife.Citizen resident,PlayerLife.Contact contact,String previous,
@@ -138,9 +138,9 @@ final class LocalDialogue {
         long start=System.nanoTime();
         try {
             var body=JSON.createObjectNode();
-            body.put("model",MODEL);body.put("stream",false);body.put("keep_alive","15m");
-            var options=body.putObject("options");options.put("num_predict",128);options.put("temperature",0.5);
-            if(institutional)options.put("num_ctx",2048);
+            body.put("model",MODEL);body.put("stream",false);body.put("keep_alive","30m");
+            var options=body.putObject("options");options.put("num_predict",64);options.put("temperature",0.5);
+            options.put("num_ctx",2048);
             var messages=body.putArray("messages");
             messages.addObject().put("role","system").put("content",instructions);
             var input=JSON.createObjectNode();
@@ -150,13 +150,14 @@ final class LocalDialogue {
             input.put("recallRequested",recall);
             var history=input.putArray("rememberedTurns");
             var turns=ConversationMemory.context(contact,message);
-            if(institutional&&turns.size()>4)turns=turns.subList(turns.size()-4,turns.size());
+            // Limit prompt history, not the resident’s stored memory.
+            if(turns.size()>4)turns=turns.subList(turns.size()-4,turns.size());
             for(var turn:turns){
                 var entry=history.addObject();entry.put("day",turn.day());entry.put("minute",turn.minute());
                 entry.put("language",turn.language());entry.put("playerSaid",promptExcerpt(turn.player()));entry.put("npcReply",promptExcerpt(turn.reply()));
             }
             var important=input.putArray("importantMilestones");
-            for(var memory:ConversationMemory.importantContext(contact).stream().limit(institutional?2:10).toList()){
+            for(var memory:ConversationMemory.importantContext(contact).stream().limit(2).toList()){
                 var entry=important.addObject();
                 entry.put("kind",memory.kind().name());entry.put("day",memory.turn().day());
                 entry.put("playerSaid",promptExcerpt(memory.turn().player()));
@@ -170,6 +171,7 @@ final class LocalDialogue {
             LOG.log(facts.has("institutionalContext")?System.Logger.Level.INFO:System.Logger.Level.DEBUG,"Ollama HTTP "+response.statusCode()+" in "+(System.nanoTime()-start)/1_000_000+" ms; context="+(facts.has("institutionalContext")?"custody":"resident"));
             if(response.statusCode()!=200){warn("HTTP "+response.statusCode());return null;}
             var result=JSON.readTree(response.body());
+            LOG.log(System.Logger.Level.INFO,"NPC dialogue: model="+MODEL+", elapsed_ms="+(System.nanoTime()-start)/1_000_000+", load_ms="+result.path("load_duration").asLong()/1_000_000+", prompt_ms="+result.path("prompt_eval_duration").asLong()/1_000_000+", generation_ms="+result.path("eval_duration").asLong()/1_000_000+", tokens="+result.path("eval_count").asInt());
             String reply=completeReply(result.path("message").path("content").asText("").strip(),"length".equals(result.path("done_reason").asText()));
             if(reply==null||reply.isEmpty()||reply.length()>600){warn("empty or oversized response; model="+MODEL);return null;}
             return reply;
