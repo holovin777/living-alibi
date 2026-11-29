@@ -5,6 +5,27 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void immediateBirthCreatesNewHouseholdWhenNoLivingParentsRemain(){
+        var s=new WorldState();s.day=17;s.minute=800;
+        var t=TownLife.create(s);
+        for(var old:t.people.values())old.alive=false;
+        RebirthLife.enableRandomBirth(t,true);
+        int count=t.people.size();
+        var previousIds=new java.util.HashSet<>(t.people.keySet());
+        RebirthLife.birthNow(t,s);
+        var child=RebirthLife.child(t);
+        assertNotNull(child);assertTrue(child.alive);assertEquals(0,child.age);
+        assertEquals(count+3,t.people.size());
+        assertEquals(3,DemographyLife.living(t));
+        var a=DemographyLife.byIndex(t,DemographyLife.get(t,child,"parent-a"));
+        var b=DemographyLife.byIndex(t,DemographyLife.get(t,child,"parent-b"));
+        assertTrue(a.alive&&b.alive);
+        assertTrue(ResidentSexLife.biologicalPair(t,a,b));
+        assertEquals(a.homeUnit,b.homeUnit);assertEquals(a.homeUnit,child.homeUnit);
+        assertTrue(previousIds.stream().noneMatch(id->t.get(id).alive));
+        assertEquals(17,s.day);assertEquals(800,s.minute);
+        assertEquals(RebirthLife.CHILDHOOD,RebirthLife.phase(t));
+    }
     @Test void immediateBirthUsesExistingFamilyWithoutAdvancingClock(){
         var s=new WorldState();s.day=17;s.minute=800;
         var t=TownLife.create(s);

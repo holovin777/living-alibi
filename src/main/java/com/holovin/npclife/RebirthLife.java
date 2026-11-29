@@ -134,7 +134,37 @@ final class RebirthLife {
                 return linkImmediateBirth(t,clock,a,b);
             }
         }
-        throw new IllegalArgumentException("No eligible living family is available / Nessuna famiglia disponibile.");
+        // Last resort: immigrate a new household. Do not resurrect dead residents,
+        // overwrite old identities or alter the age/sex/wealth of existing NPCs.
+        long living=DemographyLife.living(t);
+        int last=t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0);
+        System.getLogger(RebirthLife.class.getName()).log(System.Logger.Level.INFO,
+                "Birth fallback: living="+living+", eligible_parents="+candidates.size()+", generating new household");
+        if(living+3>PopulationGenerator.MAX_GENERATED||(long)last+3>PopulationGenerator.MAX_HISTORICAL_ID)
+            throw new IllegalArgumentException("Not enough population capacity for a new household.");
+        var immigrants=PopulationGenerator.add(t,2);
+        var a=immigrants.get(0);var b=immigrants.get(1);
+        prepareImmigrantParent(t,a,ResidentSexLife.MALE,30);
+        prepareImmigrantParent(t,b,ResidentSexLife.FEMALE,28);
+        var rel=new SocialLife.Relationship(a.id,b.id);
+        rel.affinity=80;rel.trust=75;rel.tension=10;rel.conversations=4;rel.encounters=6;
+        t.peerRelationships.put(SocialNetwork.key(a.id,b.id),rel);
+        if(!DemographyLife.pair(t,a,b,clock.day))throw new IllegalStateException("New household could not be formed.");
+        RentalLife.moveHome(t,b,a.home,a.homeUnit);
+        b.place=a.home;b.destination=a.home;
+        return linkImmediateBirth(t,clock,a,b);
+    }
+    private static void prepareImmigrantParent(TownLife.Town t,TownLife.Citizen c,int sex,int age){
+        if(ResidentSexLife.sex(t,c)!=sex){
+            String first=sex==ResidentSexLife.MALE?"Luca":"Giulia";
+            String name=first+" "+c.name.substring(c.name.indexOf(' ')+1);
+            c.name=t.people.values().stream().anyMatch(p->p!=c&&p.name.equals(name))?first+" Riva "+c.generationIndex:name;
+        }
+        DemographyLife.set(t,c,"sex",sex);
+        c.age=age;c.alive=true;c.health=100;c.money=Math.max(120,c.money);
+        c.food=6;c.water=6;c.employed=true;c.activity="AT_HOME";
+        RentalLife.moveHome(t,c,TownLife.Place.NORTH_RESIDENCES,TownLife.privateUnit(c.id));
+        c.place=c.home;c.destination=c.home;c.travelRemaining=0;
     }
     private static String linkImmediateBirth(TownLife.Town t,WorldState clock,TownLife.Citizen a,TownLife.Citizen b){
         var newborn=DemographyLife.birthNow(t,a,b,clock);
