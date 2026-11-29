@@ -796,9 +796,13 @@ func _physics_process(delta: float) -> void:
     if phone_panel.visible:phone_panel.refresh(residents.world,residents.last_message,residents.action_pending)
     var life: Dictionary=residents.world.get("life",{})
     var linked:=bool(residents.world.get("rebirth",false))
-    if linked and str(life.get("phase",""))=="CHOICE" and residents.connected and not residents.action_pending and not residents.awaiting_home_snapshot:
-        if not actions_panel.visible and not game_menu.visible:
-            _open_actions()
+    if linked and str(life.get("phase",""))=="CHOICE":
+        if residents.action_pending and residents.pending_action_label.begins_with("action:rebirth-wait"):
+            var seconds:=int((Time.get_ticks_msec()-residents.action_started_msec)/1000)
+            residents.last_message=GeoLang.choose("Simulating the city · %d s elapsed","Simulazione della città · %d s trascorsi") % seconds
+        elif residents.connected and not residents.action_pending and not residents.awaiting_home_snapshot:
+            if not actions_panel.visible and not game_menu.visible:
+                _open_actions()
     var age:=int(life.get("age",0)) if linked else -1
     if age!=linked_age:
         linked_age=age
@@ -881,29 +885,55 @@ func _physics_process(delta: float) -> void:
 
 func _stream() -> void:
     if not room.is_empty():return
-    var cell := Vector2i(floori(walker.position.x/chunk_size),floori(walker.position.z/chunk_size))
-    if cell==loaded_cell:return
+    var pos:=Vector2(walker.position.x,walker.position.z)
+    var cell:=Vector2i(floori(pos.x/chunk_size),floori(pos.y/chunk_size))
+    var jump: bool=chunks.is_empty() or absi(cell.x-loaded_cell.x)>1 or absi(cell.y-loaded_cell.y)>1
+    var changed_cell: bool=cell!=loaded_cell
     loaded_cell=cell
     var stream_started:=Time.get_ticks_msec()
     var wanted: Dictionary={}
+    var local:=pos-Vector2(cell)*chunk_size
+    # Prefetch the next row/column while the player is still well inside
+    # the existing collision-complete neighborhood.
+    var min_x: int=-2 if local.x<40.0 else -1
+    var max_x: int=2 if local.x>chunk_size-40.0 else 1
+    var min_y: int=-2 if local.y<40.0 else -1
+    var max_y: int=2 if local.y>chunk_size-40.0 else 1
+    var missing: Array[Vector2i]=[]
+    for y in range(min_y,max_y+1):
+        for x in range(min_x,max_x+1):
+            var at:=cell+Vector2i(x,y)
+            var key: String="%s,%s" % [at.x,at.y]
+            if not city["chunks"].has(key):continue
+            wanted[key]=true
+            if not chunks.has(key):missing.append(at)
+    missing.sort_custom(func(a: Vector2i,b: Vector2i):
+        var da:=Vector2(a-cell).length_squared()
+        var db:=Vector2(b-cell).length_squared()
+        if da!=db:return da<db
+        return pos.distance_squared_to((Vector2(a)+Vector2(0.5,0.5))*chunk_size)<pos.distance_squared_to((Vector2(b)+Vector2(0.5,0.5))*chunk_size))
     var built_count:=0
-    for y in range(cell.y-1,cell.y+2):
-        for x in range(cell.x-1,cell.x+2):
-            var key := "%s,%s" % [x,y]
-            if city["chunks"].has(key):wanted[key]=true
+    for at in missing:
+        var essential: bool=absi(at.x-cell.x)<=1 and absi(at.y-cell.y)<=1
+        # Initial spawn or a teleport builds the immediate collision zone.
+        # Normal movement builds at most one new chunk per physics update.
+        if jump and not essential:continue
+        if not jump and built_count>=1:break
+        var key: String="%s,%s" % [at.x,at.y]
+        _build_chunk(key,city["chunks"][key])
+        built_count+=1
+    var removed:=0
     for key in chunks.keys():
-        if not wanted.has(key):
-            var old: Node3D=chunks[key]
-            remove_child(old)
-            old.queue_free()
-            chunks.erase(key)
-    for key in wanted:
-        if not chunks.has(key):
-            _build_chunk(key,city["chunks"][key])
-            built_count+=1
+        if wanted.has(key):continue
+        var old: Node3D=chunks[key]
+        remove_child(old)
+        old.queue_free()
+        chunks.erase(key)
+        removed+=1
+        if not jump and removed>=1:break
     var stream_ms:=Time.get_ticks_msec()-stream_started
-    if stream_ms>50:print("City streaming: ",stream_ms," ms, built=",built_count,", cell=",cell)
-    _update_navigation()
+    if built_count>0 and (stream_ms>20 or jump):print("City streaming: ",stream_ms," ms, built=",built_count,", cell=",cell,", spawn=",jump)
+    if changed_cell:_update_navigation()
 
 func _show_city_map() -> void:
     if bool(residents.world.get("confined",false)):return
@@ -1972,7 +2002,8 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             _add_custody_button(id,str(action.get("label",id)))
         if choices.is_empty():
             WorkPanel.label(action_list,GeoLang.choose("Waiting for the server to provide life choices.","In attesa delle scelte di vita dal server."))
-        # Esc remains available; no unrelated actions or false health values.
+        WorkPanel.label(action_list,GeoLang.choose("Births are checked every 30 game days. Waiting may take several real minutes.","Le nascite vengono verificate ogni 30 giorni di gioco. L’attesa può durare diversi minuti reali."))
+        # No unrelated actions or false health values.
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return

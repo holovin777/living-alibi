@@ -26,6 +26,7 @@ var remark_time:=0.0
 var remark_label: Label3D
 var action_pending:=false
 var pending_action_label:=""
+var action_started_msec:int=0
 var awaiting_home_snapshot:=false
 const WALK_SPEED=1.55
 const TALK_RANGE=6.0
@@ -494,7 +495,11 @@ func _action(endpoint: String,data: Dictionary) -> void:
     action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait","rebirth-wait-fast","rebirth-wait-extended","custody-wait","custody-yard-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending:
+        action_started_msec=Time.get_ticks_msec()
         pending_action_label=endpoint if endpoint=="speak" else endpoint+":"+str(data.get("id",data.get("command","")))
+        if pending_action_label.begins_with("action:rebirth-wait"):print("Birth wait: request started ",pending_action_label)
+    elif str(data.get("id","")).begins_with("rebirth-wait"):
+        push_warning("Birth wait: request could not start")
     if action_pending and str(data.get("id","")).begins_with("rebirth-wait"):
         last_message=preload("res://scripts/GeoLanguage.gd").choose("Simulating the city…","Simulazione della città…")
 
@@ -521,6 +526,8 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         var arrival: Dictionary=parsed["arrival"]
         first_snapshot.emit(Vector2(float(arrival["x"]),float(arrival["z"])))
     var response_message:=HttpReply.describe(result,code,parsed)
+    if pending_action_label.begins_with("action:rebirth-wait"):
+        print("Birth wait: request finished status=",code," elapsed_ms=",Time.get_ticks_msec()-action_started_msec," message=",response_message)
     if not response_message.is_empty():last_message=response_message
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty():
         var reason:=response_message.replace("\n"," ").replace("\r"," ").left(240)

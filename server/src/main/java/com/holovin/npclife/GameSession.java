@@ -2154,10 +2154,14 @@ public final class GameSession implements AutoCloseable {
         boolean background="Persistent world routine.".equals(message)||"Routine while away.".equals(message);
         final boolean conversationalClock=background||"Time passed.".equals(message)||message.startsWith("Waited ");
         long simulationStarted=System.nanoTime();
+        boolean birthWait=initialPhase==RebirthLife.CHOICE&&minutes>0;
+        var logger=System.getLogger(GameSession.class.getName());
+        if(birthWait)logger.log(System.Logger.Level.INFO,"Birth wait: started day="+state.day+" minute="+state.minute+" requested_minutes="+minutes);
         events.addAll(LifeSimulation.advance(candidateState,minutes,
                 current->{
                     if(conversationalClock)holdGeoConversation(candidateTown,current);
                     TownLife.tick(candidateTown,current,truth,observations,interactions);
+                    if(birthWait&&current.minute%360==0)logger.log(System.Logger.Level.INFO,"Birth wait: day="+current.day+" minute="+current.minute+" phase="+RebirthLife.phase(candidateTown)+" elapsed_ms="+(System.nanoTime()-simulationStarted)/1_000_000L);
                     // Holds are per simulated minute; recheck urgency and patience on the next one.
                     TownLife.clearConversationHolds(candidateTown);
                 },
@@ -2186,6 +2190,7 @@ public final class GameSession implements AutoCloseable {
             System.getLogger(GameSession.class.getName()).log(System.Logger.Level.INFO,"World step: minutes="+minutes+", compute="+(beforeSave-simulationStarted)/1_000_000L+" ms, sqlite="+(saved-beforeSave)/1_000_000L+" ms, "+db.writeStats());
         state=candidateState;
         town=candidateTown;
+        if(birthWait)logger.log(System.Logger.Level.INFO,"Birth wait: completed day="+state.day+" minute="+state.minute+" phase="+RebirthLife.phase(town)+" elapsed_ms="+(System.nanoTime()-simulationStarted)/1_000_000L);
         recentPeerEvents.addAll(interactions);
         prunePeerEvents((long)(state.day-1)*1440L+state.minute);
         return new ActionView(message,includeSnapshot?snapshot():null);

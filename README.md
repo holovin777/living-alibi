@@ -336,3 +336,5 @@ The default remains 1,200 until large-city simulation speed is measured. For a s
 ### Local diagnostics
 
 The normal geographic launcher records the current Godot session in `data/godot.log` and the Spring server in `data/vigevano-server.log`. F3 toggles diagnostics without hiding the health and needs panel. `Life status:` lines report the actual server health, life phase and needs; the birth-choice phase displays unavailable values rather than pretending a character is alive. Both logs are replaced on a new session; copy them after reproducing a problem.
+
+Birth waiting advances the full simulation, not just a clock. Natural automatic births are evaluated every 30 game days, and a seven-day wait does not guarantee an available newborn. `Birth wait:` logs show request start, simulated progress and completion. City chunks are prefetched near boundaries, one per normal streaming update; spawn/teleport still loads the immediate neighborhood synchronously.
