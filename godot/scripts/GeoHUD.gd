@@ -108,6 +108,7 @@ func refresh(world: Dictionary, location: String, hint: String, message: String,
         values[key].text="%d%%" % roundi(value) if known else "—"
         var critical: bool=known and (value>=75 if metric[3] else value<=25)
         values[key].modulate=Color("#ff9d85") if critical else Color.WHITE
-    hint_label.text=hint+"\nWASD · Space · M Map · F Actions · I Character · Esc Menu"
+    var controls: String="WASD · F Actions / Azioni · I Character · Esc Menu" if bool(world.get("confined",false)) else "WASD · Space · M Map · F Actions · I Character · Esc Menu"
+    hint_label.text=hint+"\n"+controls
     message_label.text=message
     fps_label.text="%d FPS" % Engine.get_frames_per_second()

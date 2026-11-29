@@ -1,13 +1,17 @@
 extends RefCounted
 ## UI restrictions and authoritative life rules are distinct from network errors.
-static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone_open: bool,shared: bool,has_snapshot: bool,world: Dictionary) -> String:
+static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone_open: bool,shared: bool,has_snapshot: bool,world: Dictionary,room_id: String="") -> String:
     if map_open:return "Map open / Mappa aperta · M or Esc"
     if chat_open:return "Chat open / Chat aperta · Esc"
     if actions_open:return "Actions open / Azioni aperte · Esc"
     if phone_open:return "Phone open / Telefono aperto · P or Esc"
     if not shared:return ""
     if not has_snapshot:return "Waiting for world / Attesa del mondo..."
-    if bool(world.get("confined",false)):return "In custody / In custodia · F: actions"
+    if bool(world.get("confined",false)):
+        # Only the actual, enclosed custody interior permits local movement.
+        var interior=world.get("interior")
+        if room_id=="CUSTODY" and interior is Dictionary and str(interior.get("id",""))=="CUSTODY":return ""
+        return "In custody / In custodia · F: actions"
     if bool(world.get("rebirth",false)):
         var life: Dictionary=world.get("life",{})
         if not bool(life.get("canWalk",false)):

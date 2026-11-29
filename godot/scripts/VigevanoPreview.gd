@@ -456,6 +456,11 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
+            if str(room.get("id",""))=="CUSTODY" and bool(residents.world.get("confined",false)):
+                residents.last_message="Cell locked / Cella chiusa · F: custody actions / azioni custodia"
+                _update_navigation()
+                get_viewport().set_input_as_handled()
+                return
             if room.is_empty() and _near_parked_vehicle():
                 var nearest: Dictionary=residents.world.get("nearestDistrict",{})
                 var door: Dictionary=exterior_doors.get(str(nearest.get("id","")),{})
@@ -614,7 +619,7 @@ func _physics_process(delta: float) -> void:
         head.position=Vector3(0,0.55,0.32) if not driving_light.is_empty() else (Vector3(-0.48,1.05,0.28) if driving_bus or driving_truck else Vector3(-0.33,0.30,0.20))
         _drive_frame(delta)
         return
-    movement_notice="Menu open / Menu aperto · Esc" if game_menu.visible else Movement.block_reason(city_map.visible,chat.visible,actions_panel.visible,phone_panel.visible,shared_mode,residents.has_snapshot,residents.world)
+    movement_notice="Menu open / Menu aperto · Esc" if game_menu.visible else Movement.block_reason(city_map.visible,chat.visible,actions_panel.visible,phone_panel.visible,shared_mode,residents.has_snapshot,residents.world,str(room.get("id","")))
     if not movement_notice.is_empty():
         walker.velocity.x=0
         walker.velocity.z=0
@@ -630,7 +635,8 @@ func _physics_process(delta: float) -> void:
     if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):direction.x+=1
     direction=walker.basis*direction.normalized()
     var cycling:=room.is_empty() and bool(residents.world.get("cycling",false))
-    var speed := 8.0 if cycling else (7.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.5)
+    var in_cell:=str(room.get("id",""))=="CUSTODY"
+    var speed := 2.0 if in_cell else (8.0 if cycling else (7.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.5))
     if linked:
         speed*=0.72 if age<13 else (0.88 if age<18 else 1.0)
         if room.is_empty():
@@ -645,7 +651,7 @@ func _physics_process(delta: float) -> void:
     walker.velocity.x=direction.x*speed
     walker.velocity.z=direction.z*speed
     if not walker.is_on_floor():walker.velocity.y-=9.8*delta
-    elif not cycling and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
+    elif not cycling and not in_cell and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
     else:walker.velocity.y=0
     var before:=walker.position
     var was_grounded:=walker.is_on_floor()
@@ -746,7 +752,8 @@ func _update_navigation() -> void:
             interior_node.update_work_board(residents.world.get("work",{}))
             interior_node.update_fire_board(residents.world.get("fireService",{}))
         hud.text=str(room.get("label",""))+" · INTERIOR / INTERNO\nWASD · E near exit · T talk · F actions · P phone · Esc menu\nDay %s · %02d:%02d · inside %s · €%s" % [residents.day,int(residents.minute/60),residents.minute%60,residents.people.size(),residents.world.get("money",0)]
-        if bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"
+        if str(room.get("id",""))=="CUSTODY":hud.text=str(room.get("label",""))+"\nWASD: walk inside cell · F: custody actions · E: locked door"
+        elif bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"
         if _near_office_computer() and _has_office_workspace():hud.text+="\nBorgo Digital · E: use computer"
         if not talk_hint.is_empty():hud.text+="\n"+talk_hint
         if not movement_notice.is_empty():hud.text+="\n"+movement_notice
@@ -1413,7 +1420,7 @@ func _change_interior(next_room: Dictionary) -> void:
         interior_node=InteriorScene.new()
         add_child(interior_node)
         interior_node.build(room)
-        walker.position=Vector3(room_exit.x,151.05,room_exit.y+5.6)
+        walker.position=Vector3(room_exit.x,151.05,room_exit.y+(0.0 if str(room.get("id",""))=="CUSTODY" else 5.6))
         walker.rotation.y=0
         head.rotation.x=0
         for node in chunks.values():node.hide()

@@ -6,6 +6,11 @@ func _initialize() -> void:
         push_error("Geographic movement connection policy failed");quit(1);return
     if movement.block_reason(false,false,false,false,true,true,{"confined":true}).is_empty():
         push_error("Custody must restrict movement");quit(1);return
+    var custody={"confined":true,"rebirth":true,"interior":{"id":"CUSTODY"},"life":{"canWalk":false}}
+    if not movement.block_reason(false,false,false,false,true,true,custody,"CUSTODY").is_empty():
+        push_error("Walking inside a closed cell must be allowed");quit(1);return
+    if movement.block_reason(false,false,false,false,true,true,custody,"HOME").is_empty() or movement.block_reason(false,false,true,false,true,true,custody,"CUSTODY").is_empty():
+        push_error("Custody exterior or open menu must still block movement");quit(1);return
     if movement.outside_limit({"phase":"LINKED_ADULT","radius":24},Vector2.ZERO,Vector2(24,0),Vector2(25,0)) or not movement.outside_limit({"phase":"CHILDHOOD","radius":24},Vector2.ZERO,Vector2(24,0),Vector2(25,0)):
         push_error("Geographic life movement radius failed");quit(1);return
     var graph={"nodes":{"1":[0,0],"2":[10,0],"3":[10,10],"4":[0,10]},"edges":[

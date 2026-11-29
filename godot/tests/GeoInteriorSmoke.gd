@@ -3,7 +3,7 @@ const Room=preload("res://scripts/GeoInterior.gd")
 func _initialize() -> void:
     _check.call_deferred()
 func _check() -> void:
-    for kind in ["MARKET","BAKERY","CAFE","SCHOOL","CLINIC","WORKSHOP","LIBRARY","OFFICE","FACTORY","HOME"]:
+    for kind in ["MARKET","BAKERY","CAFE","SCHOOL","CLINIC","WORKSHOP","LIBRARY","OFFICE","FACTORY","HOME","CUSTODY"]:
         var room=Room.new()
         root.add_child(room)
         room.build({"id":kind,"label":kind,"x":10.0,"z":20.0})
@@ -11,6 +11,12 @@ func _check() -> void:
             push_error("Interior build failed: "+kind)
             quit(1)
             return
+        if kind=="CUSTODY":
+            var bars:=0
+            for child in room.get_children():
+                if child is StaticBody3D and is_equal_approx(child.position.z,2.65):bars+=1
+            if bars<21:
+                push_error("Cell front must have solid bars");quit(1);return
         if kind=="OFFICE":
             room.update_work_board({"projects":[{"title":"Water control","phase":"DEPLOYED"}]})
             if not is_instance_valid(room.task_board) or not room.task_board.text.contains("DEPLOYED"):

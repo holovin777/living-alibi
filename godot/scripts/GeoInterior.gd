@@ -44,6 +44,9 @@ func _sign(words: String,at: Vector3) -> void:
 func build(record: Dictionary) -> void:
     position=Vector3(float(record["x"]),LEVEL,float(record["z"]))
     var kind:=str(record["id"])
+    if kind=="CUSTODY":
+        _custody_cell()
+        return
     var accent:=Color("#8d9f9b")
     match kind:
         "MARKET","BAKERY":accent=Color("#a58862")
@@ -58,19 +61,6 @@ func build(record: Dictionary) -> void:
     _box(Vector3(7,1.65,0),Vector3(0.25,3.3,14),accent)
     _box(Vector3(0,1.65,7),Vector3(14,3.3,0.25),accent)
     _box(Vector3(0,1.05,6.83),Vector3(1.8,2.1,0.12),Color("#415b56"),false)
-    if kind=="CUSTODY":
-        _sign("CUSTODIA / CUSTODY · F",Vector3(0,2.5,6.7))
-        for x in [-2.4,-1.8,-1.2,-0.6,0.0,0.6,1.2,1.8,2.4]:
-            _box(Vector3(x,1.65,6.4),Vector3(0.07,3.3,0.07),Color("#596269"),false)
-        _box(Vector3(-4.7,0.28,-3.8),Vector3(2.0,0.55,0.9),Color("#787e81"))
-        _box(Vector3(-4.7,0.60,-3.8),Vector3(1.9,0.12,0.82),Color("#c6c9c5"),false)
-        _sign("POLIZIA / POLICE",Vector3(0,2.4,-6.6))
-        var light:=OmniLight3D.new()
-        light.position=Vector3(0,2.9,0)
-        light.light_energy=2.0
-        light.omni_range=15
-        add_child(light)
-        return
     _sign("USCITA / EXIT · E",Vector3(0,2.5,6.7))
     if kind=="HOME":
         _home()
@@ -251,3 +241,28 @@ func _home() -> void:
         light.light_energy=1.7
         light.omni_range=13
         add_child(light)
+
+# A small closed room, with physical bars spanning the front. No exterior exit.
+func _custody_cell() -> void:
+    var wall:=Color("#899096")
+    var metal:=Color("#48535d")
+    _box(Vector3(0,-0.15,0),Vector3(4.6,0.3,5.6),Color("#9b9c98"))
+    _box(Vector3(0,2.85,0),Vector3(4.6,0.3,5.6),Color("#c1c4c2"))
+    _box(Vector3(0,1.35,-2.65),Vector3(4.6,2.7,0.25),wall)
+    for side in [-1.0,1.0]:
+        _box(Vector3(side*2.2,1.35,0),Vector3(0.25,2.7,5.6),wall)
+    for k in range(-10,11):
+        _box(Vector3(k*0.2,1.35,2.65),Vector3(0.055,2.7,0.09),metal)
+    for y in [0.15,1.05,2.55]:
+        _box(Vector3(0,y,2.65),Vector3(4.4,0.09,0.12),metal)
+    _box(Vector3(1.5,0.26,-1.25),Vector3(0.85,0.52,2.1),metal)
+    _box(Vector3(1.5,0.59,-1.25),Vector3(0.82,0.14,2.0),Color("#b7b6a9"),false)
+    _box(Vector3(1.5,0.70,-1.97),Vector3(0.65,0.13,0.43),Color("#d3d1c4"),false)
+    _box(Vector3(-1.65,0.38,-1.95),Vector3(0.65,0.76,0.62),Color("#d5dadb"))
+    _box(Vector3(-1.65,0.84,-1.95),Vector3(0.60,0.12,0.57),Color("#aeb8ba"),false)
+    _sign("POLIZIA / POLICE",Vector3(0,2.35,-2.48))
+    var light:=OmniLight3D.new()
+    light.position=Vector3(0,2.55,0)
+    light.light_energy=1.6
+    light.omni_range=8
+    add_child(light)
