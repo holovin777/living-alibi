@@ -22,7 +22,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(4, len(buildings[0]["points"]))
             self.assertAlmostEqual(0, result["spawn"][1])
             self.assertEqual(2, result["schema"])
-            self.assertEqual(8, result["detail_version"])
+            self.assertEqual(9, result["detail_version"])
             self.assertEqual(1, result["counts"]["benches"])
             self.assertEqual(1, result["counts"]["trees"])
             self.assertGreater(result["counts"]["water_segments"], 0)

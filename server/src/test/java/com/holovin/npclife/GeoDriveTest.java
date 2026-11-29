@@ -6,6 +6,20 @@ import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoDriveTest {
     @TempDir Path dir;
+    @Test void freeDrivingTurnsOffRoadAndCannotCrossBuilding(){
+        var space=new GeoFreeSpace();
+        space.read(new String[]{"FOOTPRINT","wall","-10","-12","10","-12","10","-9","-10","-9"});
+        var d=new GeoDrive(false,"unused");
+        d.enableFree(new GeoProjection.Point(0,0),0);
+        assertTrue(d.moveFree(space,0,20,false)<8);
+        assertTrue(d.buildingImpact);
+        assertTrue(space.vehicleClear(d.freePosition,d.freeHeading,d.halfLength(),d.halfWidth()));
+        assertTrue(d.moveFree(space,0,4,true)>3.9);
+        d.enableFree(new GeoProjection.Point(0,0),0);
+        assertEquals(5,d.moveFree(space,1,5,false),0.001);
+        assertTrue(d.freePosition.x()>1);assertTrue(d.freeHeading<0);
+        assertEquals(d.freePosition,d.copy().freePosition);
+    }
     @Test void turnRequestSurvivesIntermediateRoadNodes()throws Exception{
         var graph=dir.resolve("turn.tsv");
         Files.writeString(graph,"N\t1\t0\t0\nN\t2\t10\t0\nN\t3\t20\t0\nN\t4\t30\t0\nN\t5\t20\t-10\nE\t1\t2\nE\t2\t3\nE\t3\t4\nE\t3\t5\nM\t1\t0\t0\nM\t2\t10\t0\nM\t3\t20\t0\nM\t4\t30\t0\nM\t5\t20\t-10\nD\t1\t2\nD\t2\t3\nD\t3\t4\nD\t3\t5\n");

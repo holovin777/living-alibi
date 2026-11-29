@@ -21,7 +21,7 @@ REGIONS = {"central": BBOX, "wide": WIDE_BBOX}
 CHUNK = 128
 SOURCE = "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright"
 SCHEMA = 2
-DETAIL_VERSION = 8
+DETAIL_VERSION = 9
 WATER_WIDTH = {"river": 30, "canal": 5, "stream": 2, "ditch": 1, "drain": 1.5}
 ROAD_WIDTH = {"motorway": 12, "trunk": 10, "primary": 8, "secondary": 7,
               "tertiary": 6, "residential": 5, "service": 3, "living_street": 4,
@@ -379,6 +379,9 @@ def convert(source, output, bounds=BBOX, region="central"):
             add("buildings", {"id": way.attrib["id"], "points": points, "height": height(tags),
                               "name": name, "kind": tags["building"]}, center)
             counts["buildings"] += 1
+        # Pedestrian squares are areas, not narrow roads around an empty lawn.
+        if refs[0] == refs[-1] and len(refs) >= 4 and tags.get("highway") in ("pedestrian","footway","living_street") and tags.get("area") == "yes":
+            add_land("square-"+way.attrib["id"], "paved_square", points[:-1])
         if tags.get("highway") in ROAD_WIDTH:
             walk, drive, direction = access(tags)
             if walk or drive:

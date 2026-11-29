@@ -731,7 +731,7 @@ func _update_navigation() -> void:
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
     elif bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter building / Entra edificio"
     if not movement_notice.is_empty():hint=movement_notice
-    if driving:hint="%d km/h · W gas · S reverse/brake · A/D next turn · Space brake · G exit" % roundi(drive_speed)
+    if driving:hint="%d km/h · W gas · S reverse/brake · A/D steer · Space brake · G exit" % roundi(drive_speed)
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
@@ -824,7 +824,7 @@ func _update_navigation() -> void:
             if bool(license.get("licensed",false)):categories.append(str(license.get("category","")))
         hud.text+="\nPatente / License: "+(" · ".join(categories) if not categories.is_empty() else "None / Nessuna")
         hud.text+="\nG: enter nearby vehicle / steal parked reserve"
-        if driving:hud.text+="\nW: accelerate · Space/S: brake · A/D: choose turn · G: exit | Road target %s km/h · Fuel %s · Condition %s" % [residents.driving.get("speedLimitKmh",36),residents.driving.get("fuel",0),residents.driving.get("condition",0)]
+        if driving:hud.text+="\nW: accelerate · Space/S: brake · A/D: steer · G: exit | Road target %s km/h · Fuel %s · Condition %s" % [residents.driving.get("speedLimitKmh",36),residents.driving.get("fuel",0),residents.driving.get("condition",0)]
         for doc in world.get("vehicleDocuments",[]):
             hud.text+="\n%s · %s · RC %s d · Revisione %s d" % [doc.get("kind",""),doc.get("plate",""),doc.get("insuranceDays",0),doc.get("inspectionDays",0)]
         var duty: Dictionary=world.get("fireDuty",{})
@@ -998,14 +998,14 @@ func _drive_frame(delta: float) -> void:
         if is_instance_valid(rider_speed):rider_speed.text="%02d km/h" % roundi(drive_speed)
     _stream()
     drive_timer+=delta
-    if drive_timer>=0.65:
+    if drive_timer>=0.22:
         drive_timer=0
         var braking:=Input.is_physical_key_pressed(KEY_SPACE)
         var reversing:=Input.is_physical_key_pressed(KEY_S)
         var handbrake:=Input.is_physical_key_pressed(KEY_SHIFT)
         var accelerating:=Input.is_physical_key_pressed(KEY_W)
         if not residents.action_pending and (accelerating or braking or reversing or handbrake or absf(server_drive_speed)>0.01 or requested_turn!=0):
-            var turn:=requested_turn
+            var turn:=0
             if Input.is_physical_key_pressed(KEY_A):turn=-1
             elif Input.is_physical_key_pressed(KEY_D):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))
@@ -1737,7 +1737,7 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
             if triangles.is_empty():continue
             if not batches.has(kind):batches[kind]=PackedVector3Array()
             var verts: PackedVector3Array=batches[kind]
-            var level: float=0.009 if kind=="water" else 0.004
+            var level: float=0.031 if kind=="paved_square" else (0.009 if kind=="water" else 0.004)
             for i in triangles:verts.append(Vector3(part[i].x,level,part[i].y))
             batches[kind]=verts
             if kind not in ["forest","orchard"]:continue

@@ -97,6 +97,7 @@ final class GeoProjection {
             return points.get(points.size()-1);
         }
     }
+    final GeoFreeSpace freeSpace=new GeoFreeSpace();
     final Map<String,Point> nodes=new TreeMap<>();
     final Map<String,List<String>> edges=new TreeMap<>();
     final Map<String,Point> motorNodes=new TreeMap<>();
@@ -124,6 +125,7 @@ final class GeoProjection {
         var rows=Files.readAllLines(graph);
         for(String row:rows){
             String[] p=row.split("\t");
+            freeSpace.read(p);
             if(p[0].equals("N")){nodes.put(p[1],new Point(Double.parseDouble(p[2]),Double.parseDouble(p[3])));edges.put(p[1],new ArrayList<>());}
             if(p[0].equals("M")){motorNodes.put(p[1],new Point(Double.parseDouble(p[2]),Double.parseDouble(p[3])));motorEdges.put(p[1],new ArrayList<>());}
         }

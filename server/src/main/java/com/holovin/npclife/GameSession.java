@@ -764,6 +764,12 @@ public final class GameSession implements AutoCloseable {
             }else if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
             String node=map.motorNode(point);
             if(node==null||map.motorNodes.get(node).distance(point)>30)throw new IllegalArgumentException("No motor road nearby.");
+            var candidate=new GeoDrive(stolen,bus,truck,lightKind,node);
+            candidate.to=map.motorEdges.get(node).get(0);
+            double yaw=candidate.heading(map);
+            var spawn=map.freeSpace.spawn(point,yaw,candidate.halfLength(),candidate.halfWidth());
+            if(spawn==null)throw new IllegalArgumentException("Not enough room for the vehicle here.");
+            candidate.enableFree(spawn,yaw);
             if(stolen){
                 var copy=town.copy();var linked=openGeoMotor(copy,state.day);var clock=state.copy();var truth=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
                 if(!lightKind.isEmpty())VehicleTheftLife.takeLight(copy,clock,lightKind,truth,observations);
@@ -779,8 +785,7 @@ public final class GameSession implements AutoCloseable {
             }else if(!lightKind.isEmpty()){
                 if(LightMotorLife.get(town,lightKind,"fuel")<1||LightMotorLife.get(town,lightKind,"condition")<3)throw new IllegalArgumentException("Two-wheeler needs fuel or service.");
             }else if(p.carFuel<1||p.carCondition<3)throw new IllegalArgumentException("Car needs fuel or service.");
-            geoDrive=new GeoDrive(stolen,bus,truck,lightKind,node);
-            geoDrive.to=map.motorEdges.get(node).get(0);
+            geoDrive=candidate;
             geoDrive.meters=(!stolen&&!lightKind.isEmpty()?LightMotorLife.get(town,lightKind,"remainder"):VehicleTheftLife.get(town,stolen?"stolen-remainder":"owned-remainder"))/1000.0;
             return drivePose(map,stolen?"Stolen vehicle reported to police.":DrivingSchoolLife.allowed(town,lightKind)?"In your own vehicle.":"Driving without a license / Guida senza patente.");
         }
@@ -794,36 +799,40 @@ public final class GameSession implements AutoCloseable {
             else VehicleTheftLife.recover(copy); // abandoned civilian car is recovered
             closeGeoMotor(copy,linked,destination);
             applyInternal(copy,0,"Parked.",RebirthLife.active(copy));
+            double yaw=geoDrive.heading(map);
+            var park=new GeoProjection.Point(pointAt.x()+Math.cos(yaw)*(geoDrive.halfWidth()+0.8),pointAt.z()-Math.sin(yaw)*(geoDrive.halfWidth()+0.8));
+            if(!map.freeSpace.clear(park,0.4))park=new GeoProjection.Point(pointAt.x()-Math.cos(yaw)*(geoDrive.halfWidth()+0.8),pointAt.z()+Math.sin(yaw)*(geoDrive.halfWidth()+0.8));
+            if(!map.freeSpace.clear(park,0.4))park=pointAt;
             geoDrive=null;
-            var park=map.point(destination);
             return new GeoDrive.Pose(false,false,park.x(),park.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR","Parked at "+destination.label+".");
         }
         if(!Set.of("step","coast","brake","reverse","handbrake").contains(command)||turn<-1||turn>1)throw new IllegalArgumentException("Unknown driving control.");
         geoDrive.queueTurn(turn);
         long now=System.nanoTime();
         if(now<geoDrive.checkUntil){geoDrive.lastStep=now;return drivePose(map,"Police document check / Controllo documenti.");}
-        if(now-geoDrive.lastStep<400_000_000L)return drivePose(map,"");
+        if(now-geoDrive.lastStep<180_000_000L)return drivePose(map,"");
         int fuel=driveResource(geoDrive,"fuel");
         int condition=driveResource(geoDrive,"condition");
         if(fuel<1||condition<3){geoDrive.speed=0;geoDrive.lastStep=now;return drivePose(map,"No fuel or service required. Exit the car.");}
         var next=geoDrive.copy();next.lastStep=now;
         var previousPosition=geoDrive.position(map);
-        double budget=next.controlBudget(command,(now-geoDrive.lastStep)/1e9,map.speedLimit(next.from,next.to)/3.6);
+        double budget=next.controlBudget(command,(now-geoDrive.lastStep)/1e9,next.targetLimit(map)/3.6);
         if(budget<0.001){geoDrive=next;return drivePose(map,"");}
         int oldUnits=(int)(next.meters/100);
         boolean reversing=geoDrive.speed<0||next.speed<0;
-        double traveled=reversing?next.reverse(map,budget):next.advance(map,turn,budget);
+        double impactVelocity=Math.max(Math.abs(geoDrive.speed),Math.abs(next.speed))*3.6;
+        double traveled=next.freePosition!=null?next.moveFree(map.freeSpace,turn,budget,reversing):reversing?next.reverse(map,budget):next.advance(map,turn,budget);
         if(traveled+0.001<budget)next.speed=0;
-        else next.speed=Math.min(next.speed,next.vehicleLimit(map.speedLimit(next.from,next.to))/3.6);
+        else next.speed=Math.min(next.speed,next.vehicleLimit(next.targetLimit(map))/3.6);
         if(next.waitingForSignal&&traveled<0.001){geoDrive=next;return drivePose(map,"Waiting for green light.");}
         int units=(int)(next.meters/100)-oldUnits;
         int impact=0;
         double impactSpeed=0;
-        if(traveled>0.01&&now-geoLastImpact>2_000_000_000L){
+        if((traveled>0.01||next.buildingImpact)&&now-geoLastImpact>2_000_000_000L){
             var parked=map.civilian(town,previousPosition);
-            boolean collision=parked!=null&&GeoResponse.contact(previousPosition,next.position(map),new GeoProjection.Point(parked.x(),parked.z()));
+            boolean collision=next.buildingImpact||parked!=null&&GeoResponse.contact(previousPosition,next.position(map),new GeoProjection.Point(parked.x(),parked.z()));
             if(next.stolen&&town.player.carPlace!=null){var own=map.point(town.player.carPlace);collision|=GeoResponse.contact(previousPosition,next.position(map),new GeoProjection.Point(own.x()+2.5,own.z()));}
-            if(collision){impactSpeed=Math.max(Math.abs(geoDrive.speed),Math.abs(next.speed))*3.6;impact=RoadAccidentLife.damage(impactSpeed);next.speed=0;geoLastImpact=now;}
+            if(collision){impactSpeed=impactVelocity;impact=RoadAccidentLife.damage(impactSpeed);next.speed=0;geoLastImpact=now;}
         }
         var copy=town.copy();var linked=openGeoMotor(copy,state.day);var destination=map.nearest(next.position(map));
         copy.player.place=destination;copy.player.destination=destination;copy.player.cycling=false;
@@ -859,7 +868,7 @@ public final class GameSession implements AutoCloseable {
         }
         closeGeoMotor(copy,linked,destination);
         applyInternal(copy,0,!accidentMessage.isEmpty()?accidentMessage:checkMessage.isEmpty()?"Driving.":checkMessage,RebirthLife.active(copy));geoDrive=next;
-        return drivePose(map,!checkMessage.isEmpty()?checkMessage:impact>0?accidentMessage:next.waitingForSignal?"Waiting for green light.":traveled<0.001?"End of this directed road. Exit the vehicle.":"");
+        return drivePose(map,!checkMessage.isEmpty()?checkMessage:impact>0?accidentMessage:next.waitingForSignal?"Waiting for green light.":next.buildingImpact?"Vehicle blocked by building or map boundary. Reverse to clear.":traveled<0.001?"Vehicle stopped.":"");
     }
     private int driveResource(GeoDrive drive,String field){
         if(drive.stolen)return VehicleTheftLife.get(town,field);
@@ -870,7 +879,7 @@ public final class GameSession implements AutoCloseable {
         if(geoDrive==null){var at=map.point(town.player.place);return new GeoDrive.Pose(false,false,at.x(),at.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);}
         var p=geoDrive.position(map);
         return new GeoDrive.Pose(true,geoDrive.stolen,p.x(),p.z(),geoDrive.heading(map),
-            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)geoDrive.vehicleLimit(map.speedLimit(geoDrive.from,geoDrive.to)),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message);
+            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)geoDrive.vehicleLimit(geoDrive.targetLimit(map)),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message);
     }
     synchronized GeoProjection.View geoNearby(GeoProjection map,double x,double z)throws SQLException{
         var target=geoDrive==null?new GeoProjection.Point(x,z):geoDrive.position(map);

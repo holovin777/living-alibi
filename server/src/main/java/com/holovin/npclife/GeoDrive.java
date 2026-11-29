@@ -13,6 +13,29 @@ final class GeoDrive {
     double progress,meters,speed;
     boolean waitingForSignal;
     int pendingTurn;
+    GeoProjection.Point freePosition;
+    double freeHeading;
+    boolean buildingImpact;
+    double halfLength(){return bus?3.75:truck?3.6:lightKind.isEmpty()?2.0:1.05;}
+    double halfWidth(){return bus||truck?1.2:lightKind.isEmpty()?0.92:0.40;}
+    void enableFree(GeoProjection.Point at,double yaw){freePosition=at;freeHeading=yaw;}
+    int targetLimit(GeoProjection map){return freePosition!=null? (int)vehicleLimit(72):map.speedLimit(from,to);}
+    /** Continuous heading and swept footprint collision, independent of road nodes. */
+    double moveFree(GeoFreeSpace space,int turn,double budget,boolean reversing){
+        buildingImpact=false;waitingForSignal=false;
+        if(budget<=0)return 0;
+        int steps=Math.max(1,(int)Math.ceil(budget/0.20));
+        double step=budget/steps,moved=0,sign=reversing?-1:1;
+        double curvature=Math.min(0.19,0.85/Math.max(2,Math.abs(speed)));
+        for(int i=0;i<steps;i++){
+            double yaw=freeHeading-turn*sign*step*curvature;
+            double mid=(freeHeading+yaw)/2;
+            var at=new GeoProjection.Point(freePosition.x()-Math.sin(mid)*step*sign,freePosition.z()-Math.cos(mid)*step*sign);
+            if(!space.vehicleClear(at,yaw,halfLength(),halfWidth())){buildingImpact=true;speed=0;break;}
+            freePosition=at;freeHeading=Math.atan2(Math.sin(yaw),Math.cos(yaw));moved+=step;
+        }
+        meters+=moved;return moved;
+    }
     static final double MAX_SPEED=10.0; // legacy default, m/s
     static final double HIGHWAY_SPEED=20.0; // prototype safety/performance cap
     long lastStep,checkUntil;
@@ -21,10 +44,11 @@ final class GeoDrive {
     GeoDrive(boolean stolen,boolean bus,boolean truck,String from){this(stolen,bus,truck,"",from);}
     GeoDrive(boolean stolen,boolean bus,boolean truck,String lightKind,String from){this.lightKind=lightKind;this.stolen=stolen;this.bus=bus;this.truck=truck;this.from=from;this.to=from;lastStep=System.nanoTime();}
     GeoDrive copy(){
-        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;return c;
+        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;return c;
     }
-    GeoProjection.Point position(GeoProjection map){return map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
+    GeoProjection.Point position(GeoProjection map){return freePosition!=null?freePosition:map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
     double heading(GeoProjection map){
+        if(freePosition!=null)return freeHeading;
         var a=map.motorNodes.get(from);var b=map.motorNodes.get(to);
         return Math.atan2(-(b.x()-a.x()),-(b.z()-a.z()));
     }

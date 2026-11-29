@@ -32,6 +32,13 @@ def export(source, destination):
     rows.extend("M\t%s\t%.2f\t%.2f" % (n,*graph["nodes"][n]) for n in motor_ids)
     rows.extend("D\t%s\t%s\t%d" % (*edge, motor[edge]) for edge in sorted(motor))
     rows.extend("S\t%s\t%d" % (n, int(offset)) for n, offset in graph.get("signals", {}).items() if n in motor_ids)
+    # Same metric coordinate system as Godot; export collision geometry even
+    # for buildings that have no nearby public walking node.
+    if "bounds" in city and "origin" in city:
+        south, west, north, east = city["bounds"]
+        lat, lon = city["origin"]
+        factor = 111320 * math.cos(math.radians(lat))
+        rows.append("LIMIT\t%.2f\t%.2f\t%.2f\t%.2f" % ((west-lon)*factor,(lat-north)*111132,(east-lon)*factor,(lat-south)*111132))
     seen = set()
     for chunk in city["chunks"].values():
         for b in chunk["buildings"]:
@@ -40,6 +47,8 @@ def export(source, destination):
                 continue
             seen.add(bid)
             polygon = b["points"]
+            if len(polygon) >= 3:
+                rows.append("FOOTPRINT\t" + bid + "\t" + "\t".join("%.2f" % value for point in polygon for value in point))
             x = sum(p[0] for p in polygon)/len(polygon)
             y = sum(p[1] for p in polygon)/len(polygon)
             cx, cy = math.floor(x/cell), math.floor(y/cell)

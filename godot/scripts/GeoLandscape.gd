@@ -12,6 +12,12 @@ static func pieces(points: Array,cell: Vector2i,size: float) -> Array[PackedVect
     return Geometry2D.intersect_polygons(polygon(points),clip)
 
 static func material(kind: String) -> Material:
+    if kind=="paved_square":
+        var paving:=StandardMaterial3D.new()
+        paving.albedo_color=Color("#a39a88")
+        paving.roughness=0.92
+        paving.cull_mode=BaseMaterial3D.CULL_DISABLED
+        return paving
     if kind=="water":
         var water:=StandardMaterial3D.new()
         water.albedo_color=LAND_COLORS[kind]
