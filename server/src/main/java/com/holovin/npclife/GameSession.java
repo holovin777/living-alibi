@@ -781,22 +781,34 @@ public final class GameSession implements AutoCloseable {
             candidate.enableFree(spawn,yaw);
             if(stolen){
                 var copy=town.copy();var linked=openGeoMotor(copy,state.day);var clock=state.copy();var truth=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
-                if(!lightKind.isEmpty())VehicleTheftLife.takeLight(copy,clock,lightKind,truth,observations);
-                else if(truck)VehicleTheftLife.takeTruck(copy,clock,truth,observations);
-                else if(bus)VehicleTheftLife.takeBus(copy,clock,truth,observations);
+                var witnesses=new java.util.TreeSet<String>();
+                for(var actor:map.view(town,state,point).residents()){
+                    var person=town.people.get(actor.id());
+                    if(person==null||!GeoProjection.outdoor(person))continue;
+                    var at=new GeoProjection.Point(actor.x(),actor.z());
+                    if(at.distance(parkedAt)>18)continue;
+                    boolean clear=true;
+                    for(int step=1;step<12;step++){
+                        if(!map.freeSpace.clear(at.lerp(parkedAt,step/12.0),0.05)){clear=false;break;}
+                    }
+                    if(clear)witnesses.add(actor.id());
+                }
+                if(!lightKind.isEmpty())VehicleTheftLife.takeLight(copy,clock,lightKind,truth,observations,witnesses);
+                else if(truck)VehicleTheftLife.takeTruck(copy,clock,truth,observations,witnesses);
+                else if(bus)VehicleTheftLife.takeBus(copy,clock,truth,observations,witnesses);
                 else{
                     var owner=copy.people.values().stream().filter(c->c.generationIndex==civilian.ownerIndex()).findFirst().orElseThrow();
-                    VehicleTheftLife.take(copy,clock,owner,truth,observations);
+                    VehicleTheftLife.take(copy,clock,owner,truth,observations,witnesses);
                 }
                 closeGeoMotor(copy,linked,copy.player.place);
-                applyInternal(copy,0,!lightKind.isEmpty()?"Two-wheeler reported stolen.":truck?"Freight truck reported stolen.":bus?"Municipal bus reported stolen.":"Civilian car reported stolen.",RebirthLife.active(copy),clock,truth,observations);
+                applyInternal(copy,0,"Vehicle incident recorded.",RebirthLife.active(copy),clock,truth,observations);
                 if(JusticeLife.confined(town))return drivePose(map,"Police detained you.");
             }else if(!lightKind.isEmpty()){
                 if(LightMotorLife.get(town,lightKind,"fuel")<1||LightMotorLife.get(town,lightKind,"condition")<3)throw new IllegalArgumentException("Two-wheeler needs fuel or service.");
             }else if(p.carFuel<1||p.carCondition<3)throw new IllegalArgumentException("Car needs fuel or service.");
             geoDrive=candidate;
             geoDrive.meters=(!stolen&&!lightKind.isEmpty()?LightMotorLife.get(town,lightKind,"remainder"):VehicleTheftLife.get(town,stolen?"stolen-remainder":"owned-remainder"))/1000.0;
-            return drivePose(map,stolen?"Stolen vehicle reported to police.":DrivingSchoolLife.allowed(town,lightKind)?"In your own vehicle.":"Driving without a license / Guida senza patente.");
+            return drivePose(map,stolen?"Vehicle taken.":DrivingSchoolLife.allowed(town,lightKind)?"In your own vehicle.":"Driving without a license / Guida senza patente.");
         }
         if(geoDrive==null)throw new IllegalArgumentException("You are not driving.");
         if(command.equals("exit")){
