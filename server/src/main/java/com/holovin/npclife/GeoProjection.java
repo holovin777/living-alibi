@@ -325,7 +325,7 @@ final class GeoProjection {
     }
     private List<Actor> custodyActors(TownLife.Town t,WorldState s){
         var officer=GeoCustody.officer(t,s);
-        var center=point(TownLife.Place.OFFICE);
+        var center=point(GeoCustody.prison(t,s)?JusticeLife.PRISON_DISTRICT:TownLife.Place.OFFICE);
         var result=new ArrayList<Actor>();
         boolean yard=GeoCustody.inYard(t,s);
         if(officer!=null)result.add(new Actor(officer.id,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,GameSession.workVisual(officer),GameSession.outfitVisual(officer),GameSession.appearanceStage(officer)));
@@ -636,7 +636,7 @@ final class GeoProjection {
             room=linked!=null&&linked.alive&&linked.travelRemaining==0&&(linkedHome||room==linked.place&&hasInterior(linked.place))?linked.place:null;
             if(!GeoLife.canWalk(t,s)||(!RebirthLife.linkedAdult(t,linked)&&point(p.place).distance(player)>24))player=point(p.place);
         }
-        if(confined){room=TownLife.Place.OFFICE;player=point(room);linkedHome=false;}
+        if(confined){room=GeoCustody.prison(t,s)?JusticeLife.PRISON_DISTRICT:TownLife.Place.OFFICE;player=point(room);linkedHome=false;}
         final Point viewer=player;
         var talking=new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
@@ -678,7 +678,7 @@ final class GeoProjection {
         var inside=confined?custodyActors(t,s):room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->linked==null||!a.id().equals(linked.id)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
         var visit=IntercomLife.apartment(t,s.day,s.minute);
         boolean privateRoom=room!=null&&(residential(room)||linkedHome);
-        var interior=confined?new Interior(GeoCustody.roomId(t,s),GeoCustody.inYard(t,s)?"Piccolini · Exercise yard / Cortile":GeoCustody.prison(t,s)?"Piccolini · Prison cell / Cella":"Police custody / Custodia",point(TownLife.Place.OFFICE).x,point(TownLife.Place.OFFICE).z,inside.size()):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room==TownLife.Place.PORTICI?"Tattoo studio / Studio tatuaggi":room.label,point(room).x,point(room).z,inside.size());
+        var interior=confined?new Interior(GeoCustody.roomId(t,s),GeoCustody.inYard(t,s)?"Piccolini · Exercise yard / Cortile":GeoCustody.prison(t,s)?"Piccolini · Prison cell / Cella":"Police custody / Custodia",point(room).x,point(room).z,inside.size()):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room==TownLife.Place.PORTICI?"Tattoo studio / Studio tatuaggi":room.label,point(room).x,point(room).z,inside.size());
         final boolean insideRoom=room!=null;
         var availableActions=new ArrayList<Choice>();
         if(!privateRoom)availableActions.addAll(choices(t,s,player).stream().filter(a->!privateRoom&&(!insideRoom||!outsideAction(a.id()))).toList());
