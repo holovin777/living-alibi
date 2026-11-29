@@ -55,6 +55,9 @@ final class GeoCustodyDialogue {
             answer=it?"Alla prossima fase mancano "+remaining+" minuti.":"There are "+remaining+" minutes until the next stage.";
         }else if(guard&&yardQuestion(raw)){
             answer=GeoCustody.prison(t,s)?(it?"Puoi chiedere di andare in cortile dalle 9 alle 11 e dalle 15 alle 17.":"You can request outdoor recreation from 9 to 11 and 15 to 17."):(it?"Sei ancora in custodia in attesa della prossima fase.":"You are still in detention awaiting the next stage.");
+        }else if(guard&&oneOf(normalized,"quanti detenuti ci sono","quanti siamo in carcere","quanti prigionieri ci sono","how many inmates are there","how many prisoners are there")){
+            long count=GeoCustody.inmateCount(t,s);
+            answer=it?"Attualmente ci sono "+count+" detenuti, contando anche te se stai scontando una pena.":"There are currently "+count+" inmates, including you if you are serving a sentence.";
         }else if(tattooQuestion(raw)){
             if(!GeoCustody.prison(t,s))answer=it?"Qui in custodia non puoi farti tatuare.":"Tattooing is unavailable in detention.";
             else if(!GeoLocalActions.adult(t))answer=it?"Non è disponibile per te.":"That is not available to you.";
