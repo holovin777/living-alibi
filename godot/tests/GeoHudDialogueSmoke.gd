@@ -35,6 +35,14 @@ func _check() -> void:
     root.add_child(tattoo)
     if tattoo.design_id("Broken chain / Catena spezzata")!="BROKEN_CHAIN":
         push_error("Saved tattoo cannot be previewed");quit(1);return
+    var body=preload("res://scripts/GeoBodyView.gd").new()
+    root.add_child(body)
+    body.sync([{"name":"Broken chain / Catena spezzata"},{"name":"Star / Stella"}])
+    if body.get_child_count()!=4:
+        push_error("First-person tattoo decals missing");quit(1);return
+    body.sync([])
+    if body.get_child_count()!=2:
+        push_error("Old body decals survived reset");quit(1);return
     tattoo.configure("BROKEN_CHAIN")
     if tattoo.design!="BROKEN_CHAIN" or tattoo.custom_minimum_size.x<100:
         push_error("Tattoo preview not configured");quit(1);return
