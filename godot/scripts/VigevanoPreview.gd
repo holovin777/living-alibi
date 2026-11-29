@@ -2100,8 +2100,25 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         if years<6:
             info.text+="\n"+GeoLang.choose("You can skip the early years to begin walking.","Puoi saltare i primi anni per iniziare a camminare.")
         for action in residents.world.get("actions",[]):
+            if str(action.get("id",""))=="rebirth-skip-adult":
+                var skip:=Button.new()
+                skip.text=GeoLang.choose("Skip childhood — become 18","Salta infanzia — compi 18 anni")
+                skip.custom_minimum_size.y=48
+                skip.pressed.connect(func():
+                    var confirm:=ConfirmationDialog.new()
+                    confirm.dialog_text=GeoLang.choose("Skip the remaining childhood years?","Saltare gli anni rimanenti dell’infanzia?")
+                    add_child(confirm)
+                    confirm.confirmed.connect(func():
+                        confirm.queue_free()
+                        _perform_action("rebirth-skip-adult"))
+                    confirm.canceled.connect(confirm.queue_free)
+                    confirm.popup_centered())
+                action_list.add_child(skip)
+                break
+        for action in residents.world.get("actions",[]):
             var id:=str(action.get("id",""))
-            if id=="rebirth-prologue-step" or id.begins_with("rebirth-homework-answer-"):continue
+            if id in ["rebirth-prologue-step","rebirth-skip-adult"] or id.begins_with("rebirth-homework-answer-"):continue
+            if id.begins_with("rebirth-child-travel-"):continue
             if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday","rebirth-school-go","rebirth-school-lesson","rebirth-school-friends","rebirth-park-play"] or id.begins_with("rebirth-early-") or id.begins_with("rebirth-youth-") or id.begins_with("rebirth-teen-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-hobby-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
                 _add_custody_button(id,str(action.get("label",id)))
         var school: Dictionary=childhood.get("schoolLife",{})
@@ -2367,6 +2384,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     for action in residents.world.get("actions",[]):
         var id:=str(action.get("id",""))
         if work_only and not id.begins_with("firm:"):continue
+        if id.begins_with("rebirth-travel-"):continue
         if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" and (id.begins_with("rebirth-travel-") or id.begins_with("rebirth-job-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-chat-")):continue
         if str(room.get("id",""))=="HOME" and not InteriorScene.action_fixture(id).is_empty():continue
         if id.begins_with("local-tattoo-"):
