@@ -1133,6 +1133,7 @@ func _update_navigation() -> void:
 func _drive_pose(pose: Dictionary) -> void:
     if str(pose.get("message","")).begins_with("Collision:"):
         impact_flash=1.0
+        drive_audio.collision()
         residents.alert_near(Vector2(walker.position.x,walker.position.z),15.0,true)
     var was_driving:=driving
     driving=bool(pose.get("active",false))
