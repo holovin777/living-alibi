@@ -648,7 +648,8 @@ func _input(event: InputEvent) -> void:
             elif not chat_target.is_empty():
                 residents.last_message=GeoLang.choose("This person cannot talk right now.","Questa persona non può parlare ora.")
             else:
-                residents.last_message="Approach a person within 6 m / Avvicinati a una persona."
+                residents.last_message=GeoLang.choose("Approach a person within 6 m.","Avvicinati a una persona entro 6 m.")
+                print("Talk target unavailable: visible_people=",residents.people.size()," pos=",pos)
             _update_navigation()
             get_viewport().set_input_as_handled()
             return
@@ -998,6 +999,26 @@ func _sync_city_services(pos: Vector2) -> void:
         var at:=Vector2(float(loc["x"]),float(loc["z"]))
         if str(service.get("status",""))=="NO_BUILDING":continue
         marks.append({"name":name,"point":[at.x,at.y]})
+        if id=="FUEL_STATION":
+            # The logical fuel location is an open service, not a building facade.
+            # A non-solid overhead marker avoids placing a pump in an unverified road lane.
+            if room.is_empty() and at.distance_to(pos)<=160:
+                active[id]=true
+                if not service_boards.has(id):
+                    var marker:=Node3D.new()
+                    add_child(marker)
+                    marker.position=Vector3(at.x,4.0,at.y)
+                    var sign_label:=Label3D.new()
+                    sign_label.name="ServiceName"
+                    sign_label.font_size=64
+                    sign_label.pixel_size=0.012
+                    sign_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+                    sign_label.modulate=Color("#ffebba")
+                    sign_label.outline_size=12
+                    marker.add_child(sign_label)
+                    service_boards[id]=marker
+                service_boards[id].get_node("ServiceName").text=name
+            continue
         if not bool(service.get("enterable",false)):continue
         var facade=loc.get("facade")
         if not facade is Dictionary:continue
