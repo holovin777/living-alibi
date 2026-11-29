@@ -28,6 +28,23 @@ class GeoDriveTest {
         car.arcadeStep(space,"step",0,5,20);
         assertEquals(before,car.freePosition);assertEquals(0,car.speed,.001);
     }
+    @Test void wornVehicleAcceleratesAndBrakesLessEffectively(){
+        var space=new GeoFreeSpace();
+        var healthy=new GeoDrive(false,"unused");
+        healthy.enableFree(new GeoProjection.Point(0,0),0);
+        var worn=healthy.copy();worn.condition=15;
+        for(int i=0;i<10;i++){
+            healthy.arcadeStep(space,"step",0,.1,20);
+            worn.arcadeStep(space,"step",0,.1,20);
+        }
+        assertTrue(worn.speed<healthy.speed);
+        assertEquals(15,worn.copy().condition);
+        assertTrue(GeoDrive.speedFactor(15)<1);
+        healthy.speed=8;worn.speed=8;
+        healthy.arcadeStep(space,"brake",0,.2,20);
+        worn.arcadeStep(space,"brake",0,.2,20);
+        assertTrue(worn.speed>healthy.speed);
+    }
     @Test void arcadeVehicleStopsAtOtherVehicleAndCanBackAway(){
         var space=new GeoFreeSpace();var d=new GeoDrive(false,"unused");
         d.enableFree(new GeoProjection.Point(0,0),0);
