@@ -68,6 +68,11 @@ class GeoCustodyTest {
         assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Arrivederci","it",false).ended());
         assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,"missing","Ciao","it",false));
     }
+    @Test void truncatedDialogueKeepsOnlyCompleteSentences(){
+        assertEquals("Certo!",LocalDialogue.completeReply("Certo! Posso chiedere ma",true));
+        assertNull(LocalDialogue.completeReply("Potremmo aggiungere ma",true));
+        assertEquals("Va bene",LocalDialogue.completeReply("Va bene",false));
+    }
     @Test void modelFailureIsNotNpcMisunderstanding(){
         assertThrows(GeoCustodyDialogue.ModelUnavailable.class,()->GeoCustodyDialogue.requireGenerated(null,true));
         assertThrows(GeoCustodyDialogue.ModelUnavailable.class,()->GeoCustodyDialogue.requireGenerated(" ",false));
