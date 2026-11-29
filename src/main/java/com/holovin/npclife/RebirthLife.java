@@ -246,8 +246,10 @@ final class RebirthLife {
         if(!canWake(t,s))throw new IllegalArgumentException("You cannot wake up right now.");
         var c=child(t);
         // Stay awake through the current night; normal needs still increase.
-        int end=(s.day-1)*1440+(s.minute>=1320?1440:0)+390;
-        t.industryStocks.put(wakeKey(c),Math.max(end,(s.day-1)*1440+s.minute+1));
+        int elapsed=Math.floorMod(s.minute-PopulationLife.sleepStart(c),1440);
+        int duration=c.age>=65?480:450;
+        int remaining=PopulationLife.sleepWindow(c,s.minute)?Math.max(1,duration-elapsed):60;
+        t.industryStocks.put(wakeKey(c),(s.day-1)*1440+s.minute+remaining);
         if(c.place==c.home){
             t.industryStocks.put(TRAVEL,HOME_DESTINATION);
             c.activity="AT_HOME";
