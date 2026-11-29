@@ -511,6 +511,9 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     var parsed:=HttpReply.decode(body)
     if driving_request:
         driving_request=false
+        var request_ms:=Time.get_ticks_msec()-action_started_msec
+        if request_ms>=200 or result!=HTTPRequest.RESULT_SUCCESS or code!=200:
+            print("Drive HTTP: ",pending_action_label," elapsed_ms=",request_ms," status=",code," result=",result)
         if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed.has("active"):
             drive_needs_status=false
             connected=true
