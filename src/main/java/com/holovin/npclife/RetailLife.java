@@ -75,7 +75,7 @@ final class RetailLife {
     static String foodAccount(String occupation){return "Pizzaiolo".equals(occupation)?"pizzeria":"gelateria";}
     static String salesAccount(String id){return switch(id){case "pizza" -> "pizzeria";case "gelato" -> "gelateria";default -> "shop-assistant";};}
     static void foodShift(TownLife.Town t,TownLife.Citizen c,WorldState clock,List<TownLife.Event> events,List<TownLife.Observation> observations){
-        if(!foodRole(c.occupation)||!c.employed||!c.alive||c.place!=TownLife.Place.CENTRO||c.travelRemaining>0)return;
+        if(!foodRole(c.occupation)||!c.employed||!c.alive||(c.place!=TownLife.Place.CENTRO&&c.place!=VenueLife.workplace(c.occupation))||c.travelRemaining>0)return;
         String account=foodAccount(c.occupation);
         int funds=t.employerFunds.getOrDefault(account,0);
         if(funds<FOOD_WAGE)return;
