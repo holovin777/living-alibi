@@ -709,8 +709,9 @@ final class GeoProjection {
             if(NpcTransportLife.mode(t,c)==NpcTransportLife.BUS&&NpcTransportLife.get(t,c,"fleet-bus")>0)continue;
             var vehicle=movingVehicle(t,c);
             if(vehicle!=null){if(new Point(vehicle.x,vehicle.z).distance(player)<=160)traffic.putIfAbsent(vehicle.id,vehicle);continue;}
-            if(!outdoor(c))continue;
-            Point at=position(c);
+            boolean displaced=NpcTransportLife.displaced(t,c,s);
+            if(!displaced&&!outdoor(c))continue;
+            Point at=displaced?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):position(c);
             if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,c.activity,(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c))),"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
         }
         for(int id:MunicipalBusFleetLife.IDS){
