@@ -39,6 +39,16 @@ class GeoCustodyTest {
         assertEquals("PRISON_CELL",GeoCustody.roomId(t,s));
         assertEquals(240,GeoCustody.nextYard(s));
     }
+    @Test void dutyDeskConversationWorksDuringCustody(){
+        var s=new WorldState();s.day=2;s.minute=600;var t=TownLife.create(s);
+        assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Ciao","it",false));
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        var reply=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Quando esco?","it",false);
+        assertTrue(reply.text().contains("60 minuti"));assertFalse(reply.ended());
+        assertEquals(1,t.player.contacts.get(GeoCustodyDialogue.DUTY).conversations);
+        assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Arrivederci","it",false).ended());
+        assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,"missing","Ciao","it",false));
+    }
     @Test void freePlayerCannotUseInstitutionalActivities(){
         var s=new WorldState();var t=TownLife.create(s);
         assertTrue(GeoCustody.choices(t,s).isEmpty());

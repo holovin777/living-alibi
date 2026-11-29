@@ -975,6 +975,11 @@ public final class GameSession implements AutoCloseable {
         var view=geoNearby(map,x,z);
         var actor=view.residents().stream().filter(a->a.id().equals(id)&&a.talkable()
                 &&Math.hypot(a.x()-x,a.z()-z)<=6).findFirst().orElseThrow(()->new IllegalArgumentException("The person is no longer nearby or available. / La persona non è più vicina o disponibile."));
+        if(JusticeLife.confined(town)){
+            var copy=town.copy();var reply=GeoCustodyDialogue.reply(copy,state,actor.id(),message,language,true);
+            applyInternal(copy,0,reply.text(),RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),true);
+            return new GeoSpeech(reply.text(),reply.ended());
+        }
         boolean geoStreet=view.interior()==null&&RebirthLife.active(town)&&GeoLife.canGeoStreetTalk(town,state,town.get(actor.id()));
         var reply=speakValidated(actor.id(),message,language,false,geoStreet,true);
         String farewell=reply.dialogueFarewell();

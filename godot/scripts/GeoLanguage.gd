@@ -41,6 +41,8 @@ static func custody_action(id: String,label: String) -> String:
         "custody-yard-return":return choose("Return to cell","Torna in cella")
         "custody-yard-wait":return choose("Wait for outdoor recreation","Attendi l’ora d’aria")
         "custody-yard-sit":return choose("Sit outdoors","Siediti all’aperto")+" · 15 min"
+        "custody-library":return choose("Borrow a book","Prendi un libro")+" · 10 min"
+        "custody-work":return choose("Institutional chores","Lavori interni")+" · 30 min · €2"
     return pair(label)
 
 static func custody_message(value: String) -> String:

@@ -498,11 +498,6 @@ func _input(event: InputEvent) -> void:
             residents.enter_district(pos)
             return
         elif event.keycode==KEY_T or event.physical_keycode==KEY_T:
-            if bool(residents.world.get("confined",false)):
-                if str(room.get("id",""))!="PRISON_YARD":residents.perform("custody-question",pos)
-                else:residents.last_message=GeoLang.choose("Outdoor recreation · F: activities","Ora d’aria · F: attività")
-                get_viewport().set_input_as_handled()
-                return
             chat_target=residents.nearby_talker(pos)
             if not residents.connected:
                 residents.last_message="Reconnecting / Riconnessione..."
@@ -802,7 +797,7 @@ func _update_navigation() -> void:
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
-        hint="%s · %dh %02dm · %s" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.choose("F: activities · E: return to cell","F: attività · E: rientra in cella") if str(room.get("id",""))=="PRISON_YARD" else GeoLang.choose("F: activities · T: duty desk","F: attività · T: centralino")]
+        hint="%s · %dh %02dm · %s" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.choose("T: talk · F: activities · E: return","T: parla · F: attività · E: rientra") if str(room.get("id",""))=="PRISON_YARD" else GeoLang.choose("F: activities · T: talk to officer","F: attività · T: parla con l’agente")]
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():

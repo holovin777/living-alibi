@@ -85,6 +85,13 @@ final class LocalDialogue {
                            String message,WorldSpeechRegion region,String language,WorldState clock){
         return generate(resident,contact,previous,message,region,language,false,facts(town,resident,contact,clock));
     }
+    static String custody(TownLife.Town town,TownLife.Citizen resident,PlayerLife.Contact contact,String previous,String message,String language,WorldState clock){
+        var context=facts(town,resident,contact,clock);
+        context.put("npcDistrict","fictional Piccolini prison recreation yard");
+        context.put("npcActivity","outdoor recreation while serving a fictional sentence");
+        context.put("institutionalContext","Both characters are confined. Converse naturally; no transactions, escape planning, or promises of services. Do not invent criminal history.");
+        return generate(resident,contact,previous,message,WorldSpeechRegion.CURRENT,language,false,context);
+    }
     private static String generate(TownLife.Citizen resident,PlayerLife.Contact contact,String previous,
                             String message,WorldSpeechRegion region,String language,boolean recall,com.fasterxml.jackson.databind.node.ObjectNode facts){
         String instructions="You are a fictional resident of a town in country "+region.countryCode+". Respond only in "

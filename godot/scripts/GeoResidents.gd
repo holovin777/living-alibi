@@ -288,7 +288,7 @@ func _action(endpoint: String,data: Dictionary) -> void:
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
-    action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait-extended","custody-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
+    action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait-extended","custody-wait","custody-yard-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending and str(data.get("id",""))=="rebirth-wait-extended":
         last_message="Simulating childhood / Simulazione infanzia..."

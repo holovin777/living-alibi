@@ -17,7 +17,7 @@ final class GeoProjection {
             this(id,x,z,activity,talkable,pose,heading,workVisual,outfitVisual,appearanceStage,null);
         }
         Actor withAppearance(TownLife.Town t){
-            return new Actor(id,x,z,activity,talkable,pose,heading,workVisual,outfitVisual,appearanceStage,AppearanceLife.profile(t,t.people.get(id)));
+            return new Actor(id,x,z,activity,talkable,pose,heading,workVisual,outfitVisual,appearanceStage,t.people.containsKey(id)?AppearanceLife.profile(t,t.people.get(id)):null);
         }
         Actor(String id,double x,double z,String activity,boolean talkable){
             this(id,x,z,activity,talkable,"STAND",0,"","","ADULT");
@@ -328,11 +328,12 @@ final class GeoProjection {
         var center=point(TownLife.Place.OFFICE);
         var result=new ArrayList<Actor>();
         boolean yard=GeoCustody.inYard(t,s);
-        if(officer!=null)result.add(new Actor(officer.id,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",false,"GUARD",0,GameSession.workVisual(officer),GameSession.outfitVisual(officer),GameSession.appearanceStage(officer)));
+        if(officer!=null)result.add(new Actor(officer.id,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,GameSession.workVisual(officer),GameSession.outfitVisual(officer),GameSession.appearanceStage(officer)));
+        else result.add(new Actor(GeoCustodyDialogue.DUTY,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,"POLICE","UNIFORM","ADULT"));
         int n=0;
         for(var prisoner:GeoCustody.yardResidents(t,s)){
             double phase=(s.minute/2.0+n*2.0)*0.13;
-            result.add(new Actor(prisoner.id,center.x+Math.cos(phase)*5,center.z+Math.sin(phase)*4,"OUTDOOR_RECREATION",false,"STAND",phase,GameSession.workVisual(prisoner),GameSession.outfitVisual(prisoner),GameSession.appearanceStage(prisoner)));n++;
+            result.add(new Actor(prisoner.id,center.x+Math.cos(phase)*5,center.z+Math.sin(phase)*4,"OUTDOOR_RECREATION",true,"STAND",phase,GameSession.workVisual(prisoner),GameSession.outfitVisual(prisoner),GameSession.appearanceStage(prisoner)));n++;
         }
         return List.copyOf(result);
     }

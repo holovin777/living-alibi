@@ -39,9 +39,14 @@ final class GeoCustody {
             result.add(new GeoProjection.Choice("custody-yard-return","Return to cell / Torna in cella"));
             add(result,t,s,"exercise","Exercise / Fai esercizi · 10 min");
             add(result,t,s,"yard-sit","Sit outdoors / Siediti all’aperto · 15 min");
+            add(result,t,s,"water","Drink water / Bevi · 2 min");
             return List.copyOf(result);
         }
         if(prison(t,s)){
+            if(s.minute>=480&&s.minute<1080){
+                add(result,t,s,"library","Borrow a book / Prendi un libro · 10 min");
+                add(result,t,s,"work","Institutional chores / Lavori interni · 30 min");
+            }
             if(yardHours(s))result.add(new GeoProjection.Choice("custody-yard-enter","Go to exercise yard / Esci in cortile"));
             else if(nextYard(s)<JusticeLife.view(t,s).minutesRemaining())result.add(new GeoProjection.Choice("custody-yard-wait","Wait for outdoor recreation / Attendi l’ora d’aria"));
         }
@@ -93,6 +98,12 @@ final class GeoCustody {
                     "Every choice opens a different road. / Ogni scelta apre una strada diversa.",
                     "Time changes people, even in silence. / Il tempo cambia le persone, anche nel silenzio."};
                 minutes=20;cooldown=20;message="Read page "+page+". "+passages[(page-1)%passages.length];
+            }
+            case "library" -> {t.industryStocks.put(key(t,"borrowed-book"),1);minutes=10;cooldown=1440;message="A library book was delivered to your cell. / Un libro è arrivato in cella.";}
+            case "work" -> {
+                if(linked)c.money+=2;else player.money+=2;
+                fatigue=Math.min(100,fatigue+12);thirst=Math.min(100,thirst+8);
+                minutes=30;cooldown=120;message="Institutional chores completed. Earned €2. / Lavori completati. Guadagnati 2 euro.";
             }
             case "yard-sit" -> {fatigue=Math.max(0,fatigue-8);minutes=15;cooldown=15;message="You relaxed outdoors. / Ti sei riposato all’aperto.";}
             case "exercise" -> {fatigue=Math.min(100,fatigue+8);thirst=Math.min(100,thirst+5);minutes=10;cooldown=20;message="You finished a short exercise session. / Hai finito gli esercizi.";}
