@@ -23,6 +23,10 @@ final class GeoDrive {
     double lateralSpeed,yawRate;
     double visualRoll,visualPitch;
     double impactSpeed;
+    int condition=100;
+    static double powerFactor(int condition){return .35+.65*Math.max(0,Math.min(100,condition))/100.0;}
+    static double gripFactor(int condition){return condition>=25?1.0:.45+.55*Math.max(0,condition)/25.0;}
+    static double speedFactor(int condition){return condition>=50?1.0:.35+.65*Math.max(0,condition)/50.0;}
     record Motion(double requested,double traveled){}
     long lastCheckpoint;
     void updateSteering(int turn,double elapsed){
@@ -78,7 +82,10 @@ final class GeoDrive {
         boolean handbrake=command.equals("handbrake");
         double wheelbase=bus||truck?4.2:lightKind.isEmpty()?2.65:1.35;
         double engine=truck?2.2:bus?2.5:lightKind.equals("motorcycle")?7:lightKind.equals("scooter")?3.5:5.0;
-        double brake=bus||truck?5.5:9.0;
+        engine*=powerFactor(condition);
+        limit*=speedFactor(condition);
+        double gripHealth=gripFactor(condition);
+        double brake=(bus||truck?5.5:9.0)*gripHealth;
         for(int i=0;i<steps;i++){
             updateSteering(turn,dt);
             double oldSpeed=speed;
@@ -88,8 +95,8 @@ final class GeoDrive {
             speed+=Math.copySign(Math.min(Math.abs(target-speed),rate*dt),target-speed);
             double angle=Math.toRadians(37)/(1+Math.pow(Math.abs(speed)/15,2))*steering;
             double targetYaw=-speed*Math.tan(angle)/wheelbase;
-            double grip=handbrake?2.1:9.0;
-            double targetSlip=handbrake&&Math.abs(speed)>3?-targetYaw*Math.abs(speed)*.48:0;
+            double grip=(handbrake?2.1:9.0)*gripHealth;
+            double targetSlip=Math.abs(speed)>3?-targetYaw*Math.abs(speed)*(handbrake?.48:(1-gripHealth)*.35):0;
             yawRate+=(targetYaw*(handbrake?1.45:1)-yawRate)*Math.min(1,dt*(handbrake?5:12));
             lateralSpeed+=(targetSlip-lateralSpeed)*Math.min(1,grip*dt);
             if(Math.abs(speed)<.08&&Math.abs(lateralSpeed)<.08){yawRate=0;lateralSpeed=0;}
@@ -128,7 +135,7 @@ final class GeoDrive {
     GeoDrive(boolean stolen,boolean bus,boolean truck,String from){this(stolen,bus,truck,"",from);}
     GeoDrive(boolean stolen,boolean bus,boolean truck,String lightKind,String from){this.lightKind=lightKind;this.stolen=stolen;this.bus=bus;this.truck=truck;this.from=from;this.to=from;lastStep=System.nanoTime();}
     GeoDrive copy(){
-        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lateralSpeed=lateralSpeed;c.yawRate=yawRate;c.visualRoll=visualRoll;c.visualPitch=visualPitch;c.impactSpeed=impactSpeed;c.lastCheckpoint=lastCheckpoint;return c;
+        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lateralSpeed=lateralSpeed;c.yawRate=yawRate;c.visualRoll=visualRoll;c.visualPitch=visualPitch;c.impactSpeed=impactSpeed;c.condition=condition;c.lastCheckpoint=lastCheckpoint;return c;
     }
     GeoProjection.Point position(GeoProjection map){return freePosition!=null?freePosition:map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
     double heading(GeoProjection map){
