@@ -2002,7 +2002,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             _add_custody_button(id,str(action.get("label",id)))
         if choices.is_empty():
             WorkPanel.label(action_list,GeoLang.choose("Waiting for the server to provide life choices.","In attesa delle scelte di vita dal server."))
-        WorkPanel.label(action_list,GeoLang.choose("Births are checked every 30 game days. Waiting may take several real minutes.","Le nascite vengono verificate ogni 30 giorni di gioco. L’attesa può durare diversi minuti reali."))
+        WorkPanel.label(action_list,GeoLang.choose("Choose Be born now to start immediately. Waiting is optional.","Scegli Nasci ora per iniziare subito. L’attesa è facoltativa."))
         # No unrelated actions or false health values.
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE

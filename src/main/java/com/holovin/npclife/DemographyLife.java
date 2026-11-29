@@ -74,14 +74,34 @@ final class DemographyLife {
                 ||get(t,a,"children")!=0||get(t,b,"children")!=0)return null;
         return birth(t,a,b,1,true);
     }
+    static boolean birthNowParent(TownLife.Town t,TownLife.Citizen c){
+        return c!=null&&parentAge(c)&&c.money>=10&&!FirstLifeChoice.accountOwned(t,c);
+    }
+    static boolean canBirthNow(TownLife.Town t,TownLife.Citizen a,TownLife.Citizen b){
+        return a!=b&&birthNowParent(t,a)&&birthNowParent(t,b)&&ResidentSexLife.biologicalPair(t,a,b)
+                &&get(t,a,"partner")==b.generationIndex&&get(t,b,"partner")==a.generationIndex
+                &&java.util.Collections.disjoint(ancestors(t,a),ancestors(t,b))
+                &&living(t)<PopulationGenerator.MAX_GENERATED
+                &&t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)<PopulationGenerator.MAX_HISTORICAL_ID;
+    }
+    static TownLife.Citizen birthNow(TownLife.Town t,TownLife.Citizen a,TownLife.Citizen b,WorldState clock){
+        if(RebirthLife.phase(t)!=RebirthLife.CHOICE||!canBirthNow(t,a,b))return null;
+        return createNewborn(t,a,b,clock.day,clock.minute,FirstLifeChoice.preferredSex(t));
+    }
     private static TownLife.Citizen birth(TownLife.Town t,TownLife.Citizen a,TownLife.Citizen b,int day,boolean initial){
         if(!canBirth(t,a,b,day,initial))return null;
+        return createNewborn(t,a,b,day,360,0);
+    }
+    private static TownLife.Citizen createNewborn(TownLife.Town t,TownLife.Citizen a,TownLife.Citizen b,int day,int minute,int preferredSex){
         int next=t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)+1;
         if(next>PopulationGenerator.MAX_HISTORICAL_ID)return null;
         String id=PopulationGenerator.residentId(next);
         String[] names={"Anna","Lorenzo","Mia","Tommaso","Emma","Matteo","Giulia","Leo"};
         String surname=a.name.substring(a.name.lastIndexOf(' ')+1);
-        var c=new TownLife.Citizen(id,names[Math.floorMod(next,names.length)]+" "+surname,"Child",a.home);
+        int sex=preferredSex==ResidentSexLife.MALE||preferredSex==ResidentSexLife.FEMALE?preferredSex:next%2==0?ResidentSexLife.FEMALE:ResidentSexLife.MALE;
+        int nameIndex=Math.floorMod(next,names.length);
+        if((nameIndex%2==0)!=(sex==ResidentSexLife.FEMALE))nameIndex^=1;
+        var c=new TownLife.Citizen(id,names[nameIndex]+" "+surname,"Child",a.home);
         c.age=0;c.money=20;c.food=2;c.water=2;c.employed=false;c.occupation="Child";c.activity="AT_HOME";
         c.generationIndex=next;c.personalSeed=a.personalSeed^Long.rotateLeft(b.personalSeed,17)^next;
         c.sociability=GenealogyLife.inheritedTrait(a.sociability,b.sociability,c.personalSeed);
@@ -93,12 +113,12 @@ final class DemographyLife {
         ensure(t);
         EducationLife.ensureResident(t,c);
         set(t,c,"parent-a",a.generationIndex);set(t,c,"parent-b",b.generationIndex);set(t,c,"born",day);
-        set(t,c,"sex",next%2==0?ResidentSexLife.FEMALE:ResidentSexLife.MALE);
+        set(t,c,"sex",sex);
         ConvictionLife.upbringing(t,c,a,b);
         ClinicalLife.inherit(t,c,a,b);
         for(var p:List.of(a,b)){set(t,p,"children",get(t,p,"children")+1);set(t,p,"last-birth",day);}
         set(t,BIRTHS,Math.addExact(get(t,BIRTHS),1));
-        ArchiveLife.record(t,"birth:"+c.id,day,360,"Population",c.name+" was born.");
+        ArchiveLife.record(t,"birth:"+c.id,day,minute,"Population",c.name+" was born.");
         return c;
     }
     static TownLife.Citizen guardian(TownLife.Town t,TownLife.Citizen c){

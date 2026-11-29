@@ -29,6 +29,7 @@ final class GeoLife {
                 return List.copyOf(result);
             }
             if(RebirthLife.randomBirth(t)){
+                add(result,"rebirth-birth-now","Be born now / Nasci ora");
                 add(result,"rebirth-wait","Await birth: 1 day / Attendi la nascita: 1 giorno");
                 add(result,"rebirth-wait-fast","Await birth: up to 7 days / Attendi la nascita: fino a 7 giorni");
                 return List.copyOf(result);

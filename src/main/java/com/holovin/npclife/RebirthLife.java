@@ -99,6 +99,49 @@ final class RebirthLife {
         linkNewborn(t,newborn);
         return "Born as "+newborn.name+". Follow family life and discover new choices as you grow.";
     }
+    /** Explicit gameplay shortcut: create one newborn without advancing the city clock. */
+    static String birthNow(TownLife.Town t,WorldState clock){
+        if(phase(t)!=CHOICE||returnPending(t)||FirstLifeChoice.pending(t))
+            throw new IllegalArgumentException("Finish the previous life or first character choice.");
+        if(DemographyLife.living(t)>=PopulationGenerator.MAX_GENERATED
+                ||t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)>=PopulationGenerator.MAX_HISTORICAL_ID)
+            throw new IllegalArgumentException("Population capacity reached.");
+        var candidates=new ArrayList<>(t.people.values().stream().filter(c->DemographyLife.birthNowParent(t,c)).toList());
+        java.util.Collections.shuffle(candidates,new java.util.Random(clock.rng^t.player.incarnation));
+        // Prefer existing couples who meet the ordinary birth conditions.
+        for(int pass=0;pass<2;pass++){
+            for(var a:candidates){
+                var b=partner(t,a);
+                if(b==null||a.generationIndex>=b.generationIndex||!DemographyLife.canBirthNow(t,a,b))continue;
+                if(pass==0&&!DemographyLife.canBirth(t,a,b,clock.day))continue;
+                return linkImmediateBirth(t,clock,a,b);
+            }
+        }
+        // No eligible established couple: generate a family from two unpaired
+        // NPCs, without breaking existing partnerships or changing account-owned residents.
+        for(var a:candidates){
+            if(DemographyLife.get(t,a,"partner")!=0)continue;
+            for(var b:candidates){
+                if(a==b||DemographyLife.get(t,b,"partner")!=0||!ResidentSexLife.biologicalPair(t,a,b)
+                        ||!java.util.Collections.disjoint(DemographyLife.ancestors(t,a),DemographyLife.ancestors(t,b)))continue;
+                String key=SocialNetwork.key(a.id,b.id);
+                if(t.peerRelationships.containsKey(key)&&!DemographyLife.canPair(t,a,b))continue;
+                t.peerRelationships.computeIfAbsent(key,k->{
+                    var r=new SocialLife.Relationship(a.id,b.id);r.affinity=80;r.trust=75;r.tension=10;r.conversations=4;r.encounters=6;return r;
+                });
+                if(!DemographyLife.pair(t,a,b,clock.day))continue;
+                RentalLife.moveHome(t,b,a.home,a.homeUnit);
+                return linkImmediateBirth(t,clock,a,b);
+            }
+        }
+        throw new IllegalArgumentException("No eligible living family is available / Nessuna famiglia disponibile.");
+    }
+    private static String linkImmediateBirth(TownLife.Town t,WorldState clock,TownLife.Citizen a,TownLife.Citizen b){
+        var newborn=DemographyLife.birthNow(t,a,b,clock);
+        if(newborn==null)throw new IllegalArgumentException("Family unavailable.");
+        linkNewborn(t,newborn);
+        return "Born as "+newborn.name+" / Nato come "+newborn.name+".";
+    }
     private static void linkNewborn(TownLife.Town t,TownLife.Citizen newborn){
         t.industryStocks.put(CHILD,newborn.generationIndex);t.industryStocks.put(PHASE,CHILDHOOD);
         DemographyLife.set(t,newborn,"played-incarnation",t.player.incarnation);

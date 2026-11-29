@@ -1830,6 +1830,7 @@ public final class GameSession implements AutoCloseable {
                 return applyInternal(copy,0,"Birth preference recorded. / Preferenza di nascita registrata.",true);
             }
             if(FirstLifeChoice.pending(copy))throw new IllegalArgumentException("Choose your first character first.");
+            if(action.equals("rebirth-birth-now"))return applyInternal(copy,0,RebirthLife.birthNow(copy,state),true);
             if(action.equals("rebirth-door-lock")||action.equals("rebirth-door-unlock")){
                 FamilyDoorLife.act(copy,state,action.endsWith("-lock"));
                 return applyInternal(copy,0,action.endsWith("-lock")?"Family door temporarily locked.":"Family door unlocked.",true);

@@ -5,6 +5,29 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void immediateBirthUsesExistingFamilyWithoutAdvancingClock(){
+        var s=new WorldState();s.day=17;s.minute=800;
+        var t=TownLife.create(s);
+        var pair=PopulationGenerator.add(t,2);var a=pair.get(0);var b=pair.get(1);
+        a.age=b.age=30;a.money=b.money=80;
+        DemographyLife.set(t,a,"sex",ResidentSexLife.MALE);
+        DemographyLife.set(t,b,"sex",ResidentSexLife.FEMALE);
+        var rel=new SocialLife.Relationship(a.id,b.id);rel.trust=75;rel.affinity=80;rel.tension=5;
+        t.peerRelationships.put(SocialNetwork.key(a.id,b.id),rel);
+        assertTrue(DemographyLife.pair(t,a,b,s.day));
+        RebirthLife.enableRandomBirth(t,true);
+        int count=t.people.size();
+        assertTrue(GeoLife.choices(t,s,null).stream().anyMatch(x->x.id().equals("rebirth-birth-now")));
+        RebirthLife.birthNow(t,s);
+        var child=RebirthLife.child(t);
+        assertNotNull(child);assertTrue(child.alive);assertEquals(0,child.age);
+        assertEquals(count+1,t.people.size());
+        assertEquals(a.generationIndex,DemographyLife.get(t,child,"parent-a"));
+        assertEquals(b.generationIndex,DemographyLife.get(t,child,"parent-b"));
+        assertEquals(17,s.day);assertEquals(800,s.minute);
+        assertEquals(RebirthLife.CHILDHOOD,RebirthLife.phase(t));
+        assertThrows(IllegalArgumentException.class,()->RebirthLife.birthNow(t,s));
+    }
     @Test void geoStreetConversationUsesProximityRatherThanLegacyDistrict(){
         var s=new WorldState();s.day=2;s.minute=600;
         var t=TownLife.create(s);var pair=PopulationGenerator.add(t,2);

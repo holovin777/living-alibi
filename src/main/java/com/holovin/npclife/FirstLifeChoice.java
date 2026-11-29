@@ -16,6 +16,7 @@ final class FirstLifeChoice {
     // Newborn names already alternate female/male by generation index in DemographyLife.
     // This does not infer sex from personality or change an existing resident.
     static int birthSex(TownLife.Citizen c){return Math.floorMod(c.generationIndex,2)==1?1:2;}
+    static int preferredSex(TownLife.Town t){return t.player.incarnation==1?t.industryStocks.getOrDefault(PREFERENCE,0):0;}
     static boolean matches(TownLife.Town t,TownLife.Citizen c){
         int sex=t.industryStocks.getOrDefault(PREFERENCE,0);
         return t.player.incarnation!=1||sex==0||sex==ResidentSexLife.sex(t,c);
