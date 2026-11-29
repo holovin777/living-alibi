@@ -2,7 +2,7 @@ package com.holovin.npclife;
 
 import java.util.*;
 
-/** Road-constrained manual driving. Java advances the car along legal directed edges. */
+/** Server-authoritative free driving with a legacy road-graph mode for route tests. */
 final class GeoDrive {
     record Pose(boolean active,boolean stolen,double x,double z,double heading,int fuel,int condition,double speedKmh,int speedLimitKmh,String vehicleKind,String message){}
     final boolean stolen;
@@ -15,10 +15,17 @@ final class GeoDrive {
     int pendingTurn;
     GeoProjection.Point freePosition;
     double freeHeading;
+    double steering;
+    long lastCheckpoint;
+    void updateSteering(int turn,double elapsed){
+        double target=Math.max(-1,Math.min(1,turn));
+        double change=Math.max(0,Math.min(.35,elapsed))*(turn==0?6.0:4.5);
+        steering+=Math.copySign(Math.min(Math.abs(target-steering),change),target-steering);
+    }
     boolean buildingImpact;
     double halfLength(){return bus?3.75:truck?3.6:lightKind.isEmpty()?2.0:1.05;}
     double halfWidth(){return bus||truck?1.2:lightKind.isEmpty()?0.92:0.40;}
-    void enableFree(GeoProjection.Point at,double yaw){freePosition=at;freeHeading=yaw;}
+    void enableFree(GeoProjection.Point at,double yaw){freePosition=at;freeHeading=yaw;steering=0;lastCheckpoint=System.nanoTime();}
     int targetLimit(GeoProjection map){return freePosition!=null? (int)vehicleLimit(72):map.speedLimit(from,to);}
     /** Continuous heading and swept footprint collision, independent of road nodes. */
     double moveFree(GeoFreeSpace space,int turn,double budget,boolean reversing){
@@ -26,9 +33,11 @@ final class GeoDrive {
         if(budget<=0)return 0;
         int steps=Math.max(1,(int)Math.ceil(budget/0.20));
         double step=budget/steps,moved=0,sign=reversing?-1:1;
-        double curvature=Math.min(0.19,0.85/Math.max(2,Math.abs(speed)));
+        double wheelbase=bus||truck?4.2:lightKind.isEmpty()?2.65:1.35;
+        double maxAngle=Math.toRadians(34)/(1.0+Math.pow(Math.abs(speed)/12.0,2));
+        double curvature=Math.tan(maxAngle*steering)/wheelbase;
         for(int i=0;i<steps;i++){
-            double yaw=freeHeading-turn*sign*step*curvature;
+            double yaw=freeHeading-sign*step*curvature;
             double mid=(freeHeading+yaw)/2;
             var at=new GeoProjection.Point(freePosition.x()-Math.sin(mid)*step*sign,freePosition.z()-Math.cos(mid)*step*sign);
             if(!space.vehicleClear(at,yaw,halfLength(),halfWidth())){buildingImpact=true;speed=0;break;}
@@ -44,7 +53,7 @@ final class GeoDrive {
     GeoDrive(boolean stolen,boolean bus,boolean truck,String from){this(stolen,bus,truck,"",from);}
     GeoDrive(boolean stolen,boolean bus,boolean truck,String lightKind,String from){this.lightKind=lightKind;this.stolen=stolen;this.bus=bus;this.truck=truck;this.from=from;this.to=from;lastStep=System.nanoTime();}
     GeoDrive copy(){
-        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;return c;
+        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lastCheckpoint=lastCheckpoint;return c;
     }
     GeoProjection.Point position(GeoProjection map){return freePosition!=null?freePosition:map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
     double heading(GeoProjection map){
@@ -82,8 +91,8 @@ final class GeoDrive {
     double controlBudget(String command,double elapsed,double limit){
         limit=Math.max(0,Math.min(vehicleLimit(72)/3.6,limit));
         speed=Math.max(-3.0,Math.min(speed,limit));
-        double dt=Math.max(0,Math.min(0.8,elapsed));
-        if(elapsed>1.5)speed=0;
+        double dt=Math.max(0,Math.min(freePosition!=null?0.35:0.8,elapsed));
+        if(elapsed>1.5){speed=0;return 0;}
         double initial=speed;
         if(command.equals("reverse")||command.equals("handbrake")||initial<0){
             double target=command.equals("reverse")&&initial<=0?-Math.min(3.0,limit):0;
@@ -94,7 +103,7 @@ final class GeoDrive {
             if(used<dt)speed=target;
             return Math.abs((initial+speed)*0.5*used+speed*(dt-used));
         }
-        double acceleration=switch(command){case "step" -> lightKind.equals("motorcycle")?4.5:lightKind.equals("scooter")?2.5:truck?1.2:bus?1.6:3.0;case "brake" -> !lightKind.isEmpty()?-6.0:truck?-4.0:bus?-5.0:-8.0;default -> -1.8;};
+        double acceleration=switch(command){case "step" -> lightKind.equals("motorcycle")?4.5:lightKind.equals("scooter")?2.5:truck?1.2:bus?1.6:3.0;case "brake" -> !lightKind.isEmpty()?-6.0:truck?-4.0:bus?-5.0:-8.0;default -> freePosition!=null?-0.65:-1.8;};
         speed=Math.max(0,Math.min(limit,speed+acceleration*dt));
         if(acceleration<0&&initial+acceleration*dt<0)dt=initial/-acceleration;
         return (initial+speed)*0.5*dt;
