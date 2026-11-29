@@ -476,6 +476,10 @@ func _input(event: InputEvent) -> void:
             residents.enter_district(pos)
             return
         elif event.keycode==KEY_T or event.physical_keycode==KEY_T:
+            if str(room.get("id",""))=="CUSTODY" and bool(residents.world.get("confined",false)):
+                residents.perform("custody-question",pos)
+                get_viewport().set_input_as_handled()
+                return
             chat_target=residents.nearby_talker(pos)
             if not residents.connected:
                 residents.last_message="Reconnecting / Riconnessione..."
@@ -744,7 +748,7 @@ func _update_navigation() -> void:
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
-        hint="%s · %dh %02dm · F: wait / attendi" % [justice.get("status","CUSTODY"),int(remaining/60),remaining%60]
+        hint="%s · %dh %02dm · F: activities / attività · T: duty desk / centralino" % [justice.get("status","CUSTODY"),int(remaining/60),remaining%60]
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
@@ -752,7 +756,7 @@ func _update_navigation() -> void:
             interior_node.update_work_board(residents.world.get("work",{}))
             interior_node.update_fire_board(residents.world.get("fireService",{}))
         hud.text=str(room.get("label",""))+" · INTERIOR / INTERNO\nWASD · E near exit · T talk · F actions · P phone · Esc menu\nDay %s · %02d:%02d · inside %s · €%s" % [residents.day,int(residents.minute/60),residents.minute%60,residents.people.size(),residents.world.get("money",0)]
-        if str(room.get("id",""))=="CUSTODY":hud.text=str(room.get("label",""))+"\nWASD: walk inside cell · F: custody actions · E: locked door"
+        if str(room.get("id",""))=="CUSTODY":hud.text=str(room.get("label",""))+"\nWASD: walk inside cell · F: activities · T: duty desk · E: locked door"
         elif bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"
         if _near_office_computer() and _has_office_workspace():hud.text+="\nBorgo Digital · E: use computer"
         if not talk_hint.is_empty():hud.text+="\n"+talk_hint
@@ -1249,10 +1253,18 @@ func _open_actions(work_only: bool=false) -> void:
         title.text="Police custody / Custodia"
         var justice: Dictionary=residents.world.get("justice",{})
         info.text="%s · %s min remaining / rimanenti" % [justice.get("status",""),justice.get("minutesRemaining",0)]
-        var wait:=Button.new()
-        wait.text="Wait until next stage / Attendi"
-        wait.pressed.connect(_perform_action.bind("custody-wait"))
-        action_list.add_child(wait)
+        var note:=Label.new()
+        note.text="Food, water, rest and activities / Cibo, acqua, riposo e attività"
+        note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        action_list.add_child(note)
+        for item in residents.world.get("actions",[]):
+            var id:=str(item.get("id",""))
+            if not id.begins_with("custody-"):continue
+            var button:=Button.new()
+            button.text=str(item.get("label",id))
+            button.custom_minimum_size.y=36
+            button.pressed.connect(_perform_action.bind(id))
+            action_list.add_child(button)
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return

@@ -985,9 +985,14 @@ public final class GameSession implements AutoCloseable {
     }
 
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{
-        if("custody-wait".equals(action)&&JusticeLife.confined(town)){
+        if(JusticeLife.confined(town)){
             geoDrive=null;
-            return new GeoProjection.ActionResult(waitMinutes(1440).message(),null);
+            if("custody-wait".equals(action))return new GeoProjection.ActionResult(waitMinutes(1440).message(),null);
+            if(action==null||!action.startsWith("custody-"))throw new IllegalArgumentException("Use custody actions.");
+            var copy=town.copy();var activity=GeoCustody.perform(copy,state,action);
+            int duration=persistentWorld||activity.minutes()==0?0:JusticeLife.waitDuration(copy,state,activity.minutes());
+            var reply=applyInternal(copy,duration,activity.message(),RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),true);
+            return new GeoProjection.ActionResult(reply.message(),null);
         }
         if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
         if("phone-digital-pay".equals(action)||"phone-telecom-subscribe".equals(action)){

@@ -1,0 +1,29 @@
+package com.holovin.npclife;
+import java.util.ArrayList;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class GeoCustodyTest {
+    @Test void linkedNeedsAndCooldownsPersistWithoutChargingMoney(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=18;c.money=8;c.hunger=40;c.thirst=40;c.fatigue=40;
+        t.industryStocks.put("rebirth:phase",RebirthLife.LINKED_ADULT);
+        t.industryStocks.put("rebirth:child",c.generationIndex);
+        t.player.alive=false;
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        assertTrue(JusticeLife.confined(t));
+        assertEquals(15,GeoCustody.perform(t,s,"custody-meal").minutes());
+        assertEquals(5,c.hunger);assertEquals(8,c.money);
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.perform(t.copy(),s,"custody-meal"));
+        GeoCustody.perform(t,s,"custody-water");assertEquals(10,c.thirst);
+        GeoCustody.perform(t,s,"custody-rest");assertEquals(15,c.fatigue);
+        assertTrue(GeoCustody.perform(t,s,"custody-question").message().contains("60 min"));
+        assertTrue(GeoCustody.perform(t,s,"custody-read").message().contains("page 1"));
+        assertTrue(JusticeLife.confined(t));
+    }
+    @Test void freePlayerCannotUseInstitutionalActivities(){
+        var s=new WorldState();var t=TownLife.create(s);
+        assertTrue(GeoCustody.choices(t,s).isEmpty());
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.perform(t,s,"custody-meal"));
+    }
+}

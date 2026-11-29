@@ -254,3 +254,5 @@ Geographic manual vehicles now use continuous steering in the map's metric coord
 The city map (M) also displays approximate geographic latitude/longitude calculated using the import projection and selected named OSM landmarks. Compare these coordinates with OpenStreetMap to identify discrepancies. The map is still not a surveyed replica; the road graph and gameplay districts are separate.
 
 Custody allows walking inside the enclosed cell, including for linked adults, while the authoritative server continues to forbid exiting. The cell has solid walls, ceiling, bars and furnishings; F still opens the custody wait action.
+
+Custody activities (F): meals, drinking, washing, resting, reading and exercise affect the living character's needs and use game time in local mode. Availability uses persisted game-clock cooldowns. T asks the duty desk about the current sentence stage; an existing on-duty officer is visible in the corridor if present at the office. Replies are scripted, not Ollama conversation; other prisoners, full court and prison routines remain future work.

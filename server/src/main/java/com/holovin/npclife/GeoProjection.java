@@ -323,6 +323,12 @@ final class GeoProjection {
             &&c.currentSpace().equals(TownLife.publicSpace(c.place))
             &&!PoliceLife.officer(c)&&!Set.of("SLEEPING","IN_CUSTODY","OUTSIDE_HOME","FIREFIGHTING","EVACUATED").contains(c.activity);
     }
+    private List<Actor> custodyActors(TownLife.Town t,WorldState s){
+        var officer=GeoCustody.officer(t,s);
+        if(officer==null)return List.of();
+        var center=point(TownLife.Place.OFFICE);
+        return List.of(new Actor(officer.id,center.x,center.z+3.65,"CUSTODY_DUTY",false,"GUARD",0,GameSession.workVisual(officer),GameSession.outfitVisual(officer),GameSession.appearanceStage(officer)));
+    }
     List<Actor> interiorActors(TownLife.Town t,TownLife.Place place){
         Point center=point(place);
         var people=t.people.values().stream().filter(c->c.place==place&&indoor(c))
@@ -656,10 +662,10 @@ final class GeoProjection {
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();
-        var inside=room==null||confined?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->linked==null||!a.id().equals(linked.id)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
+        var inside=confined?custodyActors(t,s):room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->linked==null||!a.id().equals(linked.id)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
         var visit=IntercomLife.apartment(t,s.day,s.minute);
         boolean privateRoom=room!=null&&(residential(room)||linkedHome);
-        var interior=confined?new Interior("CUSTODY","Police custody / Custodia",point(TownLife.Place.OFFICE).x,point(TownLife.Place.OFFICE).z,0):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room.label,point(room).x,point(room).z,inside.size());
+        var interior=confined?new Interior("CUSTODY","Police custody / Custodia",point(TownLife.Place.OFFICE).x,point(TownLife.Place.OFFICE).z,inside.size()):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room.label,point(room).x,point(room).z,inside.size());
         final boolean insideRoom=room!=null;
         var availableActions=new ArrayList<Choice>();
         if(!privateRoom)availableActions.addAll(choices(t,s,player).stream().filter(a->!privateRoom&&(!insideRoom||!outsideAction(a.id()))).toList());
@@ -670,7 +676,7 @@ final class GeoProjection {
         var property=GeoProperty.view(t,s,this,player,room);
         availableActions.addAll(property.actions());
         if(rebirth){availableActions.clear();availableActions.addAll(GeoLife.choices(t,s,this));}
-        if(confined){availableActions.clear();availableActions.add(new Choice("custody-wait","Wait until next custody stage / Attendi la prossima fase"));}
+        if(confined){availableActions.clear();availableActions.addAll(GeoCustody.choices(t,s));}
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(40,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
             p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),

@@ -35,7 +35,8 @@ class GeoDriveTest {
         JusticeLife.reportTheft(town,clock,true,new ArrayList<>(),new ArrayList<>());
         var view=map.view(town,clock,new GeoProjection.Point(0,0));
         assertTrue(view.confined());assertEquals("CUSTODY",view.interior().id());
-        assertEquals("custody-wait",view.actions().getFirst().id());
+        assertTrue(view.actions().stream().anyMatch(a->a.id().equals("custody-wait")));
+        assertTrue(view.actions().stream().anyMatch(a->a.id().equals("custody-meal")));
     }
     @Test void accelerationCoastBrakeAndPauseAreBounded(){
         var drive=new GeoDrive(false,"1");

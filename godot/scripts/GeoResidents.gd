@@ -85,8 +85,8 @@ func update_residents(pos: Vector2,delta: float) -> void:
             node.rotation.y=float(record.get("heading",0))
             leg_l.rotation.x=-1.15 if pose=="STUDY" else 0.0
             leg_r.rotation.x=-1.15 if pose=="STUDY" else 0.0
-            left.rotation.x=-0.8+wave*0.15
-            right.rotation.x=(-1.4+wave*0.45) if pose=="TEACH" else (-0.8-wave*0.28)
+            left.rotation.x=0 if pose=="GUARD" else -0.8+wave*0.15
+            right.rotation.x=0 if pose=="GUARD" else ((-1.4+wave*0.45) if pose=="TEACH" else (-0.8-wave*0.28))
         elif direction.length()>0.03:
             node.position=node.position.move_toward(goal,delta*WALK_SPEED)
             node.rotation.y=atan2(-direction.x,-direction.z)
