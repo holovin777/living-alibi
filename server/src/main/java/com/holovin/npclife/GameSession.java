@@ -704,7 +704,7 @@ public final class GameSession implements AutoCloseable {
     private GeoResponse geoResponse;
     private long geoLastImpact;
     private void updateGeoResponse(GeoProjection map,GeoProjection.Point target)throws SQLException{
-        if(!"REPORTED".equals(JusticeLife.view(town,state).status())||(!town.player.alive&&!RebirthLife.linkedAdult(town,RebirthLife.child(town)))){geoResponse=null;return;}
+        if(!"REPORTED".equals(JusticeLife.view(town,state).status())||!JusticeLife.sufficientEvidence(town)||(!town.player.alive&&!RebirthLife.linkedAdult(town,RebirthLife.child(town)))){geoResponse=null;return;}
         if(geoResponse!=null){var officer=town.people.get(geoResponse.officer);if(officer==null||!officer.alive||!PoliceLife.officer(officer)||!PoliceLife.scheduled(officer,state.day,state.minute))geoResponse=null;}
         String goal=map.motorNode(target);if(goal==null)return;
         long now=System.nanoTime();
