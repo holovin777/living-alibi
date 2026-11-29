@@ -7,7 +7,7 @@ import static com.holovin.npclife.TownLife.Place.*;
 final class VenueLife {
     private VenueLife(){}
     static final List<TownLife.Place> PLACES=List.of(PIZZERIA,GELATERIA,RESTAURANT,PHARMACY,BARBERSHOP,SUPERMARKET,HOTEL);
-    static boolean isVenue(TownLife.Place p){return PLACES.contains(p);}
+    static boolean isVenue(TownLife.Place p){return p!=null&&PLACES.contains(p);}
     static TownLife.Place workplace(String role){return switch(role==null?"":role){
         case "Pizzaiolo"->PIZZERIA;case "Gelataio"->GELATERIA;case "Restaurant cook"->RESTAURANT;
         case "Pharmacist"->PHARMACY;case "Barber"->BARBERSHOP;case "Supermarket clerk"->SUPERMARKET;case "Hotel receptionist"->HOTEL;default->null;};}
@@ -30,6 +30,17 @@ final class VenueLife {
         if(t.industryStocks.putIfAbsent("venues:established",1)==null){
             for(var p:List.of(RESTAURANT,PHARMACY,HOTEL))t.employerFunds.putIfAbsent(account(p),500);
             changed=true;
+        }
+        // Fill new roles from available residents or genuine surplus staff, never the player.
+        if(StaffingLife.enabled(t))for(var role:StaffingLife.ROLES){
+            if(!isVenue(role.workplace())||!StaffingLife.funded(t,role))continue;
+            while(StaffingLife.count(t,role)<role.target()){
+                var candidate=t.people.values().stream().filter(c->StaffingLife.eligible(t,c,s))
+                    .filter(c->!c.employed||c.workplace!=role.workplace()&&StaffingLife.role(c.occupation)!=null&&StaffingLife.count(t,StaffingLife.role(c.occupation))>StaffingLife.role(c.occupation).target())
+                    .findFirst().orElse(null);
+                if(candidate==null)break;
+                StaffingLife.assign(t,s,candidate,role,true);changed=true;
+            }
         }
         return changed;
     }
@@ -58,7 +69,7 @@ final class VenueLife {
     static boolean available(TownLife.Town t,WorldState s,TownLife.Place p,Offer o,int money,int health){
         return open(p,s.minute)&&s.minute+o.minutes<=closes(p)&&money>=o.price&&onDuty(t,s,p)
             &&(o.stock.isEmpty()||t.retailStock.getOrDefault(o.stock,0)>0)
-            &&(p!=PHARMACY||health<100)
+            &&(p!=PHARMACY||health<100&&(!RebirthLife.linkedAdult(t,RebirthLife.child(t))||EducationLife.get(t,RebirthLife.child(t),"last-first-aid")<s.day))
             &&(p!=HOTEL||t.industryStocks.getOrDefault(guestKey(t),0)<s.day&&t.industryStocks.getOrDefault("hotel:rooms:"+s.day,0)<8);
     }
     static void customer(TownLife.Town t,WorldState s,TownLife.Citizen c){
