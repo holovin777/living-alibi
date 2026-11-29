@@ -754,7 +754,8 @@ public final class GameSession implements AutoCloseable {
             geoDrive=null;throw new IllegalArgumentException("Driving unavailable while asleep, indoors, traveling or in custody.");
         }
         if(command.equals("status"))return drivePose(map,"");
-        if(command.equals("start")||command.equals("steal")||command.equals("steal-bus")||command.equals("steal-truck")||command.equals("steal-scooter")||command.equals("steal-motorcycle")||command.equals("start-scooter")||command.equals("start-motorcycle")){
+        boolean occupied=command.startsWith("steal-moving:npc-car-");
+        if(occupied||command.equals("start")||command.equals("steal")||command.equals("steal-bus")||command.equals("steal-truck")||command.equals("steal-scooter")||command.equals("steal-motorcycle")||command.equals("start-scooter")||command.equals("start-motorcycle")){
             if(geoDrive!=null)throw new IllegalArgumentException("Already driving.");
             var p=town.player;if(!RebirthLife.active(town))TransportLife.ready(p);
             if(p.ownsBicycle&&p.bicycleParked==null)throw new IllegalArgumentException("Park your bicycle first.");
@@ -767,7 +768,21 @@ public final class GameSession implements AutoCloseable {
             var civilian=map.civilian(town,point);
             GeoProjection.Point parkedAt=point;
             Double parkedHeading=null;
-            if(!lightKind.isEmpty()){
+            TownLife.Citizen occupiedDriver=null;
+            if(occupied){
+                String target=command.substring("steal-moving:".length());
+                for(var c:town.people.values()){
+                    if(!target.equals("npc-car-"+c.generationIndex)||!c.alive||c==RebirthLife.child(town))continue;
+                    if(NpcTransportLife.mode(town,c)!=NpcTransportLife.CAR||!NpcTransportLife.owns(town,c)||VehicleTheftLife.missing(town,c))break;
+                    var moving=map.movingVehicle(town,c);
+                    if(moving!=null&&moving.id().equals(target)){
+                        var at=new GeoProjection.Point(moving.x(),moving.z());
+                        if(at.distance(point)<=6.0){occupiedDriver=c;parkedAt=at;parkedHeading=moving.heading();}
+                    }
+                    break;
+                }
+                if(occupiedDriver==null)throw new IllegalArgumentException("Resident car is no longer nearby / Auto non piu vicina.");
+            }else if(!lightKind.isEmpty()){
                 if(!stolen)LightMotorLife.present(town,lightKind);
                 var parked=!stolen?map.ownedLight(town,point,lightKind):lightKind.equals("scooter")?map.parkedScooter(town,point):map.parkedMotorcycle(town,point);
                 if(parked==null||Math.hypot(parked.x()-x,parked.z()-z)>5)throw new IllegalArgumentException("Approach the parked two-wheeler.");
@@ -810,7 +825,17 @@ public final class GameSession implements AutoCloseable {
                     }
                     if(clear)witnesses.add(actor.id());
                 }
-                if(!lightKind.isEmpty())VehicleTheftLife.takeLight(copy,clock,lightKind,truth,observations,witnesses);
+                if(occupied){
+                    var driver=copy.get(occupiedDriver.id);
+                    var scene=map.nearest(parkedAt);
+                    copy.player.place=scene;copy.player.destination=scene;
+                    VehicleTheftLife.takeOccupied(copy,clock,driver,scene,truth,observations,witnesses);
+                    double side=candidate.halfWidth()+0.7;
+                    var foot=new GeoProjection.Point(spawn.x()+Math.cos(yaw)*side,spawn.z()-Math.sin(yaw)*side);
+                    if(!map.freeSpace.clear(foot,.4))foot=new GeoProjection.Point(spawn.x()-Math.cos(yaw)*side,spawn.z()+Math.sin(yaw)*side);
+                    if(!map.freeSpace.clear(foot,.4))foot=map.point(scene);
+                    NpcTransportLife.rememberDisplaced(copy,driver,clock,foot.x(),foot.z());
+                }else if(!lightKind.isEmpty())VehicleTheftLife.takeLight(copy,clock,lightKind,truth,observations,witnesses);
                 else if(truck)VehicleTheftLife.takeTruck(copy,clock,truth,observations,witnesses);
                 else if(bus)VehicleTheftLife.takeBus(copy,clock,truth,observations,witnesses);
                 else{
@@ -826,7 +851,7 @@ public final class GameSession implements AutoCloseable {
             geoDrive=candidate;
             driveObstacles=List.of();driveObstaclesAt=0;
             geoDrive.meters=(!stolen&&!lightKind.isEmpty()?LightMotorLife.get(town,lightKind,"remainder"):VehicleTheftLife.get(town,stolen?"stolen-remainder":"owned-remainder"))/1000.0;
-            return drivePose(map,stolen?"Vehicle taken.":DrivingSchoolLife.allowed(town,lightKind)?"In your own vehicle.":"Driving without a license / Guida senza patente.");
+            return drivePose(map,occupied?"Driver left the car / Il conducente e sceso.":stolen?"Vehicle taken.":DrivingSchoolLife.allowed(town,lightKind)?"In your own vehicle.":"Driving without a license / Guida senza patente.");
         }
         if(geoDrive==null)throw new IllegalArgumentException("You are not driving.");
         if(command.equals("exit")){
