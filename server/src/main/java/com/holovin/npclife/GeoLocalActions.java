@@ -49,10 +49,10 @@ final class GeoLocalActions {
     static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close){return extras(t,s,room,home,close,false);}
     static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(!adult(t))return List.of();
-        var result=new ArrayList<GeoProjection.Choice>();
+        var result=new ArrayList<GeoProjection.Choice>(GeoGroceryBag.choices(t,s,room,home,close));
         var self=RebirthLife.child(t);
         int health=RebirthLife.linkedAdult(t,self)?self.health:t.player.health;
-        if(!JusticeLife.confined(t)&&!home&&close&&VenueLife.isVenue(room)){
+        if(!JusticeLife.confined(t)&&!home&&close&&VenueLife.isVenue(room)&&!(room==TownLife.Place.SUPERMARKET&&RebirthLife.linkedAdult(t,self))){
             for(var offer:VenueLife.offers(room))if(VenueLife.available(t,s,room,offer,money(t),health))
                 result.add(new GeoProjection.Choice("local-venue-"+offer.id(),offer.label()+" · €"+offer.price()+" · "+offer.minutes()+" min"));
         }
@@ -72,6 +72,7 @@ final class GeoLocalActions {
     static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(extras(t,s,room,home,close,encounter).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
         var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
+        if(id.startsWith("local-grocery-"))return GeoGroceryBag.perform(t,s,id,room,home,close);
         if(id.startsWith("local-venue-")){
             var o=VenueLife.offers(room).stream().filter(v->id.equals("local-venue-"+v.id())).findFirst().orElseThrow();
             if(linked)c.money-=o.price();else t.player.money-=o.price();
