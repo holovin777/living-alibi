@@ -35,6 +35,12 @@ func _check() -> void:
     fx.update_parts({})
     if fx.damage_meshes["front"].visible or fx.tire_meshes[1].visible:
         push_error("Repair did not clear component markers");quit(1);return
+    cockpit.update_door(1.0,1.0)
+    if absf(cockpit.driver_door.rotation.y)<1.0:
+        push_error("Driver door did not open");quit(1);return
+    cockpit.update_door(0.0,1.0)
+    if absf(cockpit.driver_door.rotation.y)>0.001:
+        push_error("Driver door did not close");quit(1);return
     var sound: AudioStreamWAV=fx._horn_sound()
     if sound.data.size()!=11200:
         push_error("Horn audio missing");quit(1);return
