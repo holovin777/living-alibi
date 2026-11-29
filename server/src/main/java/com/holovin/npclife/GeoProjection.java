@@ -712,7 +712,7 @@ final class GeoProjection {
             boolean fallen=PedestrianImpactLife.fallen(t,s,c);
             boolean displaced=NpcTransportLife.displaced(t,c,s);
             if(!fallen&&!displaced&&!outdoor(c))continue;
-            Point at=displaced?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):position(c);
+            Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):position(c);
             if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,c.activity,!fallen&&(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c))),fallen?"FALLEN":"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
         }
         for(int id:MunicipalBusFleetLife.IDS){
