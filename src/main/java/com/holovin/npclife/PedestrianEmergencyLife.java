@@ -42,6 +42,10 @@ final class PedestrianEmergencyLife {
             t.employerFunds.merge("doctor",AmbulanceLife.CARE_COST,Math::addExact);
             reset(t,c);return;
         }
+        for(var waiting:t.people.values()){
+            int queued=get(t,key(waiting));
+            if(queued>0&&(!waiting.alive||now-queued>45))t.industryStocks.remove(key(waiting));
+        }
         if(AmbulanceLife.pickup(t)!=null)return;
         var next=t.people.values().stream().filter(p->p.alive&&get(t,key(p))>0)
             .min(Comparator.comparingInt((TownLife.Citizen p)->p.health).thenComparingInt(p->get(t,key(p))).thenComparing(p->p.id)).orElse(null);
