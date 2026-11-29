@@ -114,12 +114,17 @@ func _sphere(parent: Node3D,at: Vector3,size: Vector3,color: Color) -> void:
     parent.add_child(part)
 
 func _sign(parent: Node3D,at: Vector3,words: String) -> void:
+    var board:=Vector3(at.x,1.35,at.z+0.18)
+    var width:=clampf(float(words.length())*0.065,1.1,3.0)
+    _box(parent,board,Vector3(width,0.30,0.09),Color("#38454a"))
+    for side in [-1.0,1.0]:
+        _box(parent,board+Vector3(side*width*0.37,-0.67,0),Vector3(0.07,1.34,0.07),Color("#596268"))
     var label:=Label3D.new()
     label.text=words
-    label.font_size=36
-    label.pixel_size=0.009
-    label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-    label.position=at
+    label.font_size=32
+    label.pixel_size=0.0035
+    label.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+    label.position=board+Vector3(0,0,0.055)
     parent.add_child(label)
 
 func _remove(id: String) -> void:
