@@ -52,6 +52,9 @@ class GeoRebirthTest {
         assertTrue(GameSession.geoDriverAvailable(t,s));
         var truth=new java.util.ArrayList<TownLife.Event>();
         var observations=new java.util.ArrayList<TownLife.Observation>();
+        for(var witness:java.util.List.of(t.get("marco"),t.get("elena"))){
+            witness.place=TownLife.Place.PARK;witness.destination=witness.place;witness.travelRemaining=0;witness.activity="FREE_TIME";
+        }
         GameSession.beginLinkedMotorAction(t,s.day);
         VehicleTheftLife.take(t,s,truth,observations);
         GameSession.endLinkedMotorAction(t,c);
