@@ -19,6 +19,7 @@ signal interior_changed(room: Dictionary)
 var room: Dictionary={}
 var first:=true
 var life_key:=""
+var last_health_report:=""
 var office_remark: Dictionary={}
 var remark_seen:=""
 var remark_time:=0.0
@@ -280,6 +281,11 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     var newly_confined:=bool(parsed.get("confined",false)) and not bool(world.get("confined",false))
     var newly_released:=bool(world.get("confined",false)) and not bool(parsed.get("confined",false)) and str(parsed.get("justice",{}).get("status",""))=="RELEASED"
     world=parsed
+    var phase: String=str(parsed.get("life",{}).get("phase","UNKNOWN"))
+    var report: String="health=%s alive=%s phase=%s hunger=%s thirst=%s" % [parsed.get("health","missing"),parsed.get("alive","missing"),phase,parsed.get("hunger","missing"),parsed.get("thirst","missing")]
+    if report!=last_health_report:
+        print("Life status: ",report)
+        last_health_report=report
     var serial: int=int(parsed.get("pedestrianImpactSerial",0))
     if impact_serial>=0 and serial>impact_serial:pedestrian_hit.emit()
     impact_serial=serial

@@ -77,12 +77,19 @@ for script in GeoArchitecture.gd GeoInterior.gd GeoVehicleEffects.gd GeoCockpit.
     fi
 done
 fi
+run_client() {
+    mkdir -p "$ROOT/data"
+    echo "Client log: $ROOT/data/godot.log"
+    "${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json" "$@" 2>&1 | tee "$ROOT/data/godot.log"
+}
 if [[ "$PREVIEW" == true ]]; then
-    exec "${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json"
+    run_client
+    exit
 fi
 if [[ "$CLIENT_ONLY" == true ]]; then
     curl -fsS --max-time 10 http://127.0.0.1:8091/geo/nearby >/dev/null || { echo "Start the geographic server or SSH tunnel on port 8091." >&2; exit 1; }
-    exec "${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json" --geo-world
+    run_client --geo-world
+    exit
 fi
 for cmd in python3 java mvn curl; do
     command -v "$cmd" >/dev/null || { echo "$cmd required for the shared Java world."; exit 1; }
@@ -122,4 +129,4 @@ done
 if [[ "$READY" != true ]]; then
     echo "Shared Java world failed."; tail -n 20 data/vigevano-server.log; exit 1
 fi
-"${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json" --geo-world
+run_client --geo-world

@@ -10,6 +10,12 @@ func _check() -> void:
     hud.refresh({"thirst":0,"hunger":0,"fatigue":0},"Centro","","",true)
     if hud.bars["thirst"].value!=100 or hud.bars["hunger"].value!=100 or hud.bars["fatigue"].value!=100:
         push_error("Full satisfaction must display 100 percent");quit(1);return
+    hud.refresh({"health":0,"alive":false,"life":{"phase":"CHOICE"}},"Centro","","",true)
+    if hud.values["health"].text!="—":
+        push_error("Unborn life should not show a dead health bar");quit(1);return
+    hud.refresh({"health":0,"alive":false,"life":{"phase":"LINKED_ADULT"}},"Centro","","",true)
+    if hud.values["health"].text!="0%":
+        push_error("Actual zero health must not be hidden");quit(1);return
     var lang=preload("res://scripts/GeoLanguage.gd")
     lang.Settings.select_locale("it",false)
     hud.refresh({"thirst":0},"Police custody / Custodia","","",true)

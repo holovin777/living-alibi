@@ -332,3 +332,7 @@ Cars, buses, trucks and light vehicles now have distinct reverse limits and stee
 ### Experimental 20,000-resident city
 
 The default remains 1,200 until large-city simulation speed is measured. For a separate adult test save, run `LIVING_ALIBI_POPULATION=20000 bash play.sh --test-adult`. To expand the normal saved world after backing it up, run `LIVING_ALIBI_POPULATION=20000 bash play.sh`. Immigration is one-time and does not replace the player or resurrect deceased residents. Old and new resident IDs persist together. Large public scenes use bounded social contact circles; no NPC is fabricated by Godot. The 96 nearby-actor rendering cap remains. Job assignments for immigrants use existing professions and locations; individual employer capacities, economy balance, SQLite costs and sustained 20k simulation throughput still require benchmarking. Lowering the setting does not delete immigrants.
+
+### Local diagnostics
+
+The normal geographic launcher records the current Godot session in `data/godot.log` and the Spring server in `data/vigevano-server.log`. F3 toggles diagnostics without hiding the health and needs panel. `Life status:` lines report the actual server health, life phase and needs; the birth-choice phase displays unavailable values rather than pretending a character is alive. Both logs are replaced on a new session; copy them after reproducing a problem.

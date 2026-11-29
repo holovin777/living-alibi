@@ -461,7 +461,8 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F3:
         hud.visible=not hud.visible
-        status_hud.visible=not hud.visible
+        status_hud.show()
+        hud.position=Vector2(320,12)
         return
     if game_menu.visible:
         if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:

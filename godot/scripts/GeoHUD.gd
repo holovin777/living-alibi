@@ -105,7 +105,7 @@ func refresh(world: Dictionary, location: String, hint: String, message: String,
     time_label.text="%s  ·  %02d:%02d  ·  €%s" % [life.get("name","Vigevano"),int(minute/60),minute%60,world.get("money","—")] if connected else Lang.choose("Connecting...","Connessione...")
     for metric in metrics:
         var key: String=metric[0]
-        var known: bool=world.has(key)
+        var known: bool=world.has(key) and str(life.get("phase",""))!="CHOICE"
         names[key].text=Lang.choose(metric[1],metric[2])
         var raw:=clampf(float(world.get(key,0)),0,100)
         var value:=100.0-raw if metric[4] else raw
@@ -114,7 +114,10 @@ func refresh(world: Dictionary, location: String, hint: String, message: String,
         var critical: bool=known and value<=25
         values[key].modulate=Color("#ff9d85") if critical else Color.WHITE
     var controls: String=Lang.choose("WASD · F Actions · I Character · Esc Menu","WASD · F Azioni · I Personaggio · Esc Menu") if bool(world.get("confined",false)) else Lang.choose("WASD · Space · M Map · P Phone · F Actions · I Character · Esc Menu","WASD · Spazio · M Mappa · P Telefono · F Azioni · I Personaggio · Esc Menu")
-    hint_label.text=hint+"\n"+controls
+    if connected and str(life.get("phase",""))=="CHOICE":
+        hint_label.text=Lang.choose("No active life · F: life choices","Nessuna vita attiva · F: scelta della vita")+"\n"+controls
+    else:
+        hint_label.text=hint+"\n"+controls
     var localized:=message
     for pair in [["Drank tap water","Hai bevuto acqua dal rubinetto"],["Took a shower","Hai fatto la doccia"],["Used the toilet","Hai usato il WC"],["Relaxed watching television","Ti sei rilassato guardando la TV"]]:
         localized=localized.replace(pair[0]+" / "+pair[1],Lang.choose(pair[0],pair[1]))
