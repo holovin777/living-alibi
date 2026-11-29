@@ -1942,6 +1942,7 @@ func _open_groceries() -> void:
         actions_panel.hide()
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
     action_list.add_child(close_bag)
+    _reset_action_scroll()
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
@@ -1950,7 +1951,7 @@ func _open_identity() -> void:
         action_list.remove_child(child)
         child.queue_free()
     var heading:=Label.new()
-    heading.text="CARTA D'IDENTITÀ / IDENTITY"
+    heading.text=GeoLang.choose("Identity","Identità")
     action_list.add_child(heading)
     var bag_button:=Button.new()
     bag_button.text=GeoLang.choose("Grocery bag · K","Borsa della spesa · K")
@@ -1983,6 +1984,11 @@ func _open_identity() -> void:
     else:
         info.text="Awaiting birth. / In attesa della nascita."
     action_list.add_child(info)
+    if residents.world.get("actions",[]).any(func(a):return str(a.get("id","")).begins_with("rebirth-conviction-")):
+        var beliefs:=Button.new()
+        beliefs.text=GeoLang.choose("Personal beliefs","Convinzioni personali")
+        beliefs.pressed.connect(_open_beliefs)
+        action_list.add_child(beliefs)
     var pockets:=Label.new()
     pockets.text="Pockets / Tasche"
     for item in residents.world.get("pockets",[]):pockets.text+="\n"+str(item.get("name",""))+" ×"+str(item.get("count",0))
@@ -2009,8 +2015,37 @@ func _open_identity() -> void:
         actions_panel.hide()
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
     action_list.add_child(close)
+    _reset_action_scroll()
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _open_beliefs() -> void:
+    for child in action_list.get_children():
+        action_list.remove_child(child)
+        child.queue_free()
+    WorkPanel.label(action_list,GeoLang.choose("Personal beliefs (optional)","Convinzioni personali (facoltative)"))
+    for action in residents.world.get("actions",[]):
+        var id:=str(action.get("id",""))
+        if not id.begins_with("rebirth-conviction-"):continue
+        var button:=Button.new()
+        var belief:=id.trim_prefix("rebirth-conviction-")
+        var labels: Dictionary={"CATHOLIC":["Catholic","Cattolico"],"CHRISTIAN":["Other Christian","Altro cristiano"],"MUSLIM":["Muslim","Musulmano"],"JEWISH":["Jewish","Ebreo"],"BUDDHIST":["Buddhist","Buddhista"],"HINDU":["Hindu","Induista"],"OTHER":["Other faith","Altra fede"],"AGNOSTIC":["Agnostic","Agnostico"],"ATHEIST":["Atheist","Ateo"],"reflect":["Quiet reflection","Riflessione"]}
+        var words: Array=labels.get(belief,[belief,belief])
+        button.text=GeoLang.choose(str(words[0]),str(words[1]))
+        button.pressed.connect(_perform_action.bind(id))
+        action_list.add_child(button)
+    var back:=Button.new()
+    back.text=GeoLang.choose("Back","Indietro")
+    back.pressed.connect(_open_identity)
+    action_list.add_child(back)
+    _reset_action_scroll()
+    actions_panel.show()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    _reset_action_scroll()
+
+func _reset_action_scroll() -> void:
+    var scroll:=action_list.get_parent() as ScrollContainer
+    if scroll!=null:scroll.set_deferred("scroll_vertical",0)
 
 func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     for child in action_list.get_children():
@@ -2040,6 +2075,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             WorkPanel.label(action_list,GeoLang.choose("Waiting for the server to provide life choices.","In attesa delle scelte di vita dal server."))
         WorkPanel.label(action_list,GeoLang.choose("The game chooses a family or creates a new household if needed.","Il gioco sceglie una famiglia o ne crea una nuova se necessario."))
         # No unrelated actions or false health values.
+        _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
@@ -2088,6 +2124,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_custody)
+        _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
@@ -2159,6 +2196,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_child)
+        _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
@@ -2201,6 +2239,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_home)
+        _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
@@ -2227,6 +2266,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_venue)
+        _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
@@ -2245,10 +2285,11 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         more.text=GeoLang.choose("Other actions","Altre azioni")
         more.pressed.connect(func():_open_actions(false,true))
         action_list.add_child(more)
+        _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
-    if bool(residents.world.get("rebirth",false)) and expanded:
+    if bool(residents.world.get("rebirth",false)) and expanded and str(room.get("id",""))!="HOME":
         var life: Dictionary=residents.world.get("life",{})
         var biography:=Label.new()
         biography.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -2384,7 +2425,10 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     for action in residents.world.get("actions",[]):
         var id:=str(action.get("id",""))
         if work_only and not id.begins_with("firm:"):continue
-        if id.begins_with("rebirth-travel-"):continue
+        if id.begins_with("rebirth-travel-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-chat-"):continue
+        if id.begins_with("rebirth-job-") and str(room.get("id","")) not in ["OFFICE","MARKET","CAFE","BAKERY","PIZZERIA","GELATERIA"]:continue
+        if id in ["rebirth-home-go","rebirth-home-exit"]:continue
+        if id.begins_with("firm:") and not work_only:continue
         if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" and (id.begins_with("rebirth-travel-") or id.begins_with("rebirth-job-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-chat-")):continue
         if str(room.get("id",""))=="HOME" and not InteriorScene.action_fixture(id).is_empty():continue
         if id.begins_with("local-tattoo-"):
@@ -2400,6 +2444,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         actions_panel.hide()
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
     action_list.add_child(close)
+    _reset_action_scroll()
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
@@ -2524,6 +2569,7 @@ func _open_fixture_actions(fixture: String) -> void:
         actions_panel.hide()
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
     action_list.add_child(close)
+    _reset_action_scroll()
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
