@@ -340,6 +340,6 @@ func _prison_yard() -> void:
     _sign("RIENTRO / RETURN · E",Vector3(0,2.7,12.7))
     var sun:=DirectionalLight3D.new()
     sun.rotation_degrees=Vector3(-60,-35,0)
-    sun.light_energy=0.65
+    sun.light_energy=0.18
     sun.shadow_enabled=false
     add_child(sun)
