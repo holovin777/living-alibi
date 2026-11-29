@@ -917,7 +917,7 @@ final class GeoProjection {
         separatePedestrians(nearby,conversation);
         nearby.sort(Comparator.comparingDouble((Actor a)->new Point(a.x,a.z).distance(viewer)).thenComparing(Actor::id));
         var nearest=room==null?nearestEntrance(player,rebirth?linked:null):room;
-        boolean canEnter=!confined&&nearServiceEntrance(nearest,player)&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&(RebirthLife.linkedAdult(t,linked)||RebirthLife.linkedChild(t,linked)&&nearest==linked.home):p.alive&&p.travelRemaining==0);
+        boolean canEnter=!confined&&nearServiceEntrance(nearest,player)&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&(RebirthLife.linkedAdult(t,linked)||RebirthLife.linkedChild(t,linked)&&(nearest==linked.home||nearest==TownLife.Place.SCHOOL&&SchoolCommunityLife.classHours(s))):p.alive&&p.travelRemaining==0);
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();

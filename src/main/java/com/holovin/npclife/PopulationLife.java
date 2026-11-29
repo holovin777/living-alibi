@@ -50,6 +50,7 @@ final class PopulationLife {
             EducationLife.attendance(town,c,clock);
             OpinionLife.read(town,c,clock.day,clock.minute);
         }
+        SchoolCommunityLife.tick(town,clock);
     }
 
     private static void lifeTick(TownLife.Town town,TownLife.Citizen c,WorldState clock,
@@ -143,8 +144,8 @@ final class PopulationLife {
         else if(!publicSafety&&!child&&!carrier&&!RebirthLife.linkedAdult(town,c)&&PublicSafetyLife.alarmed(town,c,clock.day,minute))desired=c.home;
         else if(venueCommute)desired=c.workplace;
         else if(sleeping)desired=c.home;
-        else if(child&&!(workday&&minute>=480&&minute<780)&&AthleticsLife.destination(town,c,clock)!=null)desired=AthleticsLife.destination(town,c,clock);
-        else if(child)desired=c.age>=6&&workday&&minute>=480&&minute<780?TownLife.Place.SCHOOL:
+        else if(child&&!SchoolCommunityLife.classHours(clock)&&AthleticsLife.destination(town,c,clock)!=null)desired=AthleticsLife.destination(town,c,clock);
+        else if(child)desired=c.age>=6&&SchoolCommunityLife.classHours(clock)?TownLife.Place.SCHOOL:
                 RebirthLife.linkedChild(town,c)?c.home:ChildSearchLife.leisure(c,clock);
         else if(volunteering||seekingMeal&&!working)desired=CaritasLife.PLACE;
         else if(itEmployee && working)desired=TownLife.Place.OFFICE;
@@ -249,7 +250,7 @@ final class PopulationLife {
         else if(FireServiceLife.assigned(town,c)&&c.place==FireServiceLife.site(town))c.activity="FIREFIGHTING";
         else if(search!=null&&manual==null)c.activity="SEARCHING_FOR_CHILD";
         else if(RebirthLife.childOutsideHome(town,c))c.activity="OUTSIDE_HOME";
-        else if(RebirthLife.freeChild(town,c)&&manual!=null)c.activity="FREE_TIME";
+        else if(RebirthLife.freeChild(town,c)&&manual!=null)c.activity=c.place==TownLife.Place.SCHOOL&&SchoolCommunityLife.classHours(clock)?"STUDYING":c.place==TownLife.Place.PARK?"PLAYING":"FREE_TIME";
         else if(sleeping&&!fireWorking)c.activity="SLEEPING";
         else if(venueCommute&&c.place==c.workplace)c.activity="FREE_TIME";
         else if(sick)c.activity="SICK_LEAVE";

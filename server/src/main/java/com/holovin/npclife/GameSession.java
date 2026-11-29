@@ -1200,6 +1200,11 @@ public final class GameSession implements AutoCloseable {
             if(!GeoLife.canWalk(town,state))throw new IllegalArgumentException("Walking unavailable / Movimento non disponibile.");
             if(RebirthLife.linkedChild(town,c)){
                 var home=map.point(c.home);
+                if(geoInterior==TownLife.Place.SCHOOL&&c.place==TownLife.Place.SCHOOL){
+                    var school=map.point(c.place);
+                    if(Math.hypot(x-school.x(),z-(school.z()+5.6))>3)throw new IllegalArgumentException("Approach the exit door / Avvicinati alla porta.");
+                    geoInterior=null;return;
+                }
                 if(GeoLife.atHome(c)){
                     if(Math.hypot(x-home.x(),z-(home.z()+5.6))>3)throw new IllegalArgumentException("Approach the exit door / Avvicinati alla porta.");
                     gardenAction("rebirth-child-exit");geoInterior=null;return;
@@ -1207,6 +1212,10 @@ public final class GameSession implements AutoCloseable {
                 if(map.nearServiceEntrance(c.home,new GeoProjection.Point(x,z))){
                     var copy=town.copy();RebirthLife.childEnterHome(copy);
                     applyInternal(copy,0,"Returned home / Sei tornato a casa.",true);geoInterior=null;return;
+                }
+                if(map.nearServiceEntrance(TownLife.Place.SCHOOL,new GeoProjection.Point(x,z))&&SchoolCommunityLife.classHours(state)){
+                    var copy=town.copy();RebirthLife.childArriveAtSchool(copy,state);
+                    applyInternal(copy,0,"Entered school / Sei entrato a scuola.",true);geoInterior=TownLife.Place.SCHOOL;return;
                 }
                 throw new IllegalArgumentException("Use F for permitted outings / Usa F per le passeggiate.");
             }
@@ -2007,6 +2016,15 @@ public final class GameSession implements AutoCloseable {
             if(action.startsWith("rebirth-home-")){
                 var home=RebirthLife.homeAction(copy,state.day,action.substring("rebirth-home-".length()));
                 return applyInternal(copy,home.minutes(),home.message(),true);
+            }
+            if(action.equals("rebirth-school-go")){
+                if(!SchoolCommunityLife.classHours(state))throw new IllegalArgumentException("School is closed / La scuola è chiusa.");
+                int duration=RebirthLife.childTravel(copy,TownLife.Place.SCHOOL,state.day,state.minute);
+                return applyInternal(copy,duration,"Going to school / Vai a scuola.",true);
+            }
+            if(action.equals("rebirth-school-lesson")||action.equals("rebirth-school-friends")||action.equals("rebirth-park-play")){
+                String message=SchoolCommunityLife.playerActivity(copy,state,action);
+                return applyInternal(copy,0,message,true);
             }
             if(action.equals("rebirth-skip-adult"))return applyInternal(copy,0,ChildhoodPrologue.skipToAdult(copy),true);
             if(action.equals("rebirth-child-toys")||action.equals("rebirth-child-birthday")){

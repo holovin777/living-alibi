@@ -513,6 +513,16 @@ final class RebirthLife {
         if(duration>0){c.destination=destination;c.travelRemaining=duration;c.activity="TRAVELING";}
         return duration;
     }
+    static void childArriveAtSchool(TownLife.Town t,WorldState s){
+        var c=child(t);
+        if(!linkedChild(t,c)||c.age<6||!awakePresent(c)||!SchoolCommunityLife.classHours(s))
+            throw new IllegalArgumentException("School is closed / La scuola è chiusa.");
+        int index=PlayerLife.publicPlaces().indexOf(TownLife.Place.SCHOOL);
+        if(index<0)throw new IllegalStateException("School destination missing.");
+        t.industryStocks.put(TRAVEL,index+1);
+        c.place=TownLife.Place.SCHOOL;c.destination=c.place;c.travelRemaining=0;c.activity="STUDYING";
+        synchronize(t);
+    }
     static void childEnterHome(TownLife.Town t){
         var c=child(t);
         if(!linkedChild(t,c)||c.travelRemaining>0)throw new IllegalArgumentException("Home unavailable.");

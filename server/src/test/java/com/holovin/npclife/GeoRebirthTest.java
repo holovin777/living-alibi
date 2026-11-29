@@ -5,6 +5,22 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void schoolFriendsArePersistentAndLessonsAreNotDuplicated(){
+        var s=new WorldState();s.day=2;s.minute=660;
+        var t=TownLife.create(s);
+        var pupils=PopulationGenerator.add(t,4);
+        for(var c:pupils){c.age=10;c.employed=false;c.place=TownLife.Place.SCHOOL;c.destination=c.place;c.travelRemaining=0;c.activity="STUDYING";}
+        SchoolCommunityLife.tick(t,s);
+        int count=t.peerRelationships.size();
+        assertTrue(pupils.stream().allMatch(c->!SchoolCommunityLife.view(t,s,c).friends().isEmpty()));
+        SchoolCommunityLife.tick(t,s);assertEquals(count,t.peerRelationships.size());
+        var a=pupils.getFirst();int funds=t.employerFunds.getOrDefault("school",0);
+        t.employerFunds.put("school",funds+10);
+        assertTrue(SchoolCommunityLife.lesson(t,s,a));
+        assertFalse(SchoolCommunityLife.lesson(t,s,a));
+        assertEquals(funds+9,t.employerFunds.get("school"));
+        s.day=100;assertFalse(SchoolCommunityLife.classHours(s));
+    }
     @Test void residentialCareSceneAndPayAreSharedAndConserved(){
         var s=new WorldState();var t=TownLife.create(s);s.day=300;s.minute=1080;
         var children=PopulationGenerator.add(t,2);

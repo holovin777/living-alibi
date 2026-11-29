@@ -885,7 +885,7 @@ func _physics_process(delta: float) -> void:
                 var predicted:=current+Vector2(direction.x,direction.z)*speed*delta
                 if Movement.outside_limit(life,center,current,predicted):
                     direction=Vector3.ZERO
-                    movement_notice="Childhood boundary / Limite infanzia · F: permitted travel / spostamenti"
+                    movement_notice=GeoLang.choose("District boundary · F: travel","Limite del quartiere · F: spostamenti")
     var target_velocity:=Vector2(direction.x,direction.z)*speed
     var horizontal:=Vector2(walker.velocity.x,walker.velocity.z)
     horizontal=horizontal.move_toward(target_velocity,delta*(20.0 if direction.is_zero_approx() else 16.0))
@@ -2102,8 +2102,14 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         for action in residents.world.get("actions",[]):
             var id:=str(action.get("id",""))
             if id=="rebirth-prologue-step":continue
-            if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday"] or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
+            if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday","rebirth-school-go","rebirth-school-lesson","rebirth-school-friends","rebirth-park-play"] or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
                 _add_custody_button(id,str(action.get("label",id)))
+        var school: Dictionary=childhood.get("schoolLife",{})
+        if years>=6 and not school.is_empty():
+            WorkPanel.label(action_list,GeoLang.choose("School days: ","Giorni di scuola: ")+str(childhood.get("schoolDays",0)))
+            if bool(school.get("vacation",false)):WorkPanel.label(action_list,GeoLang.choose("School holidays","Vacanze scolastiche"))
+            for friend in school.get("friends",[]):
+                WorkPanel.label(action_list,str(friend.get("name",""))+" · "+GeoLang.choose("Friendship","Amicizia")+" "+str(friend.get("affinity",0))+"%")
         for member in residents.world.get("household",[]):
             var role: String=GeoLang.choose("Parent","Genitore") if str(member.get("relationship",""))=="PARENT" else (GeoLang.choose("Caregiver","Educatore") if str(member.get("relationship",""))=="CAREGIVER" else GeoLang.choose("Household","Familiare"))
             var state: String=str(member.get("status",""))

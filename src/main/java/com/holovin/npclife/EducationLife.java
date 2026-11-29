@@ -48,7 +48,7 @@ final class EducationLife {
         ensureResident(t,c);
         int day=clock.day;
         if(DemographyLife.child(c)&&c.age>=6&&c.place==TownLife.Place.SCHOOL&&"STUDYING".equals(c.activity)
-                &&clock.minute==600&&(day-1)%7<5&&get(t,c,"last-school")<day){
+                &&clock.minute==600&&SchoolCommunityLife.classHours(clock)&&get(t,c,"last-school")<day){
             int funds=t.employerFunds.getOrDefault("school",0);
             if(funds<1)return;
             t.employerFunds.put("school",funds-1);
