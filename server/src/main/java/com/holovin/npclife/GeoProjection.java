@@ -25,11 +25,11 @@ final class GeoProjection {
     }
     record Choice(String id,String label){}
     record CityService(District location,String category,String italian,boolean enterable,int occupants,boolean accessible){}
-    static final List<TownLife.Place> CITY_SERVICES=List.of(TownLife.Place.CAFE,TownLife.Place.BAKERY,TownLife.Place.MARKET,TownLife.Place.LIBRARY,TownLife.Place.OFFICE,TownLife.Place.CLINIC,TownLife.Place.SCHOOL,TownLife.Place.WORKSHOP,TownLife.Place.FACTORY,TownLife.Place.PORTICI,TownLife.Place.PARK,TownLife.Place.CENTRO,TownLife.Place.GIARDINI,TownLife.Place.STAZIONE,TownLife.Place.FUEL_STATION);
+    static final List<TownLife.Place> CITY_SERVICES=List.of(TownLife.Place.CAFE,TownLife.Place.BAKERY,TownLife.Place.MARKET,TownLife.Place.LIBRARY,TownLife.Place.OFFICE,TownLife.Place.CLINIC,TownLife.Place.SCHOOL,TownLife.Place.WORKSHOP,TownLife.Place.FACTORY,TownLife.Place.PORTICI,TownLife.Place.PARK,TownLife.Place.CENTRO,TownLife.Place.GIARDINI,TownLife.Place.STAZIONE,TownLife.Place.FUEL_STATION,TownLife.Place.PIZZERIA,TownLife.Place.GELATERIA,TownLife.Place.RESTAURANT,TownLife.Place.PHARMACY,TownLife.Place.BARBERSHOP,TownLife.Place.SUPERMARKET,TownLife.Place.HOTEL);
     static String serviceItalian(TownLife.Place p){return switch(p){
-        case CAFE->"Bar Centrale";case BAKERY->"Panetteria";case MARKET->"Mercato";case LIBRARY->"Biblioteca";case OFFICE->"Uffici comunali";case CLINIC->"Clinica";case SCHOOL->"Scuola";case WORKSHOP->"Officina";case FACTORY->"Fabbrica";case PORTICI->"Studio tatuaggi";case PARK->"Parco";case CENTRO->"Centro storico";case GIARDINI->"Giardini comunali";case STAZIONE->"Stazione";case FUEL_STATION->"Distributore";default->p.label;};}
+        case PIZZERIA->"Pizzeria";case GELATERIA->"Gelateria";case RESTAURANT->"Ristorante";case PHARMACY->"Farmacia";case BARBERSHOP->"Barbiere";case SUPERMARKET->"Supermercato";case HOTEL->"Albergo";case CAFE->"Bar Centrale";case BAKERY->"Panetteria";case MARKET->"Mercato";case LIBRARY->"Biblioteca";case OFFICE->"Uffici comunali";case CLINIC->"Clinica";case SCHOOL->"Scuola";case WORKSHOP->"Officina";case FACTORY->"Fabbrica";case PORTICI->"Studio tatuaggi";case PARK->"Parco";case CENTRO->"Centro storico";case GIARDINI->"Giardini comunali";case STAZIONE->"Stazione";case FUEL_STATION->"Distributore";default->p.label;};}
     static boolean serviceAccessible(TownLife.Town t,WorldState s,TownLife.Place p){
-        return !FireRecoveryLife.closed(t,p)&&(p!=TownLife.Place.CAFE||s.minute>=420&&s.minute<1260);
+        return !FireRecoveryLife.closed(t,p)&&(VenueLife.isVenue(p)?VenueLife.open(p,s.minute):p!=TownLife.Place.CAFE||s.minute>=420&&s.minute<1260);
     }
     List<CityService> cityServices(TownLife.Town t,WorldState s){
         var counts=new EnumMap<TownLife.Place,Integer>(TownLife.Place.class);
@@ -179,7 +179,7 @@ final class GeoProjection {
         // Legacy core cells occupy the first 5x5 slots of a 21x21 fictional
         // grid. They are NOT the northwest corner of the real geographic map.
         // Anchor the core around the map origin, before allocating rural blocks.
-        places.sort(Comparator.comparingInt(p->p==TownLife.Place.CENTRO?0:p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES?1:CityExpansionLife.outer(p)?3:2));
+        places.sort(Comparator.comparingInt(p->VenueLife.isVenue(p)?4:p==TownLife.Place.CENTRO?0:p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES?1:CityExpansionLife.outer(p)?3:2));
         var urban=new HashSet<String>();
         for(String id:largest){
             Grid g=grid(nodes.get(id));int count=0;
@@ -190,7 +190,7 @@ final class GeoProjection {
         for(var p:places){
             var c=CityExpansionLife.cell(p);
             boolean core=!CityExpansionLife.outer(p);
-            Point desired=core?new Point((c.x()-1)*220.0,(c.y()-1)*250.0):new Point(
+            Point desired=VenueLife.isVenue(p)?point(switch(p){case PHARMACY->TownLife.Place.CLINIC;case SUPERMARKET->TownLife.Place.MARKET;case HOTEL->TownLife.Place.STAZIONE;default->TownLife.Place.CENTRO;}):core?new Point((c.x()-1)*220.0,(c.y()-1)*250.0):new Point(
                 minX+(maxX-minX)*(c.x()+.5)/CityExpansionLife.WIDTH,
                 minZ+(maxZ-minZ)*(c.y()+.5)/CityExpansionLife.HEIGHT);
             Set<String> candidates=available.isEmpty()?largest:available;
@@ -343,7 +343,7 @@ final class GeoProjection {
         return List.copyOf(result);
     }
     static boolean hasInterior(TownLife.Place p){
-        return switch(p){case MARKET,BAKERY,CAFE,SCHOOL,CLINIC,WORKSHOP,LIBRARY,OFFICE,FACTORY,PORTICI->true;default->false;};
+        return switch(p){case MARKET,BAKERY,CAFE,SCHOOL,CLINIC,WORKSHOP,LIBRARY,OFFICE,FACTORY,PORTICI,PIZZERIA,GELATERIA,RESTAURANT,PHARMACY,BARBERSHOP,SUPERMARKET,HOTEL->true;default->false;};
     }
     static boolean indoor(TownLife.Citizen c){
         return c.alive&&c.travelRemaining==0&&hasInterior(c.place)
@@ -385,7 +385,7 @@ final class GeoProjection {
             if("WORKING".equals(c.activity)&&workers<6){
                 x=-5+workers*2;z=-4.7;heading=Math.PI;workers++;
                 pose=place==TownLife.Place.SCHOOL&&"TEACHING".equals(work)?"TEACH":
-                     switch(place){case MARKET,BAKERY,CAFE->"SERVE";case WORKSHOP,FACTORY->"REPAIR";case CLINIC->"EXAM";default->"DESK";};
+                     switch(place){case MARKET,BAKERY,CAFE,PIZZERIA,GELATERIA,RESTAURANT,PHARMACY,BARBERSHOP,SUPERMARKET,HOTEL->"SERVE";case WORKSHOP,FACTORY->"REPAIR";case CLINIC->"EXAM";default->"DESK";};
             }else if(place==TownLife.Place.SCHOOL&&"STUDYING".equals(c.activity)&&students<12){
                 x=-4.5+(students%4)*3;z=-1.2+(students/4)*2.2;students++;pose="STUDY";
             }else{
