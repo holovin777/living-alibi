@@ -479,7 +479,7 @@ func _input(event: InputEvent) -> void:
                 var id: String="custody-yard-return" if str(room.get("id",""))=="PRISON_YARD" else "custody-yard-enter"
                 if residents.world.get("actions",[]).any(func(action):return str(action.get("id",""))==id):
                     residents.perform(id,pos)
-                else:residents.last_message=GeoLang.choose("Cell locked · F: activities","Cella chiusa · F: attività")
+                else:residents.last_message=GeoLang.yard_hint(str(residents.world.get("justice",{}).get("status","")),residents.world.get("actions",[]),residents.minute)
                 _update_navigation()
                 get_viewport().set_input_as_handled()
                 return
@@ -797,7 +797,7 @@ func _update_navigation() -> void:
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
-        hint="%s · %dh %02dm · %s" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.choose("T: talk · F: activities · E: return","T: parla · F: attività · E: rientra") if str(room.get("id",""))=="PRISON_YARD" else GeoLang.choose("F: activities · T: talk to officer","F: attività · T: parla con l’agente")]
+        hint="%s · %dh %02dm · %s · F / T" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.yard_hint(str(justice.get("status","")),residents.world.get("actions",[]),residents.minute)]
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
@@ -1312,9 +1312,13 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         info.text="%s · %s min %s" % [GeoLang.status(str(justice.get("status",""))),justice.get("minutesRemaining",0),GeoLang.choose("remaining","rimanenti")]
         var note:=Label.new()
         note.text=GeoLang.choose("Outdoor recreation · 09:00–11:00 / 15:00–17:00","Ora d’aria · 09:00–11:00 / 15:00–17:00") if str(justice.get("status",""))=="PRISON" else GeoLang.choose("Food, water, rest and activities","Cibo, acqua, riposo e attività")
+        note.text+="\n%02d:%02d · %s" % [int(residents.minute/60),residents.minute%60,GeoLang.yard_hint(str(justice.get("status","")),residents.world.get("actions",[]),residents.minute)]
         note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         action_list.add_child(note)
-        for item in residents.world.get("actions",[]):
+        var custody_actions: Array=residents.world.get("actions",[]).duplicate()
+        var priority:=["custody-yard-enter","custody-yard-wait","custody-yard-return"]
+        custody_actions.sort_custom(func(a,b):return int(str(a.get("id","")) not in priority)<int(str(b.get("id","")) not in priority))
+        for item in custody_actions:
             var id:=str(item.get("id",""))
             if not id.begins_with("custody-") and not id.begins_with("local-tattoo-"):continue
             var button:=Button.new()
@@ -1322,6 +1326,12 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             button.custom_minimum_size.y=36
             button.pressed.connect(_perform_action.bind(id))
             action_list.add_child(button)
+        var close_custody:=Button.new()
+        close_custody.text=GeoLang.choose("Close","Chiudi")
+        close_custody.pressed.connect(func():
+            actions_panel.hide()
+            Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+        action_list.add_child(close_custody)
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
