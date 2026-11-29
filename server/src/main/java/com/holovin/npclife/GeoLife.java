@@ -162,7 +162,7 @@ final class GeoLife {
     static boolean canGeoStreetTalk(TownLife.Town t,WorldState s,TownLife.Citizen c){
         var self=RebirthLife.child(t);
         return RebirthLife.linkedAdult(t,self)&&canWalk(t,s)&&!atHome(self)&&c!=self
-                &&RebirthLife.awakePresent(c)&&!NpcJusticeLife.confined(t,c,s)&&GeoProjection.outdoor(c);
+                &&c!=null&&c.alive&&!"SLEEPING".equals(c.activity)&&!NpcJusticeLife.confined(t,c,s)&&GeoProjection.outdoor(c);
     }
     static boolean canTalk(TownLife.Town t,TownLife.Citizen c){
         var self=RebirthLife.child(t);
