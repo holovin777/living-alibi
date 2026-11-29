@@ -5,6 +5,33 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void codingClubTrainingIsLimitedAndDevelopsSkill(){
+        var s=new WorldState();s.day=2;s.minute=1050;
+        var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var pupil=RebirthLife.child(t);pupil.age=12;pupil.place=TownLife.Place.LIBRARY;pupil.destination=pupil.place;pupil.activity="READING";
+        int skill=EducationLife.get(t,pupil,"technical");
+        YouthClubLife.act(t,s,"join");YouthClubLife.act(t,s,"train");
+        assertEquals(1,YouthClubLife.view(t,s,pupil).sessions());
+        assertEquals(Math.min(100,skill+2),EducationLife.get(t,pupil,"technical"));
+        assertThrows(IllegalArgumentException.class,()->YouthClubLife.act(t,s,"train"));
+    }
+    @Test void invitedFriendKeepsTheirHomeAndMustActuallyArrive(){
+        var s=new WorldState();s.day=2;s.minute=960;var t=TownLife.create(s);
+        RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var host=RebirthLife.child(t);host.age=10;RebirthLife.childEnterHome(t);
+        var guest=PopulationGenerator.add(t,1).getFirst();guest.age=10;guest.employed=false;guest.activity="AT_HOME";guest.travelRemaining=0;
+        guest.sociability=100;
+        var rel=new SocialLife.Relationship(host.id,guest.id);rel.affinity=90;rel.trust=90;rel.conversations=5;
+        t.peerRelationships.put(SocialNetwork.key(host.id,guest.id),rel);
+        String original=guest.homeUnit;
+        YouthClubLife.act(t,s,"invite-"+guest.id);
+        guest.travelRemaining=2;assertTrue(YouthClubLife.guests(t,s,host).isEmpty());
+        guest.travelRemaining=0;guest.place=host.home;guest.activity="VISITING_FRIEND";
+        assertEquals(java.util.List.of(guest),YouthClubLife.guests(t,s,host));
+        YouthClubLife.act(t,s,"play");assertEquals(original,guest.homeUnit);
+        assertThrows(IllegalArgumentException.class,()->YouthClubLife.act(t,s,"play"));
+        s.minute=1140;assertTrue(YouthClubLife.guests(t,s,host).isEmpty());
+    }
     @Test void homeworkGradesPersistAndCannotBeRepeated(){
         var s=new WorldState();s.day=2;s.minute=600;
         var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);

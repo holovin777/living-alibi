@@ -125,6 +125,8 @@ final class PopulationLife {
         boolean seekingMeal=CaritasLife.seekingMeal(town,c,clock);
         TownLife.Place desired;
         TownLife.Place manual=child?RebirthLife.childOuting(town,c,clock.day,minute):RebirthLife.manualDestination(town,c);
+        TownLife.Place youthVisit=child?YouthClubLife.visitDestination(town,c,clock):null;
+        TownLife.Place coding=child?YouthClubLife.destination(town,c,clock):null;
         if(RebirthLife.outsideHome(town,c)&&(sleeping||sick)){
             RebirthLife.resumeRoutine(town);manual=null;
         }
@@ -144,6 +146,9 @@ final class PopulationLife {
         else if(!publicSafety&&!child&&!carrier&&!RebirthLife.linkedAdult(town,c)&&PublicSafetyLife.alarmed(town,c,clock.day,minute))desired=c.home;
         else if(venueCommute)desired=c.workplace;
         else if(sleeping)desired=c.home;
+        else if(child&&youthVisit!=null)desired=youthVisit;
+        else if(child&&!SchoolCommunityLife.classHours(clock)&&coding!=null)desired=coding;
+        else if(child&&!SchoolCommunityLife.classHours(clock)&&CultureLife.destination(town,c,clock)!=null)desired=CultureLife.destination(town,c,clock);
         else if(child&&!SchoolCommunityLife.classHours(clock)&&AthleticsLife.destination(town,c,clock)!=null)desired=AthleticsLife.destination(town,c,clock);
         else if(child)desired=c.age>=6&&SchoolCommunityLife.classHours(clock)?TownLife.Place.SCHOOL:
                 RebirthLife.linkedChild(town,c)?c.home:ChildSearchLife.leisure(c,clock);
@@ -254,6 +259,7 @@ final class PopulationLife {
         else if(sleeping&&!fireWorking)c.activity="SLEEPING";
         else if(venueCommute&&c.place==c.workplace)c.activity="FREE_TIME";
         else if(sick)c.activity="SICK_LEAVE";
+        else if(child&&youthVisit!=null&&c.place==youthVisit)c.activity="VISITING_FRIEND";
         else if(child)c.activity=c.place==TownLife.Place.SCHOOL?"STUDYING":c.place==c.home?"AT_HOME":
                 c.place==TownLife.Place.LIBRARY?"READING":c.place==TownLife.Place.PARK?"PLAYING":"FREE_TIME";
         else if(RebirthLife.outsideHome(town,c))c.activity="OUTSIDE_HOME";

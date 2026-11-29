@@ -32,6 +32,7 @@ final class SchoolCommunityLife {
     }
     static void tick(TownLife.Town t,WorldState s){
         SchoolStudyLife.tick(t,s);
+        YouthClubLife.tick(t,s);
         if(s.minute!=660&&s.minute!=960)return;
         var groups=new HashMap<String,List<TownLife.Citizen>>();
         for(var c:t.people.values())if(meeting(c,s)&&!RebirthLife.linkedChild(t,c))

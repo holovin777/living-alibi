@@ -2102,12 +2102,17 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         for action in residents.world.get("actions",[]):
             var id:=str(action.get("id",""))
             if id=="rebirth-prologue-step" or id.begins_with("rebirth-homework-answer-"):continue
-            if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday","rebirth-school-go","rebirth-school-lesson","rebirth-school-friends","rebirth-park-play"] or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
+            if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday","rebirth-school-go","rebirth-school-lesson","rebirth-school-friends","rebirth-park-play"] or id.begins_with("rebirth-early-") or id.begins_with("rebirth-youth-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-hobby-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
                 _add_custody_button(id,str(action.get("label",id)))
         var school: Dictionary=childhood.get("schoolLife",{})
         if years>=6 and not school.is_empty():
             WorkPanel.label(action_list,GeoLang.choose("School days: ","Giorni di scuola: ")+str(childhood.get("schoolDays",0)))
             if bool(school.get("vacation",false)):WorkPanel.label(action_list,GeoLang.choose("School holidays","Vacanze scolastiche"))
+            var youth: Dictionary=childhood.get("youthLife",{})
+            if bool(youth.get("member",false)):
+                WorkPanel.label(action_list,GeoLang.choose("Coding club sessions: ","Lezioni di programmazione: ")+str(youth.get("sessions",0)))
+            if not str(youth.get("guest","")).is_empty():
+                WorkPanel.label(action_list,GeoLang.choose("Guest: ","Ospite: ")+str(youth.get("guest","")))
             var studies: Dictionary=school.get("studies",{})
             WorkPanel.label(action_list,GeoLang.choose("Average grade: ","Media voti: ")+("%.1f / 10" % float(studies.get("average",0)) if int(studies.get("completed",0))>0 else "—"))
             if bool(studies.get("canAnswer",false)):
