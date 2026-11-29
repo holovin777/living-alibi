@@ -17,6 +17,22 @@ final class VenueLife {
     static int opens(TownLife.Place p){return switch(p){case PIZZERIA,GELATERIA,RESTAURANT->660;case BARBERSHOP->540;case HOTEL->420;default->480;};}
     static int closes(TownLife.Place p){return switch(p){case PIZZERIA,GELATERIA,RESTAURANT,HOTEL->1320;case SUPERMARKET->1200;default->1140;};}
     static boolean open(TownLife.Place p,int minute){return isVenue(p)&&minute>=opens(p)&&minute<closes(p);}
+    static boolean scheduled(TownLife.Citizen c,int day,int minute){
+        var p=workplace(c.occupation);
+        if(p==null||c.workplace!=p||!open(p,minute))return false;
+        int shift=Math.floorMod(c.personalSeed,2);
+        int middle=(opens(p)+closes(p))/2;
+        if(Math.floorMod(c.personalSeed+day,7)==0)return false;
+        return shift==0?minute<middle+60:minute>=middle-60;
+    }
+    static boolean payHour(TownLife.Town t,TownLife.Citizen c){
+        var p=workplace(c.occupation);
+        if(p==null||c.workplace!=p||RetailLife.foodRole(c.occupation))return false;
+        String account=account(p);
+        int cash=t.employerFunds.getOrDefault(account,0);
+        if(cash>=8){t.employerFunds.put(account,cash-8);c.money=Math.addExact(c.money,8);}
+        return true;
+    }
     static boolean onDuty(TownLife.Town t,WorldState s,TownLife.Place p){return t.people.values().stream().anyMatch(c->c.alive&&c.employed&&c.place==p&&c.workplace==p&&workplace(c.occupation)==p&&c.travelRemaining==0&&"WORKING".equals(c.activity)&&!NpcJusticeLife.confined(t,c,s));}
     static boolean migrate(TownLife.Town t,WorldState s){
         boolean changed=false;
