@@ -277,7 +277,7 @@ func end_conversation() -> void:
 func speak(id: String,message: String,pos: Vector2) -> void:
     dialogue_speaker=""
     dialogue_speech=""
-    _action("speak",{"id":id,"message":message,"language":"it","x":pos.x,"z":pos.y})
+    _action("speak",{"id":id,"message":message,"language":"it" if preload("res://scripts/GeoLanguage.gd").italian() else "en","x":pos.x,"z":pos.y})
     if action_pending:
         speech_request=true
         speaking_remaining=0.0
