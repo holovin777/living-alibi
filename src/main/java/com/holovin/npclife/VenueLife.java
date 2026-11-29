@@ -17,13 +17,34 @@ final class VenueLife {
     static int opens(TownLife.Place p){return switch(p){case PIZZERIA,GELATERIA,RESTAURANT->660;case BARBERSHOP->540;case HOTEL->420;default->480;};}
     static int closes(TownLife.Place p){return switch(p){case PIZZERIA,GELATERIA,RESTAURANT,HOTEL->1320;case SUPERMARKET->1200;default->1140;};}
     static boolean open(TownLife.Place p,int minute){return isVenue(p)&&minute>=opens(p)&&minute<closes(p);}
-    static boolean scheduled(TownLife.Citizen c,int day,int minute){
+    private static String shiftKey(TownLife.Citizen c){return "venue:shift:"+c.id;}
+    static int shift(TownLife.Town t,TownLife.Citizen c){
+        return t.industryStocks.getOrDefault(shiftKey(c),Math.floorMod(c.personalSeed,2)+1)-1;
+    }
+    static boolean scheduled(TownLife.Town t,TownLife.Citizen c,int day,int minute){
         var p=workplace(c.occupation);
         if(p==null||c.workplace!=p||!open(p,minute))return false;
-        int shift=Math.floorMod(c.personalSeed,2);
         int middle=(opens(p)+closes(p))/2;
-        if(Math.floorMod(c.personalSeed+day,7)==0)return false;
-        return shift==0?minute<middle+60:minute>=middle-60;
+        return shift(t,c)==0?minute<middle+60:minute>=middle-60;
+    }
+    static boolean preparing(TownLife.Town t,TownLife.Citizen c,int minute){
+        var p=workplace(c.occupation);
+        if(p==null||c.workplace!=p)return false;
+        int start=shift(t,c)==0?opens(p):(opens(p)+closes(p))/2-60;
+        int lead=Math.min(180,Math.max(15,TownLife.travelTime(c.home,p)+10));
+        return minute>=start-lead&&minute<start;
+    }
+    static boolean balanceShifts(TownLife.Town t){
+        boolean changed=false;
+        for(var p:PLACES){
+            var staff=t.people.values().stream().filter(c->c.alive&&c.employed&&c.age>=18&&c.age<67&&c.workplace==p&&workplace(c.occupation)==p)
+                .sorted(Comparator.comparing(c->c.id)).toList();
+            for(int i=0;i<staff.size();i++){
+                String key=shiftKey(staff.get(i));int shift=1+i%2;
+                if(t.industryStocks.getOrDefault(key,0)!=shift){t.industryStocks.put(key,shift);changed=true;}
+            }
+        }
+        return changed;
     }
     static boolean payHour(TownLife.Town t,TownLife.Citizen c){
         var p=workplace(c.occupation);
@@ -33,7 +54,13 @@ final class VenueLife {
         if(cash>=8){t.employerFunds.put(account,cash-8);c.money=Math.addExact(c.money,8);}
         return true;
     }
-    static boolean onDuty(TownLife.Town t,WorldState s,TownLife.Place p){return t.people.values().stream().anyMatch(c->c.alive&&c.employed&&c.place==p&&c.workplace==p&&workplace(c.occupation)==p&&c.travelRemaining==0&&"WORKING".equals(c.activity)&&!NpcJusticeLife.confined(t,c,s));}
+    static long staffCount(TownLife.Town t,TownLife.Place p){
+        return t.people.values().stream().filter(c->c.alive&&c.employed&&c.workplace==p&&workplace(c.occupation)==p).count();
+    }
+    static long dutyCount(TownLife.Town t,WorldState s,TownLife.Place p){
+        return t.people.values().stream().filter(c->c.alive&&c.employed&&c.place==p&&c.workplace==p&&workplace(c.occupation)==p&&c.travelRemaining==0&&"WORKING".equals(c.activity)&&!NpcJusticeLife.confined(t,c,s)).count();
+    }
+    static boolean onDuty(TownLife.Town t,WorldState s,TownLife.Place p){return dutyCount(t,s,p)>0;}
     static boolean migrate(TownLife.Town t,WorldState s){
         boolean changed=false;
         for(var c:t.people.values()){
@@ -52,13 +79,13 @@ final class VenueLife {
             if(!isVenue(role.workplace())||!StaffingLife.funded(t,role))continue;
             while(StaffingLife.count(t,role)<role.target()){
                 var candidate=t.people.values().stream().filter(c->StaffingLife.eligible(t,c,s))
-                    .filter(c->!c.employed||c.workplace!=role.workplace()&&StaffingLife.role(c.occupation)!=null&&StaffingLife.count(t,StaffingLife.role(c.occupation))>StaffingLife.role(c.occupation).target())
+                    .filter(c->!c.employed||c.workplace!=role.workplace()&&(StaffingLife.role(c.occupation)==null||StaffingLife.count(t,StaffingLife.role(c.occupation))>StaffingLife.role(c.occupation).target()))
                     .findFirst().orElse(null);
                 if(candidate==null)break;
                 StaffingLife.assign(t,s,candidate,role,true);changed=true;
             }
         }
-        return changed;
+        return balanceShifts(t)||changed;
     }
     static TownLife.Place outing(TownLife.Citizen c,int day,int minute){
         if(c.age<18||c.health<50||c.fatigue>=75)return null;
