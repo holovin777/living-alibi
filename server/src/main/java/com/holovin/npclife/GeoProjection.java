@@ -503,6 +503,16 @@ final class GeoProjection {
             "fire:"+FireServiceLife.get(t,"started")+(state.status().equals("FIGHTING")?":arrived":""),route.points(),fraction*route.meters(),"LA FIRE1");
     }
     TrafficCar ambulanceVehicle(TownLife.Town t,WorldState s){
+        var incident=PedestrianEmergencyLife.pickup(t);
+        if(incident!=null){
+            boolean returning=PedestrianEmergencyLife.transporting(t);
+            var route=motorRoute(returning?incident:TownLife.Place.CLINIC,returning?TownLife.Place.CLINIC:incident);
+            if(route!=null){
+                double f=PedestrianEmergencyLife.progress(t,s);
+                var at=route.at(f);var a=route.at(Math.max(0,f-.005));var b=route.at(Math.min(1,f+.005));
+                return new TrafficCar("ambulance-resident",at.x,at.z,Math.atan2(-(b.x-a.x),-(b.z-a.z)),"AMBULANCE",100,"ems:"+PedestrianEmergencyLife.get(t,PedestrianEmergencyLife.START),route.points(),f*route.meters(),"LA EMS2");
+            }
+        }
         var pickup=AmbulanceLife.pickup(t);
         if(pickup==null||!t.player.alive||JusticeLife.confined(t)||RebirthLife.active(t))return null;
         var state=AmbulanceLife.view(t,s);
@@ -718,13 +728,18 @@ final class GeoProjection {
         var talking=new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
         for(var c:t.people.values()){
-            if(!c.alive)continue;population++;
+            if(!c.alive){
+                if(PedestrianImpactLife.fallen(t,s,c)&&c!=linked){var at=new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c));if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,"DECEASED",false,"FALLEN",0,"","",GameSession.appearanceStage(c)));}
+                continue;
+            }
+            population++;
             if(c==linked)continue;
             if(c.travelRemaining>0)commuting++;
             if(NpcTransportLife.mode(t,c)==NpcTransportLife.BUS&&NpcTransportLife.get(t,c,"fleet-bus")>0)continue;
             var vehicle=movingVehicle(t,c);
             if(vehicle!=null){if(new Point(vehicle.x,vehicle.z).distance(player)<=160)traffic.putIfAbsent(vehicle.id,vehicle);continue;}
-            boolean fallen=PedestrianImpactLife.fallen(t,s,c);
+            boolean fallen=PedestrianImpactLife.fallen(t,s,c)||PedestrianEmergencyLife.waiting(t,c);
+            if(PedestrianEmergencyLife.patient(t)==c&&PedestrianEmergencyLife.transporting(t))continue;
             boolean displaced=NpcTransportLife.displaced(t,c,s);
             if(!fallen&&!displaced&&!outdoor(c))continue;
             Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):leisurePosition(c,s);
