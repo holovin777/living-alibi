@@ -1026,6 +1026,7 @@ public final class GameSession implements AutoCloseable {
             boolean encounter=interior==null&&GeoLocalActions.encounter(copy,state,view.residents(),new GeoProjection.Point(x,z));
             String message=GeoLocalActions.perform(copy,state,action,room,home,close,encounter);
             int duration=0;
+            if(action.startsWith("local-grocery-cook-")&&!persistentWorld)duration=FoodLife.recipe(action.substring("local-grocery-cook-".length())).minutes();
             if(action.startsWith("local-venue-")&&!persistentWorld){
                 duration=VenueLife.offers(room).stream().filter(o->action.equals("local-venue-"+o.id())).mapToInt(VenueLife.Offer::minutes).findFirst().orElse(0);
             }
