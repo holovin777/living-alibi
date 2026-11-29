@@ -106,6 +106,40 @@ func _historic_upper(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: f
                 var pilaster:=at+tangent*(length/columns*0.5-0.10)-Vector3.UP*0.1
                 _box("historic_trim",pilaster,Vector3(0.12,floor_height*0.77,0.11),tangent,normal)
 
+# Baroque-inspired church frontage on the existing mapped church edge.
+# No claim of surveyed reconstruction; underlying footprint remains unchanged.
+func _church_front(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: float) -> void:
+    var width:=a.distance_to(b)
+    var mid: Vector3=(a+b)*0.5+normal*0.16
+    var lower:=minf(h*0.53,6.5)
+    _rect("historic_trim",mid+Vector3.UP*lower*0.5,tangent,width,lower)
+    var bays:=clampi(roundi(width/4.5),1,5)
+    for i in range(bays):
+        var center:=a.lerp(b,(i+0.5)/bays)+normal*0.21
+        var door_width:=minf(2.2,width/bays*0.56)
+        var door_height:=minf(3.1,lower*0.65)
+        _rect("historic_stone",center+Vector3.UP*door_height*0.5,tangent,door_width+0.4,door_height+0.30)
+        _rect("door",center+normal*0.035+Vector3.UP*door_height*0.5,tangent,door_width,door_height)
+        for side in [-1.0,1.0]:
+            var column:=center+tangent*float(side)*(width/bays*0.43)+normal*0.10
+            _box("historic_stone",column+Vector3.UP*lower*0.5,Vector3(0.32,lower,0.38),tangent,normal)
+            _box("historic_trim",column+Vector3.UP*(lower-0.18),Vector3(0.58,0.36,0.55),tangent,normal)
+    _box("historic_stone",mid+Vector3.UP*lower,Vector3(width,0.35,0.42),tangent,normal)
+    var upper_width:=width*0.65
+    var upper_height:=maxf(1.0,h-lower-0.5)
+    _rect("historic_trim",mid+Vector3.UP*(lower+upper_height*0.5),tangent,upper_width,upper_height)
+    for side in [-1.0,1.0]:
+        var win:=mid+tangent*float(side)*upper_width*0.22+normal*0.07+Vector3.UP*(lower+upper_height*0.5)
+        _rect("historic_stone",win,tangent,1.4,minf(2.5,upper_height*0.8))
+        _rect("glass",win+normal*0.02,tangent,1.08,minf(2.1,upper_height*0.66))
+    var top:=mid+Vector3.UP*(lower+upper_height)
+    for i in range(16):
+        var t0:=PI*i/16.0
+        var t1:=PI*(i+1)/16.0
+        var p:=top+tangent*cos(t0)*upper_width*0.5+Vector3.UP*sin(t0)*1.5
+        var q:=top+tangent*cos(t1)*upper_width*0.5+Vector3.UP*sin(t1)*1.5
+        _quad("historic_trim",top,p,q,q)
+
 func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array()) -> void:
     var points: Array=feature["points"]
     var h:=float(feature["height"])
@@ -142,6 +176,9 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
             if historic:
                 for floor_index in range(1,floors):
                     _box("stone",mid+normal*0.05+Vector3.UP*(floor_index*floor_height),Vector3(length,0.13,0.13),tangent,normal)
+        if type in ["church","cathedral"] and length>=6.0 and faces_square(a,b,normal,square):
+            _church_front(a,b,tangent,normal,h)
+            continue
         if length<3.2 or floor_height<2.0 or type in ["garage","garages","shed","roof","ruins","church","chapel","industrial","warehouse"]:continue
         var arcade:=length>=3.2 and floor_height>=2.5 and faces_square(a,b,normal,square)
         if arcade:
