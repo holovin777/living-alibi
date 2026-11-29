@@ -677,7 +677,7 @@ final class GeoProjection {
         availableActions.addAll(property.actions());
         if(rebirth){availableActions.clear();availableActions.addAll(GeoLocalActions.filter(GeoLife.choices(t,s,this),room,privateRoom,room!=null&&point(room).distance(player)<=12));}
         if(confined){availableActions.clear();availableActions.addAll(GeoCustody.choices(t,s));}
-        availableActions.addAll(GeoLocalActions.extras(t,s,room,privateRoom,room!=null&&point(room).distance(player)<=12));
+        availableActions.addAll(GeoLocalActions.extras(t,s,room,privateRoom,room!=null&&point(room).distance(player)<=12,room==null&&GeoLocalActions.encounter(t,s,nearby.subList(0,Math.min(40,nearby.size())),player)));
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(40,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
             p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),

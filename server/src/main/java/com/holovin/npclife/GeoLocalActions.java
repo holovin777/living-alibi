@@ -40,9 +40,14 @@ final class GeoLocalActions {
         for(var k:SubstanceLife.Kind.values()){int count=SubstanceLife.carried(t,c,k);if(count>0)result.add(new Item(k.label,count));}
         return List.copyOf(result);
     }
+    // An intentionally abstract game encounter; no actual substance, real source or real pricing.
+    static boolean encounter(TownLife.Town t,WorldState s,List<GeoProjection.Actor> actors,GeoProjection.Point point){
+        return actors.stream().anyMatch(actor->{var c=t.people.get(actor.id());return c!=null&&c.age>=18&&actor.talkable()&&Math.hypot(actor.x()-point.x(),actor.z()-point.z())<=4&&Math.floorMod(c.personalSeed+s.day,17)==0;});
+    }
     static int money(TownLife.Town t){var c=RebirthLife.child(t);return RebirthLife.linkedAdult(t,c)?c.money:t.player.money;}
     static boolean adult(TownLife.Town t){return RebirthLife.active(t)?RebirthLife.linkedAdult(t,RebirthLife.child(t)):t.player.alive;}
-    static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close){
+    static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close){return extras(t,s,room,home,close,false);}
+    static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(!adult(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>();
         boolean prison=prison(t,s),salon=!JusticeLife.confined(t)&&salon(room,home,close)&&s.minute>=540&&s.minute<1080;
@@ -53,14 +58,19 @@ final class GeoLocalActions {
             for(var k:List.of(SubstanceLife.Kind.CAFFEINE,SubstanceLife.Kind.ALCOHOL,SubstanceLife.Kind.NICOTINE))
                 if(SubstanceLife.carried(t,c,k)<3)result.add(new GeoProjection.Choice("local-buy-"+k.name(),"Buy / Compra "+k.label+" · €3"));
         }
+        if(encounter&&room==null&&!home&&!JusticeLife.confined(t)&&RebirthLife.linkedAdult(t,c)&&RebirthLife.awakePresent(c)&&c.money>=12&&SubstanceLife.carried(t,c,SubstanceLife.Kind.OTHER)==0&&SubstanceLife.get(t,c,"fictional-offer-day")<s.day)
+            result.add(new GeoProjection.Choice("local-buy-OTHER","Fictional contraband item / Oggetto vietato (simulazione) · 12 game credits"));
         return List.copyOf(result);
     }
-    static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close){
-        if(extras(t,s,room,home,close).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
+    static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close){return perform(t,s,id,room,home,close,false);}
+    static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close,boolean encounter){
+        if(extras(t,s,room,home,close,encounter).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
         var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
         if(id.startsWith("local-buy-")){
             var kind=SubstanceLife.Kind.valueOf(id.substring("local-buy-".length()));
-            c.money-=3;SubstanceLife.set(t,c,"carried:"+kind.name(),SubstanceLife.carried(t,c,kind)+1);
+            c.money-=kind==SubstanceLife.Kind.OTHER?12:3;
+            if(kind==SubstanceLife.Kind.OTHER)SubstanceLife.set(t,c,"fictional-offer-day",s.day);
+            SubstanceLife.set(t,c,"carried:"+kind.name(),SubstanceLife.carried(t,c,kind)+1);
             return "Item added to pockets / Articolo in tasca.";
         }
         var mark=Tattoo.valueOf(id.substring("local-tattoo-".length()));int price=mark.prison?5:30;

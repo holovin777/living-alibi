@@ -14,10 +14,14 @@ class GeoLocalActionsTest {
         assertFalse(SubstanceLife.canConsume(t,c,s,SubstanceLife.Kind.CAFFEINE));
         assertThrows(IllegalArgumentException.class,()->SubstanceLife.consume(t,c,s,SubstanceLife.Kind.CAFFEINE));
         assertThrows(IllegalArgumentException.class,()->GeoLocalActions.perform(t,s,"local-tattoo-LEAF",null,false,false));
+        assertThrows(IllegalArgumentException.class,()->GeoLocalActions.perform(t,s,"local-buy-OTHER",null,false,false));
         GeoLocalActions.perform(t,s,"local-buy-CAFFEINE",TownLife.Place.MARKET,false,true);
         assertEquals(97,c.money);assertEquals(1,SubstanceLife.carried(t,c,SubstanceLife.Kind.CAFFEINE));
         SubstanceLife.consume(t,c,s,SubstanceLife.Kind.CAFFEINE);
         assertEquals(0,SubstanceLife.carried(t,c,SubstanceLife.Kind.CAFFEINE));
+        GeoLocalActions.perform(t,s,"local-buy-OTHER",null,false,false,true);
+        assertEquals(1,SubstanceLife.carried(t,c,SubstanceLife.Kind.OTHER));
+        assertThrows(IllegalArgumentException.class,()->GeoLocalActions.perform(t,s,"local-buy-OTHER",null,false,false,true));
         GeoLocalActions.perform(t,s,"local-tattoo-LEAF",TownLife.Place.PORTICI,false,true);
         assertEquals(1,GeoLocalActions.marks(t.copy()).size());
         assertThrows(IllegalArgumentException.class,()->GeoLocalActions.perform(t,s,"local-tattoo-BROKEN_CHAIN",TownLife.Place.PORTICI,false,true));

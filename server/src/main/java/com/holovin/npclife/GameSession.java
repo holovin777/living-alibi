@@ -987,11 +987,12 @@ public final class GameSession implements AutoCloseable {
     synchronized GeoProjection.ActionResult geoAction(GeoProjection map,String action,double x,double z)throws SQLException{
         if(action!=null&&action.startsWith("local-")){
             if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
-            var copy=town.copy();var view=geoNearby(map,x,z);var interior=view.interior();
+            var view=geoNearby(map,x,z);var copy=town.copy();var interior=view.interior();
             var room=interior==null||"HOME".equals(interior.id())||"CUSTODY".equals(interior.id())?null:TownLife.Place.valueOf(interior.id());
             boolean home=interior!=null&&"HOME".equals(interior.id());
             boolean close=room!=null&&map.point(room).distance(new GeoProjection.Point(x,z))<=12;
-            String message=GeoLocalActions.perform(copy,state,action,room,home,close);
+            boolean encounter=interior==null&&GeoLocalActions.encounter(copy,state,view.residents(),new GeoProjection.Point(x,z));
+            String message=GeoLocalActions.perform(copy,state,action,room,home,close,encounter);
             return new GeoProjection.ActionResult(applyInternal(copy,0,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy)).message(),null);
         }
         if(JusticeLife.confined(town)){
