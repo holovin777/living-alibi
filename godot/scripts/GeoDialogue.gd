@@ -130,12 +130,19 @@ func reply(message: String, ok: bool,speaker: String="",speech: String="") -> vo
     set_waiting(false)
     input.grab_focus()
     if ok and voice.button_pressed:
-        if voice_id.is_empty():
-            var voices:=DisplayServer.tts_get_voices_for_language("it")
-            if not voices.is_empty():voice_id=str(voices[0])
-        if not voice_id.is_empty():
-            DisplayServer.tts_speak(words,voice_id,75,1.0,1.0,0,true)
-        else:status.text="No Italian system voice / Voce italiana non disponibile"
+        var voices:=DisplayServer.tts_get_voices_for_language("it" if Lang.italian() else "en")
+        if not voices.is_empty():
+            voices.sort()
+            var profile:=voice_profile(target,voices.size())
+            voice_id=str(voices[int(profile["index"])])
+            DisplayServer.tts_speak(words,voice_id,75,float(profile["pitch"]),float(profile["rate"]),0,true)
+        else:
+            status.text=Lang.choose("No system voice for this language","Voce di sistema non disponibile per questa lingua")
+
+# Stable variation by resident ID, even when only one system voice is installed.
+static func voice_profile(id: String,count: int) -> Dictionary:
+    var seed_value:=id.hash()
+    return {"index":posmod(seed_value,maxi(1,count)),"pitch":0.82+float(posmod(seed_value,19))*0.02,"rate":0.86+float(posmod(id.reverse().hash(),15))*0.02}
 
 func finish(reason: String) -> void:
     set_waiting(false)
