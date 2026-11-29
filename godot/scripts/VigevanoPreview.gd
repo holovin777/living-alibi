@@ -1438,6 +1438,31 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         return
+    if str(room.get("id","")) in ["PIZZERIA","GELATERIA","RESTAURANT","PHARMACY","BARBERSHOP","SUPERMARKET","HOTEL"] and not expanded and not work_only:
+        var venue_id:=str(room.get("id",""))
+        title.text=GeoLang.pair(str(room.get("label",venue_id)))
+        for service in residents.world.get("phone",{}).get("services",[]):
+            if str(service.get("location",{}).get("id",""))==venue_id:
+                title.text=GeoLang.choose(str(service.get("location",{}).get("label",venue_id)),str(service.get("italian",venue_id)))
+                break
+        info.text=GeoLang.choose("Available services","Servizi disponibili")
+        var available:=0
+        for action in residents.world.get("actions",[]):
+            var id:=str(action.get("id",""))
+            if id.begins_with("local-venue-"):
+                _add_custody_button(id,str(action.get("label","")))
+                available+=1
+        if available==0:
+            WorkPanel.label(action_list,GeoLang.choose("No service available: check staff, opening hours, money or stock.","Nessun servizio disponibile: controlla personale, orario, denaro e scorte."))
+        var close_venue:=Button.new()
+        close_venue.text=GeoLang.choose("Close","Chiudi")
+        close_venue.pressed.connect(func():
+            actions_panel.hide()
+            Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+        action_list.add_child(close_venue)
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
     if str(room.get("id",""))=="CAFE" and not expanded and not work_only:
         title.text="Bar Centrale"
         info.text=GeoLang.choose("Open 07:00–21:00 · choose an order","Aperto 07:00–21:00 · scegli cosa ordinare")
