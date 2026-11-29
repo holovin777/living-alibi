@@ -1023,8 +1023,18 @@ func _update_navigation() -> void:
         hud.text+="\nHunger %s · Thirst %s · %s" % [world.get("hunger",0),world.get("thirst",0),"Cycling" if world.get("cycling",false) else "Walking"]
         if residents.action_pending:hud.text+="\nJava is processing your action..."
         if not residents.last_message.is_empty():hud.text+="\n"+residents.last_message
-        _sync_parked_vehicle(owned_car,world.get("parkedCar"),pos,Vector3(2.5,0.05,0))
-        if owned_car.visible:traffic.set_plate(owned_car,str(world.get("ownedCarPlate","")))
+        var saved_parking=world.get("ownedCarParking")
+        if saved_parking is Dictionary:
+            _sync_parked_vehicle(owned_car,saved_parking,pos,Vector3(0,0.05,0))
+            owned_car.rotation.y=float(saved_parking.get("heading",0))
+        else:
+            _sync_parked_vehicle(owned_car,world.get("parkedCar"),pos,Vector3(2.5,0.05,0))
+            owned_car.rotation.y=0.0
+        if owned_car.visible:
+            traffic.set_plate(owned_car,str(world.get("ownedCarPlate","")))
+            var parked_fx=_traffic_effects(owned_car,"CAR")
+            parked_fx.update_parts(world.get("ownedCarParts",{}))
+            parked_fx.update_effects(false,false,false,0,int(world.get("carCondition",100)),false)
         if driving:owned_car.hide()
         _sync_civilian(world.get("civilianCar"),pos)
         _sync_parked_vehicle(reserve_bus,world.get("parkedBus"),pos,Vector3(0,0.05,0))
@@ -1259,6 +1269,8 @@ func _drive_frame(delta: float) -> void:
     var brake_pressed: bool=Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_SHIFT) or (drive_speed>0.1 and (Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)))
     driving_effects.update_effects(lights,brake_pressed,drive_speed<-.1,drive_indicator,int(residents.driving.get("condition",100)))
     driving_body.update_signals(lights,drive_indicator,int(residents.driving.get("condition",100)))
+    var parts: Dictionary=residents.driving.get("parts",{})
+    driving_body.update_parts(parts)
     if not driving_light.is_empty():
         rider_body.position=walker.position-Vector3(0,1.0,0)
         rider_body.rotation.y=walker.rotation.y
