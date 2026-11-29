@@ -89,7 +89,7 @@ public final class GameSession implements AutoCloseable {
         if(population>=24&&!NpcTransportLife.enabled(town)){town.industryStocks.put(NpcTransportLife.ENABLED,1);changed=true;}
         if(randomBirth){
             changed=RebirthLife.enableRandomBirth(town,firstLaunch)||changed;
-            if(firstLaunch&&chooseFirstSex){FirstLifeChoice.require(town);changed=true;}
+            if(chooseFirstSex)changed=FirstLifeChoice.require(town)||changed;
             if(!FirstLifeChoice.pending(town))changed=InitialFamilyLife.start(town,state)||changed;
         }
         // Old save files might contain a deceased visitor.
@@ -1863,7 +1863,7 @@ public final class GameSession implements AutoCloseable {
                 InitialFamilyLife.start(copy,state);
                 return applyInternal(copy,0,"Birth preference recorded. / Preferenza di nascita registrata.",true);
             }
-            if(FirstLifeChoice.pending(copy))throw new IllegalArgumentException("Choose your first character first.");
+            if(FirstLifeChoice.pending(copy))throw new IllegalArgumentException("Choose your new character first.");
             if(action.equals("rebirth-birth-now"))return applyInternal(copy,0,RebirthLife.birthNow(copy,state),true);
             if(action.equals("rebirth-door-lock")||action.equals("rebirth-door-unlock")){
                 FamilyDoorLife.act(copy,state,action.endsWith("-lock"));
