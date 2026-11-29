@@ -19,6 +19,21 @@ func _check() -> void:
     var chat=preload("res://scripts/GeoDialogue.gd").new()
     root.add_child(chat)
     chat.open_for("one")
+    chat.set_waiting(true)
+    chat._process(5.0)
+    if chat.input.editable or not chat.send_button.disabled or not chat.status.text.contains("Thinking") or not chat.status.text.contains("5s"):
+        push_error("Dialogue waiting feedback missing");quit(1);return
+    chat._process(12.0)
+    if not chat.status.text.contains("17s") or not chat.status.text.contains("Still waiting"):
+        push_error("Long dialogue wait feedback missing");quit(1);return
+    chat.set_waiting(false)
+    if not chat.input.editable or chat.send_button.disabled or chat.is_processing():
+        push_error("Dialogue waiting did not reset");quit(1);return
+    chat.set_waiting(true)
+    chat.hide()
+    if chat.waiting_for_reply or chat.is_processing():
+        push_error("Hidden dialogue kept waiting animation active");quit(1);return
+    chat.open_for("one")
     chat.add_line("Hello")
     chat.reply("Ciao",true,"Unknown officer","Ciao")
     chat.reply("Mi chiamo Andrea.",true,"Andrea","Mi chiamo Andrea.")
