@@ -39,6 +39,20 @@ public final class PopulationDatabaseSmokeTest {
                 check(town.get("resident-0009")!=null,"unique IDs after restarting");
                 db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
             }
+            // Cross the historical four-digit boundary without generating an enormous DB in the fast smoke test.
+            try(var db=new WorldDatabase(path)){
+                var state=db.load();var town=db.loadTown(state);
+                var high=new TownLife.Citizen("resident-19999","Test resident","Electrician",TownLife.Place.NORTH_RESIDENCES);
+                high.generationIndex=19999;town.people.put(high.id,high);
+                PopulationGenerator.add(town,1);
+                db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
+            }
+            try(var db=new WorldDatabase(path)){
+                var town=db.loadTown(db.load());
+                check(town.get("resident-20000").generationIndex==20000,"five-digit identity persisted");
+                check(town.get("resident-20000").workplace!=null,"large city job persisted");
+                check(PopulationGenerator.add(town,1).getFirst().id.equals("resident-20001"),"historical IDs remain monotonic");
+            }
             System.out.println("PopulationDatabaseSmokeTest: ALL CHECKS PASSED");
         } finally {
             Files.deleteIfExists(path);

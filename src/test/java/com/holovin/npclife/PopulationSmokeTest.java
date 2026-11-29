@@ -49,7 +49,9 @@ public final class PopulationSmokeTest {
         check(more.getFirst().id.equals("resident-0021"),"IDs advance without collisions");
         check(town.people.size()==22,"copy modified separately");
         int remaining=PopulationGenerator.MAX_GENERATED-(int)DemographyLife.living(copy);
-        while(remaining>0){int batch=Math.min(20,remaining);PopulationGenerator.add(copy,batch);remaining-=batch;}
+        PopulationGenerator.addBulk(copy,remaining);
+        check(copy.get("resident-20000").generationIndex==20000,"five digit resident ID");
+        check(DemographyLife.byIndex(copy,20000)==copy.get("resident-20000"),"indexed identity lookup");
         check(DemographyLife.living(copy)==PopulationGenerator.MAX_GENERATED,"larger world reaches bounded capacity");
         try { PopulationGenerator.add(copy,1); throw new AssertionError("limit not enforced"); }
         catch(IllegalArgumentException expected) { /* configured maximum */ }

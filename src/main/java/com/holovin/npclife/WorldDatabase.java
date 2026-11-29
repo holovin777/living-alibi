@@ -709,7 +709,7 @@ final class WorldDatabase implements AutoCloseable {
                 String id=rs.getString("id");
                 if(!town.people.containsKey(id)) {
                     // Never manufacture unknown IDs: only explicitly generated people can load.
-                    if(!id.matches("resident-[0-9]{4}"))continue;
+                    if(!id.matches("resident-[0-9]{4,6}"))continue;
                     String fullName=rs.getString("name"),occupation=rs.getString("occupation");
                     if(fullName==null||fullName.isBlank()||occupation==null||occupation.isBlank())
                         throw new SQLException("Generated resident has missing identity: "+id);

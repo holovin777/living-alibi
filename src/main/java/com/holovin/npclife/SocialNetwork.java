@@ -62,7 +62,9 @@ final class SocialNetwork {
         }
         long now=(long)(clock.day-1)*1440L+clock.minute;
         for(var group:byScene.values()) {
-            for(int i=0;i<group.size();i++)for(int j=i+1;j<group.size();j++) {
+            // Keep small households exact. In crowded public scenes, model a bounded local contact circle.
+            int reach=group.size()<=32?group.size():5;
+            for(int i=0;i<group.size();i++)for(int j=i+1;j<group.size()&&j<=i+reach;j++) {
                 var first=group.get(i);var second=group.get(j);
                 if((first.id.equals("marco")&&second.id.equals("elena")) ||
                    (first.id.equals("elena")&&second.id.equals("marco")))continue;
@@ -144,7 +146,19 @@ final class SocialNetwork {
                 relation.conversations++;
                 social.add(new SocialLife.Interaction(clock.day,clock.minute,
                         relation.firstId,relation.secondId,first.place,kind,description));
-                TownLife.publish(town,clock,first.id,first.place,description,truth,witnesses);
+                if(group.size()<=32)TownLife.publish(town,clock,first.id,first.place,description,truth,witnesses);
+                else {
+                    // Ambient conversations are heard by the participants and nearby contacts, not an entire city district.
+                    var event=new TownLife.Event(clock.day,clock.minute,first.id,first.place,first.currentSpace(),description);
+                    truth.add(event);
+                    for(int w=Math.max(0,i-2);w<Math.min(group.size(),j+3);w++){
+                        var witness=group.get(w);
+                        if(witness.presentAt(first.place)&&witness.currentSpace().equals(first.currentSpace())){
+                            witnesses.add(new TownLife.Observation(witness.id,clock.day,clock.minute,first.place,first.currentSpace(),description));
+                            KnowledgeLife.witnessed(town,event,witness.id);
+                        }
+                    }
+                }
                 // Social contact also benefits Marco without any AI calls.
                 if(first.id.equals("marco") || second.id.equals("marco")) {
                     clock.loneliness=clamp(clock.loneliness-5);

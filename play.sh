@@ -137,7 +137,7 @@ SAVE="$ROOT/data/world.db"
 if [[ "$MODE" == "--server-only" ]]; then
     echo "Game API: http://127.0.0.1:8080/api/v1/world"
     echo "Save: $SAVE"
-    exec java -jar "$JAR" --living-alibi.database="$SAVE" --living-alibi.persistent-world=true
+    exec java -jar "$JAR" --living-alibi.database="$SAVE" --living-alibi.population="${LIVING_ALIBI_POPULATION:-1200}" --living-alibi.persistent-world=true
 fi
 
 SERVER_PID=""
@@ -153,7 +153,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 echo "Starting local world (save: $SAVE)..."
-java -jar "$JAR" --living-alibi.database="$SAVE" >"$ROOT/data/server.log" 2>&1 &
+java -jar "$JAR" --living-alibi.database="$SAVE" --living-alibi.population="${LIVING_ALIBI_POPULATION:-1200}" >"$ROOT/data/server.log" 2>&1 &
 SERVER_PID="$!"
 
 READY=false

@@ -10,7 +10,11 @@ import java.util.SplittableRandom;
 final class PopulationGenerator {
     private PopulationGenerator() { }
 
-    static final int MAX_GENERATED = 4096; // Transitional population ceiling; historical IDs remain limited to 9999.
+    static final int MAX_GENERATED=24000; // Live population; reserve space for births above the 20k city target.
+    static final int MAX_HISTORICAL_ID=999999;
+    static String residentId(int index){return "resident-%04d".formatted(index);}
+    private static final String[] CITY_JOBS={"Electrician","Plumber","Heating technician","Engineer","Programmer","Office clerk","Bank clerk","Librarian","Barber","Furniture seller","Clothing seller","Electronics seller","Mechanic","Teacher","Nurse","Market vendor"};
+    private static final TownLife.Place[] CITY_WORKPLACES={TownLife.Place.WORKSHOP,TownLife.Place.WORKSHOP,TownLife.Place.WORKSHOP,TownLife.Place.WORKSHOP,TownLife.Place.OFFICE,TownLife.Place.OFFICE,TownLife.Place.OFFICE,TownLife.Place.LIBRARY,TownLife.Place.BARBERSHOP,TownLife.Place.WORKSHOP,TownLife.Place.PORTICI,TownLife.Place.PORTICI,TownLife.Place.WORKSHOP,TownLife.Place.SCHOOL,TownLife.Place.CLINIC,TownLife.Place.MARKET};
     private static final String[] FIRST = {"Amelia","Luca","Giulia","Pietro","Sofia","Davide",
             "Chiara","Matteo","Aurora","Nico","Beatrice","Alessandro","Marta","Andrea",
             "Valentina","Filippo","Elisa","Riccardo","Irene","Samuele","Sara","Leonardo",
@@ -27,11 +31,16 @@ final class PopulationGenerator {
 
     static List<TownLife.Citizen> add(TownLife.Town town,int count) {
         if(count<1 || count>20)throw new IllegalArgumentException("Generate 1–20 residents per command.");
+        return addBulk(town,count);
+    }
+    /** Startup immigration: build the existing-name set and next ID only once. */
+    static List<TownLife.Citizen> addBulk(TownLife.Town town,int count){
+        if(count<1||count>MAX_GENERATED)throw new IllegalArgumentException("Invalid immigration size.");
         long existing=DemographyLife.living(town);
         if(existing+count>MAX_GENERATED)
             throw new IllegalArgumentException("Maximum "+MAX_GENERATED+" generated residents in this prototype.");
         int next=town.people.values().stream().mapToInt(p->p.generationIndex).max().orElse(0)+1;
-        if(next+count-1>9999)throw new IllegalArgumentException("Historical resident ID capacity reached.");
+        if((long)next+count-1>MAX_HISTORICAL_ID)throw new IllegalArgumentException("Historical resident ID capacity reached.");
         Set<String> names=new HashSet<>();
         for(var citizen:town.people.values())names.add(citizen.name);
         List<TownLife.Citizen> generated=new ArrayList<>();
@@ -45,7 +54,7 @@ final class PopulationGenerator {
             int job=rng.nextInt(JOBS.length);
             var home=rng.nextBoolean()?TownLife.Place.NORTH_RESIDENCES:TownLife.Place.SOUTH_RESIDENCES;
             if(index>64)home=CityExpansionLife.newHome(index);
-            String id="resident-%04d".formatted(index);
+            String id=residentId(index);
             var c=new TownLife.Citizen(id,name,JOBS[job],home);
             c.home=home;c.workplace=WORKPLACES[job];
             // Two genuinely employed industrial workers per initial 12 residents,
@@ -65,7 +74,12 @@ final class PopulationGenerator {
             // Reserve two food-shop jobs in larger worlds without changing earlier identities.
             if(index==29||index==30){c.occupation=index==29?"Pizzaiolo":"Gelataio";c.workplace=index==29?TownLife.Place.PIZZERIA:TownLife.Place.GELATERIA;}
             if(index==31){c.occupation=PostalLife.OCCUPATION;c.workplace=TownLife.Place.OFFICE;}
+            if(index>4096 && index%12!=6 && index%12!=7 && index%12!=8 && index%12!=9){
+                int role=Math.floorMod(index,CITY_JOBS.length);
+                c.occupation=CITY_JOBS[role];c.workplace=CITY_WORKPLACES[role];
+            }
             c.age=rng.nextInt(19,71);
+            if(index>4096&&c.age>=67){c.occupation="Retired";c.employed=false;}
             if(index==31)c.age=Math.min(c.age,64);
             if(index==29||index==30)c.age=Math.min(c.age,64);
             c.sociability=rng.nextInt(15,91);

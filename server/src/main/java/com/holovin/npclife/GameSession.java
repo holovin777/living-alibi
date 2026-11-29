@@ -77,11 +77,7 @@ public final class GameSession implements AutoCloseable {
             int adultTarget=firstLaunch&&randomBirth?Math.min(population,PopulationGenerator.MAX_GENERATED-4):population;
             int missing=Math.max(0,adultTarget-(int)DemographyLife.living(town));
             if(missing>0)firstNew=town.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)+1;
-            while(missing>0){
-                int batch=Math.min(20,missing);
-                PopulationGenerator.add(town,batch);
-                missing-=batch;
-            }
+            if(missing>0)PopulationGenerator.addBulk(town,missing);
             town.industryStocks.put(POPULATION_SEED_TARGET,population);
             changed=true;
         }

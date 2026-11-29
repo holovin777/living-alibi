@@ -23,6 +23,8 @@ final class DemographyLife {
     }
     static TownLife.Citizen byIndex(TownLife.Town t,int n){
         if(n<=0)return null;
+        var direct=t.people.get(PopulationGenerator.residentId(n));
+        if(direct!=null&&direct.generationIndex==n)return direct;
         return t.people.values().stream().filter(c->c.generationIndex==n).findFirst().orElse(null);
     }
     static boolean child(TownLife.Citizen c){return c.generationIndex>0&&c.age<18;}
@@ -60,7 +62,7 @@ final class DemographyLife {
                 (get(t,a,"last-birth")>0&&day-get(t,a,"last-birth")<1095)||
                 (get(t,b,"last-birth")>0&&day-get(t,b,"last-birth")<1095)||
                 a.money<(initial?20:100)||b.money<(initial?20:100)||living(t)>=PopulationGenerator.MAX_GENERATED)return false;
-        return t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)<9999;
+        return t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)<PopulationGenerator.MAX_HISTORICAL_ID;
     }
     static TownLife.Citizen birth(TownLife.Town t,TownLife.Citizen a,TownLife.Citizen b,int day){
         return birth(t,a,b,day,false);
@@ -75,8 +77,8 @@ final class DemographyLife {
     private static TownLife.Citizen birth(TownLife.Town t,TownLife.Citizen a,TownLife.Citizen b,int day,boolean initial){
         if(!canBirth(t,a,b,day,initial))return null;
         int next=t.people.values().stream().mapToInt(c->c.generationIndex).max().orElse(0)+1;
-        if(next>9999)return null;
-        String id="resident-%04d".formatted(next);
+        if(next>PopulationGenerator.MAX_HISTORICAL_ID)return null;
+        String id=PopulationGenerator.residentId(next);
         String[] names={"Anna","Lorenzo","Mia","Tommaso","Emma","Matteo","Giulia","Leo"};
         String surname=a.name.substring(a.name.lastIndexOf(' ')+1);
         var c=new TownLife.Citizen(id,names[Math.floorMod(next,names.length)]+" "+surname,"Child",a.home);
@@ -203,10 +205,18 @@ final class DemographyLife {
         PensionLife.tick(t,clock);
         if((day-1)%30!=0)return;
         var newborns=new java.util.ArrayList<TownLife.Citizen>();
+        if(residents.size()>4096){
+            // Only established relationships can qualify for pairing; avoid scanning every possible pair.
+            for(var relation:t.peerRelationships.values()){
+                if(relation.trust<60||relation.affinity<65||relation.tension>25)continue;
+                var a=t.people.get(relation.firstId);var b=t.people.get(relation.secondId);
+                if(a!=null&&b!=null&&RelationshipBoundaryLife.canAutoPair(t,a,b))pair(t,a,b,day);
+            }
+        }
         for(int i=0;i<residents.size();i++){
             var a=residents.get(i);
             if(!parentAge(a))continue;
-            for(int j=i+1;j<residents.size()&&get(t,a,"partner")==0;j++){
+            for(int j=i+1;residents.size()<=4096&&j<residents.size()&&get(t,a,"partner")==0;j++){
                 var candidate=residents.get(j);
                 if(RelationshipBoundaryLife.canAutoPair(t,a,candidate))pair(t,a,candidate,day);
             }
