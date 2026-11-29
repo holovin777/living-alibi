@@ -39,15 +39,34 @@ final class GeoFreeSpace {
         }
         return inside;
     }
+    private static GeoProjection.Point local(GeoProjection.Point p,GeoProjection.Point center,double yaw){
+        double x=p.x()-center.x(),z=p.z()-center.z();
+        return new GeoProjection.Point(cos(yaw)*x-sin(yaw)*z,sin(yaw)*x+cos(yaw)*z);
+    }
+    private static boolean crossesBox(GeoProjection.Point a,GeoProjection.Point b,double w,double l){
+        double lo=0,hi=1;
+        double[] start={a.x(),a.z()},delta={b.x()-a.x(),b.z()-a.z()},extent={w,l};
+        for(int i=0;i<2;i++){
+            if(abs(delta[i])<1e-9){if(abs(start[i])>extent[i])return false;continue;}
+            double x=(-extent[i]-start[i])/delta[i],y=(extent[i]-start[i])/delta[i];
+            lo=max(lo,min(x,y));hi=min(hi,max(x,y));
+            if(lo>hi)return false;
+        }
+        return true;
+    }
     boolean vehicleClear(GeoProjection.Point p,double yaw,double halfLength,double halfWidth){
-        // Overlapping circles cover the full body from bumper to bumper.
-        double reach=max(0,halfLength-halfWidth);
-        int steps=max(1,(int)ceil(reach/halfWidth));
-        double spacing=reach/steps;
-        double radius=hypot(halfWidth,spacing/2)+0.03;
-        for(int i=-steps;i<=steps;i++){
-            var at=new GeoProjection.Point(p.x()-sin(yaw)*i*spacing,p.z()-cos(yaw)*i*spacing);
-            if(!clear(at,radius))return false;
+        // Oriented rectangle with a small margin, rather than oversized circles.
+        double w=halfWidth+.04,l=halfLength+.04;
+        double rx=abs(cos(yaw))*w+abs(sin(yaw))*l,rz=abs(sin(yaw))*w+abs(cos(yaw))*l;
+        if(p.x()-rx<minX||p.x()+rx>maxX||p.z()-rz<minZ||p.z()+rz>maxZ)return false;
+        var seen=Collections.newSetFromMap(new IdentityHashMap<List<GeoProjection.Point>,Boolean>());
+        for(int x=cell(p.x()-rx);x<=cell(p.x()+rx);x++)for(int z=cell(p.z()-rz);z<=cell(p.z()+rz);z++){
+            for(var poly:index.getOrDefault(new Cell(x,z),List.of())){
+                if(!seen.add(poly))continue;
+                if(touches(p,poly,0))return false;
+                for(int i=0,j=poly.size()-1;i<poly.size();j=i++)
+                    if(crossesBox(local(poly.get(j),p,yaw),local(poly.get(i),p,yaw),w,l))return false;
+            }
         }
         return true;
     }
