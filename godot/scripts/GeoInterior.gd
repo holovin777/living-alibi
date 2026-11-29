@@ -63,8 +63,22 @@ func build(record: Dictionary) -> void:
     _box(Vector3(-7,1.65,0),Vector3(0.25,3.3,14),accent)
     _box(Vector3(7,1.65,0),Vector3(0.25,3.3,14),accent)
     _box(Vector3(0,1.65,7),Vector3(14,3.3,0.25),accent)
-    _box(Vector3(0,1.05,6.83),Vector3(1.8,2.1,0.12),Color("#415b56"),false)
-    if kind!="HOME":_sign("USCITA / EXIT · E",Vector3(0,2.5,6.7))
+    _box(Vector3(0,1.05,6.83),Vector3(1.8,2.1,0.12),Color("#655445"),false)
+    for x in [-0.96,0.96]:
+        _box(Vector3(x,1.10,6.75),Vector3(0.11,2.2,0.13),Color("#403a32"),false)
+    _box(Vector3(0,2.16,6.75),Vector3(2.03,0.12,0.13),Color("#403a32"),false)
+    _box(Vector3(0.68,1.02,6.70),Vector3(0.15,0.28,0.05),Color("#8e9292"),false)
+    _box(Vector3(0.58,1.05,6.61),Vector3(0.24,0.06,0.11),Color("#c0c4c2"),false)
+    if kind!="HOME":
+        var exit_sign:=Label3D.new()
+        exit_sign.text="USCITA"
+        exit_sign.font_size=36
+        exit_sign.pixel_size=0.005
+        exit_sign.outline_size=0
+        exit_sign.modulate=Color("#e1f1e4")
+        exit_sign.position=Vector3(0,2.43,6.66)
+        exit_sign.rotation.y=PI
+        add_child(exit_sign)
     if kind=="HOME":
         _home()
         return
