@@ -12,6 +12,10 @@ static func pieces(points: Array,cell: Vector2i,size: float) -> Array[PackedVect
     return Geometry2D.intersect_polygons(polygon(points),clip)
 
 static func material(kind: String) -> Material:
+    if kind=="ducale_square":
+        var mosaic:=ShaderMaterial.new()
+        mosaic.shader=preload("res://shaders/GeoSquarePaving.gdshader")
+        return mosaic
     if kind=="paved_square":
         var paving:=StandardMaterial3D.new()
         paving.albedo_color=Color("#a39a88")
