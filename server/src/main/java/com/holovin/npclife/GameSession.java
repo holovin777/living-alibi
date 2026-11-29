@@ -2123,9 +2123,10 @@ public final class GameSession implements AutoCloseable {
         int initialPhase=RebirthLife.phase(candidateTown);
         int initialMaxDays=RebirthLife.maxWaitDays(candidateTown);
         boolean background="Persistent world routine.".equals(message)||"Routine while away.".equals(message);
+        final boolean conversationalClock=background||"Time passed.".equals(message)||message.startsWith("Waited ");
         events.addAll(LifeSimulation.advance(candidateState,minutes,
                 current->{
-                    if(background||"Time passed.".equals(message)||message.startsWith("Waited "))holdGeoConversation(candidateTown,current);
+                    if(conversationalClock)holdGeoConversation(candidateTown,current);
                     TownLife.tick(candidateTown,current,truth,observations,interactions);
                     // Holds are per simulated minute; recheck urgency and patience on the next one.
                     TownLife.clearConversationHolds(candidateTown);
