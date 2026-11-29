@@ -585,7 +585,7 @@ public final class GameSession implements AutoCloseable {
         if(language!=null){
             if(message.isBlank()||message.strip().length()>1000)
                 throw new IllegalArgumentException("Speak 1–1000 characters.");
-            if("SLEEPING".equals(resident.activity)||"TRAVELING".equals(resident.activity))
+            if("SLEEPING".equals(resident.activity)||(!geoStreet&&"TRAVELING".equals(resident.activity)))
                 throw new IllegalArgumentException("This person is not available for a conversation.");
             if(!ResidentLanguages.speaks(region,resident.id,language)){
                 understood=false;
