@@ -123,6 +123,10 @@ var drive_blend_start:=Vector3.ZERO
 var drive_blend_yaw:=0.0
 var drive_last_pose_msec:=0
 var drive_exit_pending:=false
+var drive_door_wait: float=0.0
+var drive_entry_animation: float=0.0
+var drive_heave: float=0.0
+var drive_heave_target: float=0.0
 var drive_roll:=0.0
 var drive_pitch:=0.0
 var drive_steering:=0.0
@@ -482,7 +486,12 @@ func _input(event: InputEvent) -> void:
                 var selected: int=-1 if event.keycode==KEY_Z else (1 if event.keycode==KEY_C else 2)
                 drive_indicator=0 if drive_indicator==selected else selected
             elif event.keycode==KEY_G:
-                drive_exit_pending=true
+                if not drive_exit_pending and not residents.action_pending:
+                    if absf(server_drive_speed)>1.8:
+                        residents.last_message=GeoLang.choose("Stop before exiting.","Fermati prima di scendere.")
+                    else:
+                        drive_exit_pending=true
+                        drive_door_wait=0.0 if not driving_light.is_empty() else 0.38
             elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
             elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
             return
@@ -1162,6 +1171,8 @@ func _drive_pose(pose: Dictionary) -> void:
         drive_roll=float(pose.get("roll",0))
         drive_pitch=float(pose.get("pitch",0))
         drive_steering=float(pose.get("steering",0))
+        var suspension: Dictionary=pose.get("suspension",{})
+        drive_heave_target=float(suspension.get("heave",0.0))
         var now:=Time.get_ticks_msec()
         drive_blend_seconds=clampf(float(now-drive_last_pose_msec)/1000.0,0.08,0.30) if drive_last_pose_msec>0 else 0.12
         drive_last_pose_msec=now
@@ -1188,6 +1199,9 @@ func _drive_pose(pose: Dictionary) -> void:
             drive_blend_start=drive_goal
             drive_blend_yaw=drive_heading
             drive_exit_pending=false
+            drive_entry_animation=0.0 if not driving_light.is_empty() else 0.72
+            drive_door_wait=0.0
+            drive_heave=0.0
             driving_body.position=walker.position-Vector3(0,1.0,0)
             driving_body.rotation.y=drive_heading
             owned_car.hide()
@@ -1229,6 +1243,11 @@ func _reset_driving_view() -> void:
     drive_speed=0.0
     server_drive_speed=0.0
     drive_exit_pending=false
+    drive_entry_animation=0.0
+    drive_door_wait=0.0
+    drive_heave=0.0
+    drive_heave_target=0.0
+    driving_body.update_door(0.0,1.0)
     drive_indicator=0
     driving_effects.update_effects(false,false,false,0,100,false)
     drive_last_pose_msec=0
@@ -1255,7 +1274,17 @@ func _drive_frame(delta: float) -> void:
     drive_blend=minf(1.0,drive_blend+delta/drive_blend_seconds)
     walker.position=drive_blend_start.lerp(drive_goal,drive_blend)
     walker.rotation.y=lerp_angle(drive_blend_yaw,drive_heading,drive_blend)
-    driving_body.position=walker.position-Vector3(0,1.0,0)
+    drive_heave=lerpf(drive_heave,drive_heave_target,minf(1.0,delta*12.0))
+    driving_body.position=walker.position-Vector3(0,1.0-drive_heave,0)
+    head.position.y+=drive_heave
+    drive_entry_animation=maxf(0.0,drive_entry_animation-delta)
+    if driving_light.is_empty():
+        var opening: bool=drive_exit_pending or drive_entry_animation>0.30
+        driving_body.update_door(1.0 if opening else 0.0,delta)
+        var entry_offset: float=smoothstep(0.0,.72,drive_entry_animation)
+        head.position.x-=entry_offset*.42
+        head.position.y+=entry_offset*.22
+        if drive_exit_pending:drive_door_wait=maxf(0.0,drive_door_wait-delta)
     driving_body.rotation.y=walker.rotation.y
     driving_body.rotation.x=lerpf(driving_body.rotation.x,drive_pitch,minf(1.0,delta*8.0))
     driving_body.rotation.z=lerpf(driving_body.rotation.z,drive_roll,minf(1.0,delta*8.0))
@@ -1278,17 +1307,21 @@ func _drive_frame(delta: float) -> void:
         if is_instance_valid(rider_speed):rider_speed.text="%02d km/h" % roundi(drive_speed)
     _stream()
     drive_timer+=delta
-    if drive_timer>=0.10 and not residents.action_pending:
+    var input_active: bool=Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_SHIFT)
+    var command_interval: float=0.10 if input_active or absf(server_drive_speed)>0.01 or drive_exit_pending else 0.35
+    if drive_timer>=command_interval and not residents.action_pending:
         drive_timer=0
         if drive_exit_pending:
+            if drive_door_wait>0.0:return
             drive_exit_pending=false
             residents.drive_command("exit",Vector2(walker.position.x,walker.position.z))
             return
+        if drive_entry_animation>0.0:return
         var braking:=Input.is_physical_key_pressed(KEY_SPACE)
         var reversing:=Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
         var handbrake:=Input.is_physical_key_pressed(KEY_SHIFT)
         var accelerating:=Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
-        if not residents.action_pending and (accelerating or braking or reversing or handbrake or absf(server_drive_speed)>0.01 or requested_turn!=0):
+        if not residents.action_pending:
             var turn:=requested_turn
             if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):turn=-1
             elif Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):turn=1
