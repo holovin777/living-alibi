@@ -28,6 +28,16 @@ func _check() -> void:
     lang.Settings.select_locale("en",false)
     var chat=preload("res://scripts/GeoDialogue.gd").new()
     root.add_child(chat)
+    var voice_a: Dictionary=chat.voice_profile("Andrea",3)
+    if voice_a!=chat.voice_profile("Andrea",3) or int(voice_a["index"])<0 or int(voice_a["index"])>=3:
+        push_error("NPC voice profile is not stable");quit(1);return
+    var tattoo=preload("res://scripts/GeoTattooPreview.gd").new()
+    root.add_child(tattoo)
+    if tattoo.design_id("Broken chain / Catena spezzata")!="BROKEN_CHAIN":
+        push_error("Saved tattoo cannot be previewed");quit(1);return
+    tattoo.configure("BROKEN_CHAIN")
+    if tattoo.design!="BROKEN_CHAIN" or tattoo.custom_minimum_size.x<100:
+        push_error("Tattoo preview not configured");quit(1);return
     chat.open_for("one")
     chat.set_waiting(true)
     chat._process(5.0)
