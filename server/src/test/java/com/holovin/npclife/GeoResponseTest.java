@@ -19,6 +19,10 @@ class GeoResponseTest {
         assertFalse(GeoResponse.contact(new GeoProjection.Point(0,0),new GeoProjection.Point(8,0),new GeoProjection.Point(4,4)));
         var s=new WorldState();var town=TownLife.create(s);
         var events=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
+        for(var witness:java.util.List.of(town.get("marco"),town.get("elena"))){
+            witness.place=TownLife.Place.PARK;witness.destination=witness.place;witness.travelRemaining=0;witness.activity="FREE_TIME";
+        }
+        town.player.place=TownLife.Place.PARK;
         VehicleTheftLife.take(town,s,events,observations);
         JusticeLife.dispatchDetain(town,s,events,observations);
         assertTrue(JusticeLife.confined(town));assertFalse(VehicleTheftLife.active(town));
