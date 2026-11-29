@@ -965,7 +965,9 @@ public final class GameSession implements AutoCloseable {
         apply(copy,0,"Entered "+place.label+".");
         if(GeoProjection.hasInterior(place)&&!FireRecoveryLife.closed(town,place))geoInterior=place;
     }
-    record GeoSpeech(String message,boolean ended){}
+    record GeoSpeech(String message,boolean ended,String speaker,String speech){
+        GeoSpeech(String message,boolean ended){this(message,ended,null,null);}
+    }
     synchronized String geoSpeak(GeoProjection map,String id,String message,String language,double x,double z) throws SQLException {
         return geoSpeakReply(map,id,message,language,x,z).message();
     }
@@ -978,7 +980,7 @@ public final class GameSession implements AutoCloseable {
         if(JusticeLife.confined(town)){
             var copy=town.copy();var reply=GeoCustodyDialogue.reply(copy,state,actor.id(),message,language,true);
             applyInternal(copy,0,reply.text(),RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),true);
-            return new GeoSpeech(reply.text(),reply.ended());
+            return new GeoSpeech(reply.text(),reply.ended(),reply.speaker(),reply.text());
         }
         boolean geoStreet=view.interior()==null&&RebirthLife.active(town)&&GeoLife.canGeoStreetTalk(town,state,town.get(actor.id()));
         var reply=speakValidated(actor.id(),message,language,false,geoStreet,true);

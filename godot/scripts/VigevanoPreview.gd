@@ -1605,13 +1605,13 @@ func _close_dialogue() -> void:
 
 func _dialogue_reply(message: String, ok: bool, ended: bool) -> void:
     if not chat.visible:return
-    chat.reply(message,ok)
+    chat.reply(message,ok,residents.dialogue_speaker,residents.dialogue_speech)
     if ended:chat.finish("Conversation ended / Conversazione terminata · Esc")
     elif not ok and residents.conversation_id.is_empty():chat.finish("Esc: close / Chiudi")
 
 func _send_chat(message: String) -> void:
     if message.strip_edges().is_empty() or residents.action_pending:return
-    chat.add_line("You / Tu: "+message)
+    chat.add_line(GeoLang.choose("You: ","Tu: ")+message)
     chat.input.clear()
     chat.set_waiting(true)
     residents.speak(chat_target,message,Vector2(walker.position.x,walker.position.z))

@@ -34,6 +34,8 @@ var driving: Dictionary={}
 var driving_request:=false
 signal drive_pose(pose: Dictionary)
 signal dialogue_reply(message: String, ok: bool, ended: bool)
+var dialogue_speaker: String=""
+var dialogue_speech: String=""
 var speech_request:=false
 var speaking_id:=""
 var speaking_remaining:=0.0
@@ -264,6 +266,8 @@ func end_conversation() -> void:
     conversation_remaining=0.0
 
 func speak(id: String,message: String,pos: Vector2) -> void:
+    dialogue_speaker=""
+    dialogue_speech=""
     _action("speak",{"id":id,"message":message,"language":"it","x":pos.x,"z":pos.y})
     if action_pending:
         speech_request=true
@@ -324,6 +328,8 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
             else:end_conversation()
         var ended:=bool(parsed.get("ended",false))
         if ended:end_conversation()
+        dialogue_speaker=str(parsed["speaker"]) if parsed.get("speaker") is String else ""
+        dialogue_speech=str(parsed["speech"]) if parsed.get("speech") is String else ""
         dialogue_reply.emit(last_message,ok,ended)
     elapsed=1.0
 

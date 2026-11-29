@@ -329,7 +329,7 @@ final class GeoProjection {
         var result=new ArrayList<Actor>();
         boolean yard=GeoCustody.inYard(t,s);
         if(officer!=null)result.add(new Actor(officer.id,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,GameSession.workVisual(officer),GameSession.outfitVisual(officer),GameSession.appearanceStage(officer)));
-        else result.add(new Actor(GeoCustodyDialogue.DUTY,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,"POLICE","UNIFORM","ADULT"));
+        else result.add(new Actor(GeoCustodyDialogue.DUTY,center.x,center.z+(yard?6:3.65),"CUSTODY_DUTY",true,"GUARD",0,"POLICE","POLICE","ADULT"));
         int n=0;
         for(var prisoner:GeoCustody.yardResidents(t,s)){
             double phase=(s.minute/2.0+n*2.0)*0.13;

@@ -9,6 +9,8 @@ var voice: CheckButton
 var voice_id: String=""
 var history: Dictionary={}
 var target: String=""
+var title: Label
+const Lang=preload("res://scripts/GeoLanguage.gd")
 
 func _ready() -> void:
     add_theme_stylebox_override("panel",preload("res://scripts/GeoHUD.gd").style())
@@ -22,7 +24,7 @@ func _ready() -> void:
     add_child(col)
     var header:=HBoxContainer.new()
     col.add_child(header)
-    var title:=Label.new()
+    title=Label.new()
     title.text="Conversation / Conversazione"
     title.add_theme_font_size_override("font_size",20)
     title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -42,23 +44,24 @@ func _ready() -> void:
     var row:=HBoxContainer.new()
     col.add_child(row)
     input=LineEdit.new()
-    input.placeholder_text="Scrivi / Write a message"
+    input.placeholder_text=Lang.choose("Write a message","Scrivi un messaggio")
     input.max_length=400
     input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     input.text_submitted.connect(_submit)
     row.add_child(input)
     send_button=Button.new()
-    send_button.text="Send / Invia"
+    send_button.text=Lang.choose("Send","Invia")
     send_button.pressed.connect(func():_submit(input.text))
     row.add_child(send_button)
     voice=CheckButton.new()
-    voice.text="NPC voice / Voce (system TTS)"
+    voice.text=Lang.choose("NPC voice (system TTS)","Voce NPC (sintesi vocale)")
     voice.button_pressed=false
     col.add_child(voice)
     hide()
 
 func open_for(id: String) -> void:
     target=id
+    title.text=Lang.choose("Conversation","Conversazione")
     if not history.has(id):
         if history.size()>=32:history.erase(history.keys()[0])
         history[id]=[]
@@ -82,14 +85,21 @@ func add_line(line: String) -> void:
 func set_waiting(waiting: bool) -> void:
     input.editable=not waiting
     send_button.disabled=waiting
-    status.text="Waiting for reply / Attendi..." if waiting else "Enter: send · Esc: leave"
+    status.text=Lang.choose("Waiting for reply...","Attendi la risposta...") if waiting else Lang.choose("Enter: send · Esc: leave","Invio: manda · Esc: chiudi")
 
 func _submit(message: String) -> void:
     if not input.editable or message.strip_edges().is_empty():return
     text_submitted.emit(message.strip_edges())
 
-func reply(message: String, ok: bool) -> void:
-    add_line(message)
+func reply(message: String, ok: bool,speaker: String="",speech: String="") -> void:
+    var words:=speech if not speech.is_empty() else message
+    if ok and not speaker.is_empty():title.text=speaker
+    elif ok:
+        var separator:=message.find(": ")
+        if separator>0 and separator<60 and not message.substr(0,separator).contains("\n"):
+            title.text=message.substr(0,separator)
+            words=message.substr(separator+2)
+    add_line(words if ok else message)
     set_waiting(false)
     input.grab_focus()
     if ok and voice.button_pressed:
@@ -97,7 +107,7 @@ func reply(message: String, ok: bool) -> void:
             var voices:=DisplayServer.tts_get_voices_for_language("it")
             if not voices.is_empty():voice_id=str(voices[0])
         if not voice_id.is_empty():
-            DisplayServer.tts_speak(message,voice_id,75,1.0,1.0,0,true)
+            DisplayServer.tts_speak(words,voice_id,75,1.0,1.0,0,true)
         else:status.text="No Italian system voice / Voce italiana non disponibile"
 
 func finish(reason: String) -> void:

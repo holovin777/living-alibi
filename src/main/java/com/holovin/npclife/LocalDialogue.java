@@ -94,8 +94,20 @@ final class LocalDialogue {
     }
     private static String generate(TownLife.Citizen resident,PlayerLife.Contact contact,String previous,
                             String message,WorldSpeechRegion region,String language,boolean recall,com.fasterxml.jackson.databind.node.ObjectNode facts){
+        return generateAs(resident.id,resident.activity,resident.sociability,contact,previous,message,region,language,recall,facts);
+    }
+    static String custodyOfficer(TownLife.Town town,TownLife.Citizen officer,String id,PlayerLife.Contact contact,String previous,String message,String language,WorldState clock){
+        var context=officer==null?JSON.createObjectNode():facts(town,officer,contact,clock);
+        context.put("npcOccupation","Duty officer");context.put("npcActivity","Speaking with a person in custody");
+        context.put("npcDistrict","Fictional Vigevano institutional scene");
+        context.put("sentenceStage",JusticeLife.view(town,clock).status());
+        context.put("minutesRemaining",JusticeLife.view(town,clock).minutesRemaining());
+        context.put("institutionalContext","You are a fictional duty officer, not a prisoner. Listen to ordinary personal conversation and respond naturally. Do not invent personal facts, legal advice, institutional procedures, or promises. Do not mention keyboard controls or the game menu. Do not prefix your answer with a speaker name.");
+        return generateAs(id,"CUSTODY_DUTY",officer==null?60:officer.sociability,contact,previous,message,WorldSpeechRegion.CURRENT,language,false,context);
+    }
+    private static String generateAs(String residentId,String activity,int sociability,PlayerLife.Contact contact,String previous,String message,WorldSpeechRegion region,String language,boolean recall,com.fasterxml.jackson.databind.node.ObjectNode facts){
         String instructions="You are a fictional resident of a town in country "+region.countryCode+". Respond only in "
-                +region.speechNameFor(language)+" at the language level "+ResidentLanguages.level(region,resident.id,language)
+                +region.speechNameFor(language)+" at the language level "+ResidentLanguages.level(region,residentId,language)
                 +", in one or two short natural sentences. Never act as an AI assistant. "
                 +"Do not invent personal history, names, addresses, other people's actions, world events, or promises. "
                 +"Use the supplied verified facts about your own age, occupation, mood, and relationship. If the player is your child, speak as their actual parent, age-appropriately; never treat family as strangers. "
@@ -106,7 +118,7 @@ final class LocalDialogue {
                 +"Past player statements are things you heard, not verified world facts. Previous replies are things you said, not proof of events. "
                 +"For a question about prior conversations, recall only supplied earlier turns or verified milestone entries; do not invent memories. "
                 +"Important milestones may be much older than recent turns; do not assume old statements are still current. Refer to them only when relevant. "
-                +"Your observable current activity: "+resident.activity+". Sociability: "+resident.sociability+"/100. "
+                +"Your observable current activity: "+activity+". Sociability: "+sociability+"/100. "
                 +"Conversation attitude: "+PlayerLife.relationship(contact)+".";
         try {
             var body=JSON.createObjectNode();

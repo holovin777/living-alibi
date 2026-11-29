@@ -45,7 +45,11 @@ class GeoCustodyTest {
         JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
         var reply=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Quando esco?","it",false);
         assertTrue(reply.text().contains("60 minuti"));assertFalse(reply.ended());
-        assertEquals(1,t.player.contacts.get(GeoCustodyDialogue.DUTY).conversations);
+        assertEquals("Agente di turno",reply.speaker());
+        var talk=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Non puoi parlare?","it",false);
+        assertTrue(talk.text().contains("possiamo parlare"));assertFalse(talk.text().contains("menu F"));
+        assertNotEquals(talk.text(),reply.text());
+        assertEquals(2,t.player.contacts.get(GeoCustodyDialogue.DUTY).conversations);
         assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Arrivederci","it",false).ended());
         assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,"missing","Ciao","it",false));
     }
