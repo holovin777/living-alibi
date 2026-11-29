@@ -24,6 +24,12 @@ var mountain_horizon: Node3D
 const Signals=preload("res://scripts/GeoSignals.gd")
 var last_signal_second: int=-1
 var headlamps: Array[SpotLight3D]=[]
+const VehicleEffects=preload("res://scripts/GeoVehicleEffects.gd")
+const RollingModels=preload("res://scripts/VehicleModels.gd")
+var driving_effects
+var headlight_mode: int=0
+var drive_indicator: int=0
+var automatic_lights: bool=false
 const WeatherVisual=preload("res://scripts/GeoWeather.gd")
 var precipitation: Node3D
 var lamp_pool: Array[OmniLight3D]=[]
@@ -264,6 +270,9 @@ func _ready() -> void:
     driving_body=Cockpit.new()
     add_child(driving_body)
     driving_body.hide()
+    driving_effects=VehicleEffects.new()
+    driving_body.add_child(driving_effects)
+    driving_effects.configure("CAR",true)
     for side in [-1.0,1.0]:
         var beam:=SpotLight3D.new()
         beam.position=Vector3(float(side)*0.62,0.72,-1.65)
@@ -463,7 +472,15 @@ func _input(event: InputEvent) -> void:
                     get_viewport().set_input_as_handled()
                     return
         if driving:
-            if event.keycode==KEY_G:
+            if event.keycode==KEY_H:
+                driving_effects.honk()
+            elif event.keycode==KEY_L:
+                headlight_mode=(headlight_mode+1)%3
+                residents.last_message=GeoLang.choose("Lights: ","Luci: ")+["AUTO","ON","OFF"][headlight_mode]
+            elif event.keycode in [KEY_Z,KEY_X,KEY_C]:
+                var selected: int=-1 if event.keycode==KEY_Z else (1 if event.keycode==KEY_C else 2)
+                drive_indicator=0 if drive_indicator==selected else selected
+            elif event.keycode==KEY_G:
                 drive_exit_pending=true
             elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
             elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
@@ -1038,7 +1055,7 @@ func _update_navigation() -> void:
             if bool(license.get("licensed",false)):categories.append(str(license.get("category","")))
         hud.text+="\nPatente / License: "+(" · ".join(categories) if not categories.is_empty() else "None / Nessuna")
         hud.text+="\nG: enter nearby vehicle / steal parked reserve"
-        if driving:hud.text+="\nW: accelerate · Space/S: brake · A/D: steer · G: exit | Road target %s km/h · Fuel %s · Condition %s" % [residents.driving.get("speedLimitKmh",36),residents.driving.get("fuel",0),residents.driving.get("condition",0)]
+        if driving:hud.text+="\nW: accelerate · Space/S: brake · A/D: steer · G: exit · H: horn · L: lights · Z/X/C: signals | Road target %s km/h · Fuel %s · Condition %s" % [residents.driving.get("speedLimitKmh",36),residents.driving.get("fuel",0),residents.driving.get("condition",0)]
         for doc in world.get("vehicleDocuments",[]):
             hud.text+="\n%s · %s · RC %s d · Revisione %s d" % [doc.get("kind",""),doc.get("plate",""),doc.get("insuranceDays",0),doc.get("inspectionDays",0)]
         var duty: Dictionary=world.get("fireDuty",{})
@@ -1198,6 +1215,8 @@ func _reset_driving_view() -> void:
     drive_speed=0.0
     server_drive_speed=0.0
     drive_exit_pending=false
+    drive_indicator=0
+    driving_effects.update_effects(false,false,false,0,100,false)
     drive_last_pose_msec=0
     drive_roll=0.0
     drive_pitch=0.0
@@ -1231,6 +1250,11 @@ func _drive_frame(delta: float) -> void:
     drive_audio.update_drive(true,absf(drive_speed),Input.is_physical_key_pressed(KEY_W),delta)
     var steering_input:=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
     driving_body.update_instruments(drive_speed,drive_steering,delta)
+    var lights: bool=headlight_mode==1 or (headlight_mode==0 and automatic_lights)
+    for beam in headlamps:beam.visible=lights
+    var brake_pressed: bool=Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_SHIFT) or (drive_speed>0.1 and (Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)))
+    driving_effects.update_effects(lights,brake_pressed,drive_speed<-.1,drive_indicator,int(residents.driving.get("condition",100)))
+    driving_body.update_signals(lights,drive_indicator,int(residents.driving.get("condition",100)))
     if not driving_light.is_empty():
         rider_body.position=walker.position-Vector3(0,1.0,0)
         rider_body.rotation.y=walker.rotation.y
@@ -1319,6 +1343,8 @@ func _sync_commutes(records: Array) -> void:
         var responding:=kind in ["AMBULANCE","FIRE"] and not str(record.get("trip","")).ends_with(":arrived")
         commute_goals[id]={"point":goal,"heading":float(record.get("heading",0)),"kind":kind,"responding":responding}
         _vehicle_shape(commute_models[id],kind,room.is_empty())
+        var fx=_traffic_effects(commute_models[id],kind)
+        fx.last_condition=int(record.get("condition",100))
         if kind in ["AMBULANCE","FIRE"]:EmergencySound.update(commute_models[id],kind,responding)
         if record.get("route",[]).size()>=2:
             if not commute_motion.has(id) or commute_motion[id].trip!=str(record.get("trip","")):
@@ -1369,10 +1395,21 @@ func _yield_distance(car: Node3D,dir: Vector2,amount: float,kind: String) -> flo
         return minf(amount,maxf(0.0,ahead-half_length-1.0))
     return amount
 
+func _traffic_effects(car: Node3D,kind: String):
+    var fx=car.get_node_or_null("RoadEffects")
+    if fx==null:
+        fx=VehicleEffects.new()
+        fx.name="RoadEffects"
+        car.add_child(fx)
+        fx.configure(kind)
+    return fx
+
 func _animate_commutes(delta: float) -> void:
     for id in commute_models:
         var car: Node3D=commute_models[id]
         var goal: Dictionary=commute_goals[id]
+        var before: Vector3=car.position
+        var old_yaw: float=car.rotation.y
         if str(goal.get("kind","")) in ["AMBULANCE","FIRE"]:
             var phase:=int(Time.get_ticks_msec()/180.0)%4
             car.get_node("BeaconL").visible=phase==0
@@ -1402,6 +1439,15 @@ func _animate_commutes(delta: float) -> void:
             var heading2:=Vector2(target.x-car.position.x,target.z-car.position.z).normalized()
             car.position=car.position.move_toward(target,_yield_distance(car,heading2,delta*12.0,str(goal.get("kind","CAR"))))
             car.rotation.y=lerp_angle(car.rotation.y,float(goal["heading"]),minf(1.0,delta*5.0))
+        var distance: float=before.distance_to(car.position)
+        var speed: float=distance/maxf(delta,.001)
+        var previous_speed: float=float(car.get_meta("road_speed",speed))
+        car.set_meta("road_speed",speed)
+        RollingModels.roll_tree(car,distance)
+        var fx=_traffic_effects(car,str(goal.get("kind","CAR")))
+        var turn: float=wrapf(car.rotation.y-old_yaw,-PI,PI)
+        var indicator: int=-1 if turn>.025 else (1 if turn<-.025 else 0)
+        fx.update_effects(automatic_lights,speed<.1 or previous_speed-speed>delta*3.0,false,indicator,fx.last_condition,room.is_empty())
 
 func _sync_patrols(records: Array) -> void:
     var seen: Dictionary={}
@@ -2091,7 +2137,8 @@ func _update_daylight() -> void:
     sky_material.ground_horizon_color=sky_material.sky_horizon_color
     sky_material.ground_bottom_color=Color("#32372e").lerp(Color("#858973"),daylight_blend)
     mountain_horizon.update_view(walker.position,sun_amount,overcast,sky_material.sky_horizon_color,not room.is_empty())
-    for beam in headlamps:beam.visible=sun_amount<=0.25 or wet
+    automatic_lights=sun_amount<=0.25 or wet
+    for beam in headlamps:beam.visible=headlight_mode==1 or (headlight_mode==0 and automatic_lights)
     sky_environment.ambient_light_color=Color("#a1b1ce").lerp(Color.WHITE,sun_amount)
     sky_environment.ambient_light_energy=0.32+sun_amount*0.34
     if str(room.get("id",""))=="PRISON_YARD":
