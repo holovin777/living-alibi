@@ -865,7 +865,7 @@ func _update_navigation() -> void:
     _sync_city_services(pos)
     var talk_hint: String=""
     var facing:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
-    var focused:=residents.nearby_talker(pos,false,facing) if residents.connected else ""
+    var focused: String=residents.nearby_talker(pos,false,facing) if residents.connected else ""
     if not focused.is_empty():
         talk_hint=GeoLang.choose("T: speak","T: parla") if bool(residents.people[focused].get("talkable",false)) else GeoLang.choose("Person unavailable","Persona non disponibile")
     var hint: String=talk_hint if not talk_hint.is_empty() else (GeoLang.choose("F: activities","F: attività") if not room.is_empty() else GeoLang.choose("Explore","Esplora"))
