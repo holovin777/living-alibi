@@ -816,12 +816,16 @@ public final class GameSession implements AutoCloseable {
         }
         if(geoDrive==null)throw new IllegalArgumentException("You are not driving.");
         if(command.equals("exit")){
+            if(Math.abs(geoDrive.speed)>0.5)return drivePose(map,"Stop before exiting / Fermati prima di scendere.");
             var pointAt=geoDrive.position(map);
             var destination=map.nearest(pointAt);
             var copy=town.copy();var linked=openGeoMotor(copy,state.day);copy.player.place=destination;copy.player.destination=destination;
             if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.park(copy,geoDrive.lightKind,destination);
             else if(!geoDrive.stolen)copy.player.carPlace=destination;
             else VehicleTheftLife.recover(copy); // abandoned civilian car is recovered
+            int remainder=(int)Math.round((geoDrive.meters%100)*1000);
+            if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.set(copy,geoDrive.lightKind,"remainder",remainder);
+            else if(!geoDrive.stolen)VehicleTheftLife.set(copy,"owned-remainder",remainder);
             closeGeoMotor(copy,linked,destination);
             applyInternal(copy,0,"Parked.",RebirthLife.active(copy));
             double yaw=geoDrive.heading(map);
@@ -835,13 +839,15 @@ public final class GameSession implements AutoCloseable {
         geoDrive.queueTurn(turn);
         long now=System.nanoTime();
         if(now<geoDrive.checkUntil){geoDrive.lastStep=now;return drivePose(map,"Police document check / Controllo documenti.");}
-        if(now-geoDrive.lastStep<180_000_000L)return drivePose(map,"");
+        if(now-geoDrive.lastStep<65_000_000L)return drivePose(map,"");
         int fuel=driveResource(geoDrive,"fuel");
         int condition=driveResource(geoDrive,"condition");
         if(fuel<1||condition<3){geoDrive.speed=0;geoDrive.lastStep=now;return drivePose(map,"No fuel or service required. Exit the car.");}
         var next=geoDrive.copy();next.lastStep=now;
         var previousPosition=geoDrive.position(map);
-        double budget=next.controlBudget(command,(now-geoDrive.lastStep)/1e9,next.targetLimit(map)/3.6);
+        double elapsed=(now-geoDrive.lastStep)/1e9;
+        next.updateSteering(turn,elapsed);
+        double budget=next.controlBudget(command,elapsed,next.targetLimit(map)/3.6);
         if(budget<0.001){geoDrive=next;return drivePose(map,"");}
         int oldUnits=(int)(next.meters/100);
         boolean reversing=geoDrive.speed<0||next.speed<0;
@@ -859,7 +865,15 @@ public final class GameSession implements AutoCloseable {
             if(next.stolen&&town.player.carPlace!=null){var own=map.point(town.player.carPlace);collision|=GeoResponse.contact(previousPosition,next.position(map),new GeoProjection.Point(own.x()+2.5,own.z()));}
             if(collision){impactSpeed=impactVelocity;impact=RoadAccidentLife.damage(impactSpeed);next.speed=0;geoLastImpact=now;}
         }
-        var copy=town.copy();var linked=openGeoMotor(copy,state.day);var destination=map.nearest(next.position(map));
+        var destination=map.nearest(next.position(map));
+        // Keep transient motion in GeoDrive; persist on district changes, resource
+        // consumption, damage, and periodic checkpoints rather than every input.
+        if(units==0&&impact==0&&destination==town.player.place&&now-next.lastCheckpoint<2_000_000_000L){
+            geoDrive=next;
+            return drivePose(map,next.buildingImpact?"Vehicle blocked. Reverse to clear.":"");
+        }
+        next.lastCheckpoint=now;
+        var copy=town.copy();var linked=openGeoMotor(copy,state.day);
         copy.player.place=destination;copy.player.destination=destination;copy.player.cycling=false;
         if(next.stolen){
             VehicleTheftLife.set(copy,"fuel",fuel-units);VehicleTheftLife.set(copy,"condition",condition-3*units-impact);
