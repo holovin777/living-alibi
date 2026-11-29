@@ -4,7 +4,7 @@ config_version=5
 
 [application]
 config/name="Living Alibi"
-run/main_scene="res://scenes/park.tscn"
+run/main_scene="res://scenes/vigevano.tscn"
 
 [audio]
 general/text_to_speech=true

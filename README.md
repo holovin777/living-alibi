@@ -12,7 +12,7 @@ Residents have independent routines, needs, relationships and economic responsib
 
 ## Quick start — Linux / Arch Linux
 
-Requirements: **JDK 21+**, **Maven 3.9+**, **Godot 4**, **curl**, and Git. Maven downloads dependencies on the first build. Ollama is optional.
+Requirements: **JDK 21+**, **Maven 3.9+**, **Godot 4**, **curl**, **Python 3**, and Git. Maven downloads dependencies on the first build. Ollama is optional.
 
 ```bash
 git clone https://github.com/holovin777/living-alibi.git
@@ -28,23 +28,22 @@ git pull origin main
 bash play.sh
 ```
 
-The launcher builds the Java engine and Spring Boot server, starts the local API at `127.0.0.1:8080`, and opens Godot. Closing the game stops the local server.
+The launcher builds the Java engine and Spring Boot server, starts the local API at `127.0.0.1:8091`, and opens the full Vigevano geographic scene. Closing the game stops the local server.
 
-Your world is saved in `data/world.db`. **Do not delete this file to install updates.** Back it up with the game and server stopped. If startup fails, check the terminal and `data/server.log`.
+Your world is saved in `data/world.db`. **Do not delete this file to install updates.** Back it up with the game and server stopped. If startup fails, check the terminal and `data/vigevano-server.log`.
 
 ## Graphics and maps
 
-Use the single public launcher. The original game stays the default because the real-map client still lacks some original gameplay features.
+The full Vigevano geographic city is the only supported gameplay map. The former `--wide` and `--map` options are aliases for the same launch, not different games. The older prototype remains in the source tree for regression tests; features not yet integrated into the geographic client remain incomplete.
 
 ```bash
 prime-run bash play.sh
-prime-run bash play.sh --wide
-bash play.sh --wide --preview-only
+bash play.sh --preview-only
 ```
 
-With Mesa/Nouveau, use `DRI_PRIME=1 bash play.sh` (or add `--wide`), not proprietary-driver prime-run. The launcher no longer selects NVIDIA automatically. External PRIME variables are inherited, and the geographic renderer enables bounded sun shadows when PRIME is requested unless `LIVING_ALIBI_SHADOWS=0` is set. OpenGL Compatibility remains the default. Use `LIVING_ALIBI_RENDERER=mobile` for experimental Vulkan rendering. NVIDIA driver and `prime-run` must already work on your system; the game does not install drivers. Check Godot's startup device or `nvidia-smi`.
+With Mesa/Nouveau, use `DRI_PRIME=1 bash play.sh`, not proprietary-driver prime-run. The launcher no longer selects NVIDIA automatically. External PRIME variables are inherited, and the geographic renderer enables bounded sun shadows when PRIME is requested unless `LIVING_ALIBI_SHADOWS=0` is set. OpenGL Compatibility remains the default. Use `LIVING_ALIBI_RENDERER=mobile` for experimental Vulkan rendering. NVIDIA driver and `prime-run` must already work on your system; the game does not install drivers. Check Godot's startup device or `nvidia-smi`.
 
-The expanded real-map mode uses the same SQLite world and provisional district positions. Back up the save before switching, or use `--preview-only`. First map import requires an internet connection and Python 3.
+The full map uses the existing `data/world.db` and cached `data/vigevano-wide.json`. Back up the save once before upgrading from the old small map, because district and facade coordinates may change. No save reset is performed. First map import requires an internet connection and Python 3.
 
 ## Your first life
 
@@ -64,10 +63,12 @@ Death is permanent. The world continues; after returning, the player explicitly 
 | F | Life choices / local actions |
 | T | Talk to a nearby resident (or click the resident) |
 | M | Map where available |
-| H | Phone where available |
+| P | Phone |
+| H | Route home |
+| G | Enter or exit a vehicle |
 | Esc | Release the cursor / close menus |
 
-Actions depend on age, location, health, available services and the current life phase. The active game scene is `godot/scenes/park.tscn` with `godot/scripts/ParkDemo.gd`.
+Actions depend on age, location, health, available services and the current life phase. The active game scene is `godot/scenes/vigevano.tscn` with `godot/scripts/VigevanoPreview.gd`.
 
 ## Natural NPC conversation — optional local AI
 
@@ -106,9 +107,9 @@ No paid API key is needed for local dialogue. Inference speed depends on your ha
 | Personal interests | Religious convictions, sports clubs and competitions, creative skills and cultural fairs |
 | Digital services | Phone systems and experimental Living Net portal, SIM subscriptions and local operator |
 
-Some newer systems exist in the Java engine or an alternate geographic UI but are **not yet fully accessible from the main Godot scene**. Named services, abstract activities and mathematical competitions are not necessarily complete physical buildings or playable activities. The map is fictional, not an exact reconstruction of Vigevano.
+Some newer systems exist in the Java engine or the historical prototype but are **not yet fully accessible from the main Godot scene**. Named services, abstract activities and mathematical competitions are not necessarily complete physical buildings or playable activities. The map is fictional, not an exact reconstruction of Vigevano.
 
-The Spring server currently defaults to **1,200 generated residents**, with an experimental cap of **4,096 living generated residents** (in addition to legacy named characters). The expanded city uses a 21 × 21 district grid. These settings are prototypes, not guarantees of performance or staffing coverage.
+The Spring server currently defaults to **1,200 generated residents**, with an experimental cap of **24,000 living generated residents** (in addition to legacy named characters). The expanded city uses a 21 × 21 district grid. These settings are prototypes, not guarantees of performance or staffing coverage.
 
 ## Persistence and private server
 
@@ -116,7 +117,7 @@ Normal local play uses SQLite and bounded offline catch-up when reopened. The pr
 
 ```bash
 bash play.sh --server-only
-# In another terminal, with the local server or an SSH tunnel available:
+# In another terminal, with the local server or an SSH tunnel to port 8091 available (use the same geographic map cache on both machines):
 bash play.sh --client-only
 ```
 
@@ -230,9 +231,9 @@ while seated, then W/S, A/D and Space. Children cannot use the car system.
 The same fuel/condition rules apply; the legacy visitor remains inactive.
 Driving is still a short lane preview with a server-confirmed district arrival.
 
-The first real-map launch needs OpenStreetMap data. Wide mode downloads 16 tiles sequentially, trying three public Overpass endpoints (including ovp.dresel.systems for Europe) and subdividing failed tiles at most twice. Completed tiles are cached under data/*.tiles-v2 and reused for up to seven days on retry; a completed map is never replaced by a partial extract. A valid cached map is reused offline; a failed first download never resets SQLite. `bash play.sh` opens the built-in town without a map download.
+The first real-map launch needs OpenStreetMap data. Wide mode downloads 16 tiles sequentially, trying three public Overpass endpoints (including ovp.dresel.systems for Europe) and subdividing failed tiles at most twice. Completed tiles are cached under data/*.tiles-v2 and reused for up to seven days on retry; a completed map is never replaced by a partial extract. A valid cached map is reused offline; a failed first download never resets SQLite. `bash play.sh` always opens the full map; the smaller map is no longer selected by the launcher.
 
-Offline alternative for map preparation: obtain a regional OSM PBF from https://download.geofabrik.de/europe/italy/nord-ovest.html (or another extract covering the full bounding box). With osmium-tool already installed, run `LIVING_ALIBI_OSM_PBF=/path/to/region.osm.pbf bash play.sh --wide`. The clip is converted using the same importer. The game never downloads the large regional PBF or installs system packages automatically.
+Offline alternative for map preparation: obtain a regional OSM PBF from https://download.geofabrik.de/europe/italy/nord-ovest.html (or another extract covering the full bounding box). With osmium-tool already installed, run `LIVING_ALIBI_OSM_PBF=/path/to/region.osm.pbf bash play.sh`. The clip is converted using the same importer. The game never downloads the large regional PBF or installs system packages automatically.
 
 Geographic mode: Esc opens the local game menu while on foot. The world keeps running. The menu includes character, actions, phone, outdoor map, master volume saved locally, and exit. Synthesized footsteps, door effects and nearby ambient sounds reuse the original TownAudio sound engine; no additional downloads. NPC speech is not yet voiced in this mode.
 
@@ -243,7 +244,7 @@ Geographic dialogue uses immediate state-aware replies for simple recognized gre
 Geographic controls: E interacts with buildings; G interacts with parked motor vehicles for adults, including linked/reborn adults. Near a parked vehicle the HUD shows the control and E no longer silently enters a district unless a known facade entrance is within reach.
 
 ### Adult test world
-`bash play.sh --wide --test-adult` starts the legacy adult directly in an isolated SQLite save (`data/test-adult.db`), reusing the cached geographic map. This is a development aid for testing transport and the existing adult interactions; normal life still uses `data/world.db`. Death and subsequent rebirth can still occur in this test save. It is not a fix for feature parity between life modes.
+`bash play.sh --test-adult` starts the legacy adult directly in an isolated SQLite save (`data/test-adult.db`), reusing the cached geographic map. This is a development aid for testing transport and the existing adult interactions; normal life still uses `data/world.db`. Death and subsequent rebirth can still occur in this test save. It is not a fix for feature parity between life modes.
 
 Linked adult geographic driving uses the existing vehicle and police systems with the living citizen's location, health and wallet. Children cannot use this adult driving path. This change does not add purchase, licensing or passenger menus for linked adults.
 
@@ -330,4 +331,4 @@ Cars, buses, trucks and light vehicles now have distinct reverse limits and stee
 
 ### Experimental 20,000-resident city
 
-The default remains 1,200 until large-city simulation speed is measured. For a separate adult test save, run `LIVING_ALIBI_POPULATION=20000 bash play.sh --wide --test-adult`. To expand the normal saved world after backing it up, run `LIVING_ALIBI_POPULATION=20000 bash play.sh`. Immigration is one-time and does not replace the player or resurrect deceased residents. Old and new resident IDs persist together. Large public scenes use bounded social contact circles; no NPC is fabricated by Godot. The 96 nearby-actor rendering cap remains. Job assignments for immigrants use existing professions and locations; individual employer capacities, economy balance, SQLite costs and sustained 20k simulation throughput still require benchmarking. Lowering the setting does not delete immigrants.
+The default remains 1,200 until large-city simulation speed is measured. For a separate adult test save, run `LIVING_ALIBI_POPULATION=20000 bash play.sh --test-adult`. To expand the normal saved world after backing it up, run `LIVING_ALIBI_POPULATION=20000 bash play.sh`. Immigration is one-time and does not replace the player or resurrect deceased residents. Old and new resident IDs persist together. Large public scenes use bounded social contact circles; no NPC is fabricated by Godot. The 96 nearby-actor rendering cap remains. Job assignments for immigrants use existing professions and locations; individual employer capacities, economy balance, SQLite costs and sustained 20k simulation throughput still require benchmarking. Lowering the setting does not delete immigrants.

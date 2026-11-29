@@ -165,7 +165,7 @@ var inspecting_body:=false
 func _ready() -> void:
     GeoLang.Settings.install()
     GeoLang.Settings.select_locale(GeoLang.Settings.saved_locale(),false)
-    var map_path := ProjectSettings.globalize_path("res://../data/vigevano.json")
+    var map_path := ProjectSettings.globalize_path("res://../data/vigevano-wide.json")
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--city-map="):map_path=arg.trim_prefix("--city-map=")
     var canvas := CanvasLayer.new()
@@ -179,7 +179,7 @@ func _ready() -> void:
     credit.position.y=-30
     canvas.add_child(credit)
     if not FileAccess.file_exists(map_path):
-        hud.text="Map missing. Run bash play.sh --map to import real OSM data."
+        hud.text="Map missing. Run bash play.sh to import the full city map."
         return
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(map_path))
     if not parsed is Dictionary or int(parsed.get("schema",0))!=2 or not parsed.get("chunks") is Dictionary:

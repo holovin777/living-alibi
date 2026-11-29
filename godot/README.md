@@ -1,6 +1,6 @@
 # Living Alibi — Godot client
 
-The Godot 4 client presents a first-person view of the persistent Java simulation. The active scene is `scenes/park.tscn` and its script is `scripts/ParkDemo.gd`. The HTTP client is `examples/WorldApi.gd`. The geographic preview is a separate development interface; features in it may not yet appear in the main scene.
+The Godot 4 client presents a first-person view of the persistent Java simulation. The active scene is `scenes/vigevano.tscn` and its script is `scripts/VigevanoPreview.gd`. The geographic HTTP client is `scripts/GeoResidents.gd` (port 8091). The full Vigevano map is the only supported gameplay map; the old park scene remains for historical regression tests.
 
 ## Launch
 
@@ -24,15 +24,16 @@ See the [main README](../README.md) for requirements, updating, world saves and 
 | F | Local actions and life choices |
 | T | Talk to a nearby resident |
 | M | Map where available |
-| H | Phone where available |
-| B / P | Transport / parking in supported modes |
+| P | Phone |
+| H | Route home |
+| G | Enter or exit vehicle |
 | Esc | Release cursor or close menus |
 
 The available actions depend on the current life phase, location, and server validation. The newborn/childhood interface differs from the adult and legacy visitor interfaces. Family entrances should be attached to residential facades; not all buildings have complete interiors.
 
 ## Integration and limitations
 
-The Java server is authoritative for time, identities, relationships, money, jobs and district transitions. Godot handles local walking, visuals and interaction menus. The current world uses procedural districts, simplified character models, partial interiors and approximate local navigation. NPC dialogue may use optional local Ollama with scripted fallback. New engine features still require UI integration and gameplay verification.
+The Java server is authoritative for time, identities, relationships, money, jobs and district transitions. Godot handles local walking, visuals and interaction menus. The current world uses imported geographic streets and buildings with logical districts, simplified character models, partial interiors and approximate local navigation. NPC dialogue may use optional local Ollama with scripted fallback. New engine features still require UI integration and gameplay verification.
 
 For private server testing, use `bash play.sh --server-only` and `bash play.sh --client-only` from the repository root. Do not expose the unauthenticated server directly to the internet.
 

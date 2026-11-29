@@ -2,26 +2,35 @@
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-if command -v godot >/dev/null 2>&1; then GODOT=godot
-elif command -v godot4 >/dev/null 2>&1; then GODOT=godot4
-else echo "Godot 4 required."; exit 1; fi
-source "$ROOT/tools/game_gpu.sh"
-configure_game_gpu
-REGION=central
+REGION=wide
+SERVER_ONLY=false
+CLIENT_ONLY=false
 REFRESH=false
 PREVIEW=false
 TEST_ADULT=false
 for arg in "$@"; do
     case "$arg" in
-        --wide) REGION=wide ;;
+        --wide|--map) ;;
+        --server-only) SERVER_ONLY=true ;;
+        --client-only) CLIENT_ONLY=true ;;
         --refresh) REFRESH=true ;;
         --preview-only) PREVIEW=true ;;
         --test-adult) TEST_ADULT=true ;;
-        *) echo "Usage: bash play.sh --map [--wide] [--refresh] [--preview-only] [--test-adult]" >&2; exit 2 ;;
+        *) echo "Unknown option: $arg. Run bash play.sh --help." >&2; exit 2 ;;
     esac
 done
-MAP="data/vigevano"
-if [[ "$REGION" == wide ]]; then MAP="data/vigevano-wide"; fi
+if [[ "$SERVER_ONLY" == true && ( "$CLIENT_ONLY" == true || "$PREVIEW" == true ) ]] || [[ "$CLIENT_ONLY" == true && ( "$PREVIEW" == true || "$TEST_ADULT" == true ) ]]; then
+    echo "Incompatible launch options." >&2; exit 2
+fi
+if [[ "$SERVER_ONLY" != true ]]; then
+    if command -v godot >/dev/null 2>&1; then GODOT=godot
+    elif command -v godot4 >/dev/null 2>&1; then GODOT=godot4
+    else echo "Godot 4 required."; exit 1; fi
+    source "$ROOT/tools/game_gpu.sh"
+    configure_game_gpu
+fi
+MAP="data/vigevano-wide"
+echo "Living Alibi: full Vigevano map ($MAP.json)"
 command -v python3 >/dev/null || { echo "Python 3 required."; exit 1; }
 valid_map() {
     [[ -s "$MAP.json" ]] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"] == 2 and d.get("detail_version",0) == 10 and d.get("region") == sys.argv[2] and d.get("chunks") and d.get("graph",{}).get("edges")' "$MAP.json" "$REGION" 2>/dev/null
@@ -50,11 +59,12 @@ if ! valid_map || [[ "$REFRESH" == true ]]; then
     if [[ "$imported" != true ]] || ! valid_map; then
         echo "Cannot load the $REGION map. No compatible cached map is available." >&2
         echo "Completed tiles are kept in $MAP.tiles-v2. Run the same command to resume." >&2
-        echo "Or use bash play.sh for the built-in town (no OSM download)." >&2
+        echo "Retry bash play.sh to resume the full map import." >&2
         echo "Your SQLite save has not been reset." >&2
         exit 1
     fi
 fi
+if [[ "$SERVER_ONLY" != true ]]; then
 if ! bash "$ROOT/tools/install-realistic-vehicles.sh" --auto; then
     echo "Some realistic vehicle assets are unavailable; using bundled models where needed." >&2
 fi
@@ -66,8 +76,13 @@ for script in GeoArchitecture.gd GeoInterior.gd GeoVehicleEffects.gd GeoCockpit.
         exit 1
     fi
 done
+fi
 if [[ "$PREVIEW" == true ]]; then
     exec "${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json"
+fi
+if [[ "$CLIENT_ONLY" == true ]]; then
+    curl -fsS --max-time 10 http://127.0.0.1:8091/geo/nearby >/dev/null || { echo "Start the geographic server or SSH tunnel on port 8091." >&2; exit 1; }
+    exec "${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json" --geo-world
 fi
 for cmd in python3 java mvn curl; do
     command -v "$cmd" >/dev/null || { echo "$cmd required for the shared Java world."; exit 1; }
@@ -88,6 +103,10 @@ if [[ "$TEST_ADULT" == true ]]; then
 fi
 POPULATION="${LIVING_ALIBI_POPULATION:-1200}"
 echo "City population target: $POPULATION persistent residents (existing identities preserved)."
+if [[ "$SERVER_ONLY" == true ]]; then
+    echo "Persistent geographic server: http://127.0.0.1:8091 (save: $SAVE)"
+    exec java -jar server/target/living-alibi-server-1.16.0.jar --living-alibi.population="$POPULATION" --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$SAVE" --living-alibi.test-adult="$TEST_ADULT" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" --living-alibi.persistent-world=true
+fi
 java -jar server/target/living-alibi-server-1.16.0.jar --living-alibi.population="$POPULATION" --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$SAVE" --living-alibi.test-adult="$TEST_ADULT" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" >data/vigevano-server.log 2>&1 &
 SERVER_PID=$!
 cleanup(){ kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; }
