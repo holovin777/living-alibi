@@ -139,12 +139,25 @@ func update_residents(pos: Vector2,delta: float) -> void:
                 goal=node.position+direction
         var pose:=str(record.get("pose","STAND"))
         if pose=="FALLEN":
+            if room.is_empty() and Vector2(node.position.x,node.position.z).distance_to(pos)<35.0:
+                if not record.has("ragdoll"):
+                    var rag=preload("res://scripts/GeoPedestrianRagdoll.gd").new()
+                    node.add_child(rag)
+                    rag.configure(node)
+                    record["ragdoll"]=rag
+                    record["fall"]=1.0
+                _blood(node,record)
+                continue
+            if record.has("ragdoll"):continue
             var fall: float=minf(1.0,float(record.get("fall",0.0))+delta*3.0)
             record["fall"]=fall
             node.rotation.x=lerpf(0.0,-PI*0.5,smoothstep(0.0,1.0,fall))
             node.position.y=0.18 if fall>0.8 else 0.05
             if fall>0.75 and room.is_empty():_blood(node,record)
             continue
+        if record.has("ragdoll"):
+            record["ragdoll"].restore()
+            record.erase("ragdoll")
         if float(record.get("fall",0.0))>0.0:
             var recover: float=maxf(0.0,float(record["fall"])-delta*1.5)
             record["fall"]=recover
