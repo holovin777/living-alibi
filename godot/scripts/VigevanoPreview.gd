@@ -1270,6 +1270,13 @@ func _open_identity() -> void:
     var heading:=Label.new()
     heading.text="CARTA D'IDENTITÀ / IDENTITY"
     action_list.add_child(heading)
+    var inspect:=Button.new()
+    inspect.text=GeoLang.choose("Inspect my arms · B","Guarda le mie braccia · B")
+    inspect.pressed.connect(func():
+        inspecting_body=true
+        actions_panel.hide()
+        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+    action_list.add_child(inspect)
     var passport=residents.world.get("life",{}).get("passport")
     var info:=Label.new()
     info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
