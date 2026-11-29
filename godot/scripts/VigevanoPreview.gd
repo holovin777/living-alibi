@@ -1281,10 +1281,22 @@ func _open_identity() -> void:
     pockets.text="Pockets / Tasche"
     for item in residents.world.get("pockets",[]):pockets.text+="\n"+str(item.get("name",""))+" ×"+str(item.get("count",0))
     if residents.world.get("pockets",[]).is_empty():pockets.text+="\nEmpty / Vuote"
-    pockets.text+="\n\nTattoos / Tatuaggi"
-    for mark in residents.world.get("tattoos",[]):pockets.text+="\n"+str(mark.get("name",""))+" · "+str(mark.get("origin",""))+" · "+str(mark.get("placement",""))
     pockets.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     action_list.add_child(pockets)
+    var tattoo_heading:=Label.new()
+    tattoo_heading.text=GeoLang.choose("My body · tattoos","Il mio corpo · tatuaggi")
+    tattoo_heading.add_theme_font_size_override("font_size",20)
+    action_list.add_child(tattoo_heading)
+    var marks: Array=residents.world.get("tattoos",[])
+    if marks.is_empty():
+        var empty:=Label.new()
+        empty.text=GeoLang.choose("No tattoos yet","Nessun tatuaggio")
+        action_list.add_child(empty)
+    for mark in marks:
+        var label:=str(mark.get("name",""))
+        var source:=GeoLang.choose("Prison","Carcere") if str(mark.get("origin",""))=="PRISON" else GeoLang.choose("Studio","Studio")
+        var detail:="%s\n%s · %s\n%s %s/100 · %s %s" % [GeoLang.pair(label),source,GeoLang.pair(str(mark.get("placement",""))),GeoLang.choose("Quality","Qualità"),mark.get("quality",0),GeoLang.choose("Day","Giorno"),mark.get("day",0)]
+        _add_tattoo_card(preload("res://scripts/GeoTattooPreview.gd").design_id(label),detail)
     var close:=Button.new()
     close.text=GeoLang.choose("Close","Chiudi")
     close.pressed.connect(func():
@@ -1332,7 +1344,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
                 var id:=str(item.get("id",""))
                 if not id.begins_with("local-tattoo-"):continue
                 available=true
-                _add_custody_button(id,str(item.get("label",id)))
+                _add_tattoo_card(id.trim_prefix("local-tattoo-"),GeoLang.pair(str(item.get("label",id))),id)
             var tattoo_note:=Label.new()
             tattoo_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             tattoo_note.text=GeoLang.choose("Permanent mark · I: view tattoos. Prison tattoos reduce health and hygiene.","Segno permanente · I: vedi tatuaggi. I tatuaggi in carcere riducono salute e igiene.") if available else (GeoLang.choose("You need €5 for a tattoo.","Servono €5 per un tatuaggio.") if balance<5 else GeoLang.choose("No new design available for this character.","Nessun nuovo disegno disponibile per questo personaggio."))
@@ -1491,6 +1503,9 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         var id:=str(action.get("id",""))
         if work_only and not id.begins_with("firm:"):continue
         if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" and (id.begins_with("rebirth-travel-") or id.begins_with("rebirth-job-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-chat-")):continue
+        if id.begins_with("local-tattoo-"):
+            _add_tattoo_card(id.trim_prefix("local-tattoo-"),GeoLang.pair(str(action.get("label",""))),id)
+            continue
         var button:=Button.new()
         button.text=GeoLang.pair(str(action.get("label","")))
         button.pressed.connect(_perform_action.bind(str(action.get("id",""))))
@@ -1503,6 +1518,35 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     action_list.add_child(close)
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _add_tattoo_card(design: String,description: String,purchase_id: String="") -> void:
+    var row:=HBoxContainer.new()
+    row.add_theme_constant_override("separation",12)
+    action_list.add_child(row)
+    var preview=preload("res://scripts/GeoTattooPreview.gd").new()
+    preview.configure(design)
+    row.add_child(preview)
+    var details:=VBoxContainer.new()
+    details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    row.add_child(details)
+    var text_label:=Label.new()
+    text_label.text=description
+    text_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    details.add_child(text_label)
+    if not purchase_id.is_empty():
+        var buy:=Button.new()
+        buy.text=GeoLang.choose("Get this tattoo","Fai questo tatuaggio")
+        buy.pressed.connect(func():
+            var confirm:=ConfirmationDialog.new()
+            confirm.title=GeoLang.choose("Permanent tattoo","Tatuaggio permanente")
+            confirm.dialog_text=description+"\n"+GeoLang.choose("Confirm permanent forearm tattoo?","Confermi il tatuaggio permanente sull’avambraccio?")
+            add_child(confirm)
+            confirm.confirmed.connect(func():
+                _perform_action(purchase_id)
+                confirm.queue_free())
+            confirm.canceled.connect(confirm.queue_free)
+            confirm.popup_centered())
+        details.add_child(buy)
 
 func _add_custody_button(id: String,label: String) -> void:
     var button:=Button.new()
