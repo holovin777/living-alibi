@@ -432,7 +432,7 @@ func _input(event: InputEvent) -> void:
         var pos:=Vector2(walker.position.x,walker.position.z)
         if not driving and residents.connected and not residents.action_pending and (event.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE] or event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE]):
             for action in residents.world.get("actions",[]):
-                if str(action.get("id",""))=="rebirth-wake":
+                if str(action.get("id",""))=="rebirth-wake" and str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
                     residents.perform("rebirth-wake",pos)
                     get_viewport().set_input_as_handled()
                     return
@@ -508,7 +508,13 @@ func _input(event: InputEvent) -> void:
                 _open_actions(true)
                 get_viewport().set_input_as_handled()
                 return
+            if not room.is_empty() and pos.distance_to(room_exit+Vector2(0,5.6))>3.0:
+                residents.last_message=GeoLang.choose("Walk to the exit door first.","Avvicinati alla porta di uscita.")
+                _update_navigation()
+                get_viewport().set_input_as_handled()
+                return
             residents.enter_district(pos)
+            get_viewport().set_input_as_handled()
             return
         elif event.keycode==KEY_T or event.physical_keycode==KEY_T:
             chat_target=residents.nearby_talker(pos)
@@ -846,7 +852,9 @@ func _update_navigation() -> void:
     var talk_hint: String=""
     if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
-    var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
+    var hint: String=talk_hint if not talk_hint.is_empty() else (GeoLang.choose("F: activities","F: attività") if not room.is_empty() else GeoLang.choose("Explore","Esplora"))
+    if not room.is_empty() and not bool(residents.world.get("confined",false)):
+        hint+=" · "+(GeoLang.choose("E: exit","E: esci") if pos.distance_to(room_exit+Vector2(0,5.6))<=3.0 else GeoLang.choose("Exit at the door","Uscita vicino alla porta"))
     if str(room.get("id",""))=="HOME":
         var local:=pos-room_exit
         if str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
