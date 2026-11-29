@@ -824,7 +824,7 @@ public final class GameSession implements AutoCloseable {
         geoConversation=null;
         // Only accept a real, talkable actor from a recently delivered server
         // snapshot. Never accept an arbitrary client-supplied NPC position.
-        if(geoLastView==null||System.nanoTime()-geoLastViewAt>5_000_000_000L)return;
+        if(geoLastView==null||System.nanoTime()-geoLastViewAt>15_000_000_000L)return;
         geoLastView.residents().stream().filter(a->a.id().equals(id)&&geoConversationInRange(a,x,z))
                 .findFirst().ifPresent(a->rememberGeoConversation(a,geoLastView));
     }
@@ -881,10 +881,13 @@ public final class GameSession implements AutoCloseable {
     }
     synchronized GeoDrive.Pose geoDriveControl(GeoProjection map,String command,double x,double z,int turn)throws SQLException{
         if(JusticeLife.confined(town)){geoDrive=null;return drivePose(map,"Police detained you. / Sei in custodia.");}
+        if(command.equals("status")&&geoDrive==null)return drivePose(map,"");
+        if(command.equals("exit")&&geoDrive==null)return drivePose(map,"Already outside / Sei già fuori.");
         if(geoInterior!=null)throw new IllegalArgumentException("Leave the building first.");
         var point=new GeoProjection.Point(x,z);
         if(!geoDriverAvailable(town,state)){
-            geoDrive=null;throw new IllegalArgumentException("Driving unavailable while asleep, indoors, traveling or in custody.");
+            if(geoDrive!=null&&geoDrive.stolen){var copy=town.copy();VehicleTheftLife.recover(copy);applyInternal(copy,0,"Vehicle stopped.",RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy),false);}
+            geoDrive=null;return drivePose(map,"Driving unavailable while asleep, indoors, traveling or in custody.");
         }
         if(command.equals("status"))return drivePose(map,"");
         boolean occupied=command.startsWith("steal-moving:npc-car-");
@@ -988,7 +991,7 @@ public final class GameSession implements AutoCloseable {
             geoDrive.meters=(!stolen&&!lightKind.isEmpty()?LightMotorLife.get(town,lightKind,"remainder"):VehicleTheftLife.get(town,stolen?"stolen-remainder":"owned-remainder"))/1000.0;
             return drivePose(map,occupied?"Driver left the car / Il conducente e sceso.":stolen?"Vehicle taken.":DrivingSchoolLife.allowed(town,lightKind)?"In your own vehicle.":"Driving without a license / Guida senza patente.");
         }
-        if(geoDrive==null)throw new IllegalArgumentException("You are not driving.");
+        if(geoDrive==null)return drivePose(map,"Not driving / Non sei alla guida.");
         if(command.equals("exit")){
             if(Math.abs(geoDrive.speed)>0.5)return drivePose(map,"Stop before exiting / Fermati prima di scendere.");
             var pointAt=geoDrive.position(map);
@@ -1108,7 +1111,7 @@ public final class GameSession implements AutoCloseable {
             }
         }
         closeGeoMotor(copy,linked,destination);
-        applyInternal(copy,0,!accidentMessage.isEmpty()?accidentMessage:checkMessage.isEmpty()?"Driving.":checkMessage,RebirthLife.active(copy),state.copy(),pedestrianTruth,pedestrianObservations);geoDrive=next;
+        applyInternal(copy,0,!accidentMessage.isEmpty()?accidentMessage:checkMessage.isEmpty()?"Driving.":checkMessage,RebirthLife.active(copy),state.copy(),pedestrianTruth,pedestrianObservations,false,false);geoDrive=next;
         return drivePose(map,!checkMessage.isEmpty()?checkMessage:!accidentMessage.isEmpty()?accidentMessage:next.waitingForSignal?"Waiting for green light.":next.vehicleImpact?"Vehicle obstructed by traffic.":next.buildingImpact?"Vehicle blocked by building or map boundary. Reverse to clear.":traveled<0.001?"Vehicle stopped.":"");
     }
     private VehicleDamageLife.View driveParts(GeoDrive drive){
@@ -1134,8 +1137,9 @@ public final class GameSession implements AutoCloseable {
         }else if(JusticeLife.confined(town)||!town.player.alive||geoInterior!=null&&town.player.place!=geoInterior)geoInterior=null;
         if(geoInterior!=null&&GeoProjection.residential(geoInterior)&&!GeoProjection.ownHome(town,state)&&!IntercomLife.insideVisit(town,state.day,state.minute))geoInterior=null;
         var anchor=geoConversationAnchor(target);
-        var view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior,anchor);
-        if(trafficInjuries(map,view,target))view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior,geoConversationAnchor(target));
+        Set<String> retained=geoLastView==null||geoLastView.interior()!=null?Set.of():geoLastView.residents().stream().map(GeoProjection.Actor::id).collect(java.util.stream.Collectors.toSet());
+        var view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior,anchor,retained);
+        if(trafficInjuries(map,view,target))view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior,geoConversationAnchor(target),retained);
         geoLastView=view;geoLastViewAt=System.nanoTime();
         impactActors=view.interior()==null?view.residents():List.of();
         if(geoDrive!=null)captureDriveObstacles(view);
@@ -1159,7 +1163,7 @@ public final class GameSession implements AutoCloseable {
         }
         if(JusticeLife.confined(town)||!RebirthLife.active(town))waitMinutes(minutes);
         else if(RebirthLife.linkedAdult(town,RebirthLife.child(town))||RebirthLife.linkedChild(town,RebirthLife.child(town))&&RebirthLife.child(town).age>=6)
-            applyInternal(town.copy(),minutes,"Time passed.",true);
+            applyInternal(town.copy(),minutes,"Time passed.",true,state.copy(),new ArrayList<>(),new ArrayList<>(),false,false);
         if(!geoDriverAvailable(town,state)&&geoDrive!=null){
             var copy=town.copy();if(geoDrive.stolen)VehicleTheftLife.recover(copy);
             applyInternal(copy,0,"Vehicle stopped.",RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy));
@@ -2110,6 +2114,10 @@ public final class GameSession implements AutoCloseable {
     }
     private ActionView applyInternal(TownLife.Town candidateTown,int minutes,String message,boolean rebirthAction,
             WorldState candidateState,List<TownLife.Event> truth,List<TownLife.Observation> observations,boolean custodyWait) throws SQLException {
+        return applyInternal(candidateTown,minutes,message,rebirthAction,candidateState,truth,observations,custodyWait,true);
+    }
+    private ActionView applyInternal(TownLife.Town candidateTown,int minutes,String message,boolean rebirthAction,
+            WorldState candidateState,List<TownLife.Event> truth,List<TownLife.Observation> observations,boolean custodyWait,boolean includeSnapshot) throws SQLException {
         if(!custodyWait)JusticeLife.requireFree(town);
         if(RebirthLife.active(town)&&!rebirthAction)throw new IllegalArgumentException("Wait for birth or use childhood actions first.");
         if("You shared dinner.".equals(message)||"You cooked and ate together.".equals(message)){
@@ -2155,7 +2163,7 @@ public final class GameSession implements AutoCloseable {
         town=candidateTown;
         recentPeerEvents.addAll(interactions);
         prunePeerEvents((long)(state.day-1)*1440L+state.minute);
-        return new ActionView(message,snapshot());
+        return new ActionView(message,includeSnapshot?snapshot():null);
     }
 
     @Override

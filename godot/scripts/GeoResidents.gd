@@ -34,6 +34,7 @@ var conversation_id:=""
 var conversation_remaining:=0.0
 var driving: Dictionary={}
 var driving_request:=false
+var drive_needs_status:=false
 signal drive_pose(pose: Dictionary)
 signal dialogue_reply(message: String, ok: bool, ended: bool)
 signal home_action_completed(id: String)
@@ -137,7 +138,11 @@ func update_residents(pos: Vector2,delta: float) -> void:
     if not speech_request:conversation_remaining=maxf(0.0,conversation_remaining-delta)
     if conversation_remaining<=0.0:conversation_id=""
     _update_remark(pos,delta)
-    if elapsed>=1.0 and (not action_pending or driving_request) and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
+    if drive_needs_status and not bool(driving.get("active",false)) and not action_pending and elapsed>=1.0:
+        elapsed=0.0
+        drive_command("status",pos)
+    var poll_interval: float=2.0 if bool(driving.get("active",false)) else 1.0
+    if elapsed>=poll_interval and not action_pending and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
         elapsed=0
         http.request("http://127.0.0.1:8091/geo/nearby?x=%.3f&z=%.3f&conversation=%s" % [pos.x,pos.y,conversation_id.uri_encode()])
     for id in people:
@@ -327,12 +332,18 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
             people[id]["goal"]=goal
             people[id]["talkable"]=bool(person.get("talkable",false))
         if pose=="FALLEN" and str(people[id].get("pose","STAND"))!="FALLEN":accidents.append(Vector2(goal.x,goal.z))
+        people[id]["missed"]=0
         people[id]["activity"]=str(person.get("activity",""))
         people[id]["pose"]=pose
         people[id]["heading"]=float(person.get("heading",0))
         _appearance(people[id],person)
     for id in people.keys():
         if not seen.has(id):
+            # Only one missed update is tolerated outdoors; never offer dialogue with a stale actor.
+            if room.is_empty() and int(people[id].get("missed",0))==0:
+                people[id]["missed"]=1
+                people[id]["talkable"]=false
+                continue
             people[id]["node"].queue_free()
             people.erase(id)
     for accident in accidents:alert_near(accident,12.0,true)
@@ -455,7 +466,8 @@ func speak(id: String,message: String,pos: Vector2) -> void:
         dialogue_reply.emit(last_message,false,false)
 
 func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
-    if not connected or action_pending:return
+    if action_pending or (not connected and command!="status"):return
+    if drive_needs_status and command!="status":return
     driving_request=true
     _action("drive",{"command":command,"x":pos.x,"z":pos.y,"turn":turn})
     if not action_pending:driving_request=false
@@ -464,7 +476,7 @@ func perform(id: String,pos: Vector2) -> void:
     _action("action",{"id":id,"x":pos.x,"z":pos.y})
 
 func _action(endpoint: String,data: Dictionary) -> void:
-    if not connected or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
+    if (not connected and not (endpoint=="drive" and str(data.get("command",""))=="status")) or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
     if awaiting_home_snapshot and endpoint!="drive":
         last_message=preload("res://scripts/GeoLanguage.gd").choose("Updating activities...","Aggiornamento attività...")
         return
@@ -489,10 +501,16 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     if driving_request:
         driving_request=false
         if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed.has("active"):
+            drive_needs_status=false
+            connected=true
             driving=parsed
             drive_pose.emit(parsed)
         elif bool(world.get("confined",false)):
+            drive_needs_status=false
             driving.clear()
+        else:
+            drive_needs_status=true
+            elapsed=2.0
     if result==HTTPRequest.RESULT_SUCCESS and code==200 and parsed is Dictionary and parsed.get("arrival") is Dictionary:
         var arrival: Dictionary=parsed["arrival"]
         first_snapshot.emit(Vector2(float(arrival["x"]),float(arrival["z"])))

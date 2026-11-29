@@ -745,6 +745,17 @@ final class GeoProjection {
     View view(TownLife.Town t,WorldState s,Point player,Patrol response){return view(t,s,player,response,null);}
     View view(TownLife.Town t,WorldState s,Point player,Patrol response,TownLife.Place room){return view(t,s,player,response,room,null);}
     View view(TownLife.Town t,WorldState s,Point player,Patrol response,TownLife.Place room,Actor conversation){
+        return view(t,s,player,response,room,conversation,Set.of());
+    }
+    static void selectNearbyActors(List<Actor> actors,Point viewer,Actor conversation,Set<String> retained){
+        // Preserve a focused conversation and give existing actors a small
+        // hysteresis margin, but never sacrifice nearby pedestrians for far ones.
+        actors.sort(Comparator.comparingInt((Actor a)->conversation!=null&&a.id().equals(conversation.id())?0:1)
+            .thenComparingDouble(a->Math.max(0,new Point(a.x(),a.z()).distance(viewer)-(retained.contains(a.id())?8:0)))
+            .thenComparing(Actor::id));
+        if(actors.size()>96)actors.subList(96,actors.size()).clear();
+    }
+    View view(TownLife.Town t,WorldState s,Point player,Patrol response,TownLife.Place room,Actor conversation,Set<String> retained){
         var p=t.player;
         boolean confined=JusticeLife.confined(t),rebirth=RebirthLife.active(t);
         var linked=RebirthLife.child(t);
@@ -755,7 +766,7 @@ final class GeoProjection {
         }
         if(confined){room=GeoCustody.prison(t,s)?JusticeLife.PRISON_DISTRICT:TownLife.Place.OFFICE;player=point(room);linkedHome=false;}
         final Point viewer=player;
-        var talking=new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
+        var talking=rebirth&&RebirthLife.linkedAdult(t,linked)?Set.<TownLife.Citizen>of():new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
         var emsPatient=PedestrianEmergencyLife.patient(t);
         for(var c:t.people.values()){
@@ -766,6 +777,10 @@ final class GeoProjection {
             population++;
             if(c==linked)continue;
             if(c.travelRemaining>0)commuting++;
+            if(room!=null)continue;
+            // Stationary residents cannot render or drive near a distant anchor.
+            if(c.travelRemaining==0&&!PedestrianImpactLife.fallen(t,s,c)&&!NpcTransportLife.displaced(t,c,s)
+                    &&point(c.place).distance(player)>260)continue;
             if(NpcTransportLife.mode(t,c)==NpcTransportLife.BUS&&NpcTransportLife.get(t,c,"fleet-bus")>0)continue;
             var vehicle=movingVehicle(t,c);
             if(vehicle!=null){if(new Point(vehicle.x,vehicle.z).distance(player)<=160)traffic.putIfAbsent(vehicle.id,vehicle);continue;}
@@ -799,6 +814,7 @@ final class GeoProjection {
         if(fire!=null&&new Point(fire.x(),fire.z()).distance(player)<=220)traffic.put(fire.id(),fire);
         var ambulance=ambulanceVehicle(t,s);
         if(ambulance!=null&&new Point(ambulance.x(),ambulance.z()).distance(player)<=220)traffic.put(ambulance.id(),ambulance);
+        selectNearbyActors(nearby,viewer,conversation,retained);
         separatePedestrians(nearby,conversation);
         nearby.sort(Comparator.comparingDouble((Actor a)->new Point(a.x,a.z).distance(viewer)).thenComparing(Actor::id));
         var nearest=room==null?nearestEntrance(player,rebirth?linked:null):room;

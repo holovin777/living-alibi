@@ -509,12 +509,10 @@ func _input(event: InputEvent) -> void:
                 var selected: int=-1 if event.keycode==KEY_Z else (1 if event.keycode==KEY_C else 2)
                 drive_indicator=0 if drive_indicator==selected else selected
             elif event.keycode==KEY_G:
-                if not drive_exit_pending and not residents.action_pending:
-                    if absf(server_drive_speed)>1.8:
-                        residents.last_message=GeoLang.choose("Stop before exiting.","Fermati prima di scendere.")
-                    else:
-                        drive_exit_pending=true
-                        drive_door_wait=0.0 if not driving_light.is_empty() else 0.38
+                if not drive_exit_pending:
+                    drive_exit_pending=true
+                    drive_door_wait=0.0 if not driving_light.is_empty() else 0.38
+                    residents.last_message=GeoLang.choose("Stopping to exit…","Arresto per scendere…")
             elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
             elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
             return
@@ -1136,7 +1134,9 @@ func _update_navigation() -> void:
     if room.is_empty() and nearby_fire is Dictionary and float(nearby_fire.get("intensity",0))>0.02 and pos.distance_to(Vector2(float(nearby_fire.get("x",0)),float(nearby_fire.get("z",0))))<=280:
         hint+=" · "+GeoLang.choose("Smoke nearby: active fire","Fumo nelle vicinanze: incendio")
     if not movement_notice.is_empty():hint=movement_notice
-    if driving:hint="%d km/h · W gas · S reverse/brake · A/D steer · Space brake · G exit" % roundi(drive_speed)
+    if driving:
+        hint=GeoLang.choose("%d km/h · W gas · S reverse/brake · A/D steer · Space brake · G exit","%d km/h · W accelera · S retromarcia/freno · A/D sterza · Spazio freno · G scendi") % roundi(drive_speed)
+        if residents.action_pending or residents.drive_needs_status:hint+=" · "+GeoLang.choose("Server processing","Server in elaborazione")
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
@@ -1435,6 +1435,14 @@ func _reset_driving_view() -> void:
     drive_audio.update_drive(false,0,false,0)
 
 func _drive_frame(delta: float) -> void:
+    if residents.drive_needs_status or not residents.connected:
+        drive_timer+=delta
+        if drive_timer>=0.75 and not residents.action_pending:
+            drive_timer=0.0
+            residents.drive_command("status",Vector2(walker.position.x,walker.position.z))
+            _update_navigation()
+        drive_audio.update_drive(false,0,false,delta)
+        return
     if not residents.connected or bool(residents.world.get("confined",false)) or not bool(residents.world.get("alive",true)):
         if not residents.connected:
             drive_audio.update_drive(false,0,false,delta)
@@ -1486,8 +1494,10 @@ func _drive_frame(delta: float) -> void:
     if drive_timer>=command_interval and not residents.action_pending:
         drive_timer=0
         if drive_exit_pending:
+            if absf(server_drive_speed)>1.75:
+                residents.drive_command("brake",Vector2(walker.position.x,walker.position.z))
+                return
             if drive_door_wait>0.0:return
-            drive_exit_pending=false
             residents.drive_command("exit",Vector2(walker.position.x,walker.position.z))
             return
         if drive_entry_animation>0.0:return

@@ -72,6 +72,16 @@ class GeoProjectionTest {
         npc.activity="SLEEPING";
         assertTrue(map.view(t,s,player,null,null,anchor).residents().stream().noneMatch(a->a.id().equals(npc.id)));
     }
+    @Test void crowdedProjectionIsBoundedAndRetainsConversation(){
+        var list=new java.util.ArrayList<GeoProjection.Actor>();
+        for(int i=0;i<1000;i++)list.add(new GeoProjection.Actor("npc-"+i,i*.1,0,"FREE_TIME",true));
+        var focus=list.get(999);
+        GeoProjection.selectNearbyActors(list,new GeoProjection.Point(0,0),focus,java.util.Set.of("npc-100"));
+        assertEquals(96,list.size());
+        assertTrue(list.contains(focus));
+        assertTrue(list.stream().anyMatch(a->a.id().equals("npc-0")));
+        assertTrue(list.stream().anyMatch(a->a.id().equals("npc-100")));
+    }
     @Test void sharesExistingWorld()throws Exception{
         var graph=folder.resolve("graph.tsv");
         Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nN\t3\t100\t100\nE\t1\t2\nE\t2\t3\n");

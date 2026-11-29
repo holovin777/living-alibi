@@ -24,10 +24,14 @@ public final class GeoController {
     public synchronized GeoProjection.View nearby(@RequestParam(name="x",defaultValue="0") double x,@RequestParam(name="z",defaultValue="0") double z,
             @RequestParam(name="conversation",defaultValue="") String conversation)throws SQLException{
         validate(x,z);
+        long started=System.nanoTime();
         session.geoConversation(conversation,x,z);
         long now=System.nanoTime();int minutes=(int)Math.min(3,(now-lastTick)/5_000_000_000L);
         if(minutes>0){lastTick=now;session.geoTick(minutes);}
-        return session.geoNearby(map,x,z);
+        var view=session.geoNearby(map,x,z);
+        long duration=(System.nanoTime()-started)/1_000_000L;
+        if(duration>1500)System.getLogger(GeoController.class.getName()).log(System.Logger.Level.WARNING,"Slow nearby update: "+duration+" ms, population="+view.population());
+        return view;
     }
     // Preserve the direct Java entry point used by older fixtures.
     public GeoProjection.View nearby(double x,double z)throws SQLException{return nearby(x,z,"");}
