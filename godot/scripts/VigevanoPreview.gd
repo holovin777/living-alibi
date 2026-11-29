@@ -1935,7 +1935,7 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         else:
             _strip(roads,record,0.025)
         detail.road(record)
-    _street_signs(node,data.get("roads",[]))
+    _street_signs(node,data.get("roads",[]),data.get("buildings",[]))
     for record in data.get("trees",[]):detail.tree(record)
     for record in data.get("benches",[]):detail.bench(record)
     node.set_meta("lamp_positions",detail.lamp_positions)
@@ -1962,49 +1962,71 @@ func _detail_material(kind: String) -> StandardMaterial3D:
         Textures.surface(mat,surface_textures[texture_kind],0.55 if texture_kind=="paving" else 0.32)
     return mat
 
-func _street_signs(node: Node3D,records: Array) -> void:
-    # Decorative street-name plates, not regulatory signs. Names come from OSM.
+func _street_signs(node: Node3D,records: Array,buildings: Array) -> void:
+    # Italian-style wall plaques. Never add a pole or a floating street name.
     var used: Dictionary={}
-    var pole_material:=_material(Color("#686e70"))
-    var sign_material:=_material(Color("#ede9dc"))
+    var mounted: Array[Vector2]=[]
+    var stone:=_material(Color("#dedbd0"))
+    var edge:=_material(Color("#777a79"))
     for record in records:
-        if used.size()>=4:break
+        if used.size()>=6:break
         var name:=str(record.get("name","")).strip_edges()
         if name.is_empty() or used.has(name) or not Architecture.street_sign_candidate(record):continue
         var a:=_point(record["a"],0)
         var b:=_point(record["b"],0)
-        var direction: Vector3=(b-a).normalized()
-        var side:=Vector3(-direction.z,0,direction.x)
-        var at:=a.lerp(b,0.5)+side*(float(record["width"])*0.5+1.25)
+        var road:=Vector2(b.x-a.x,b.z-a.z).normalized()
+        var road_a:=Vector2(a.x,a.z)
+        var road_b:=Vector2(b.x,b.z)
+        var best: Dictionary={}
+        var score:=14.0
+        for feature in buildings:
+            if float(feature.get("height",0))<3.3:continue
+            var polygon:=Landscape.polygon(feature.get("points",[]))
+            if polygon.size()<3:continue
+            var winding:=0.0
+            for i in range(polygon.size()):winding+=polygon[i].cross(polygon[(i+1)%polygon.size()])
+            for i in range(polygon.size()):
+                var p:=polygon[i]
+                var q:=polygon[(i+1)%polygon.size()]
+                if p.distance_to(q)<3.2:continue
+                var tangent: Vector2=(q-p).normalized()
+                if absf(tangent.dot(road))<0.55:continue
+                var normal:=Vector2(tangent.y,-tangent.x) if winding>=0 else Vector2(-tangent.y,tangent.x)
+                var at:=p.lerp(q,clampf(1.6/p.distance_to(q),0.18,0.45))
+                var street:=Geometry2D.get_closest_point_to_segment(at,road_a,road_b)
+                var distance:=at.distance_to(street)
+                if distance<0.5 or distance>=score or normal.dot((street-at).normalized())<0.5:continue
+                var occupied:=false
+                for previous in mounted:
+                    if previous.distance_to(at)<2.4:occupied=true;break
+                if occupied:continue
+                score=distance
+                best={"at":at,"normal":normal}
+        if best.is_empty():continue
+        var at: Vector2=best["at"]
+        var normal: Vector2=best["normal"]
         var plate:=Node3D.new()
-        plate.position=at
-        plate.rotation.y=atan2(-side.x,-side.z)
+        plate.position=Vector3(at.x+normal.x*0.14,2.72,at.y+normal.y*0.14)
+        plate.rotation.y=atan2(normal.x,normal.y)
         node.add_child(plate)
-        var pole:=MeshInstance3D.new()
-        var shaft:=BoxMesh.new()
-        shaft.size=Vector3(0.07,2.1,0.07)
-        pole.mesh=shaft
-        pole.material_override=pole_material
-        pole.position.y=1.05
-        plate.add_child(pole)
-        var board:=MeshInstance3D.new()
-        var panel:=BoxMesh.new()
-        var title_text:=name.left(40)
-        panel.size=Vector3(clampf(float(title_text.length())*0.055+0.22,0.85,2.45),0.28,0.05)
-        board.mesh=panel
-        board.material_override=sign_material
-        board.position.y=2.05
-        plate.add_child(board)
-        for face in [-1.0,1.0]:
-            var label:=Label3D.new()
-            label.text=title_text
-            label.font_size=48
-            label.pixel_size=0.0018
-            label.outline_size=0
-            label.modulate=Color("#26364a")
-            label.position=Vector3(0,2.05,float(face)*0.032)
-            label.rotation.y=PI if face<0 else 0.0
-            plate.add_child(label)
+        var width:=clampf(float(name.length())*0.037+0.25,0.65,1.65)
+        for layer in range(2):
+            var board:=MeshInstance3D.new()
+            var mesh:=BoxMesh.new()
+            mesh.size=Vector3(width-float(layer)*0.055,0.34-float(layer)*0.055,0.035)
+            board.mesh=mesh
+            board.material_override=edge if layer==0 else stone
+            board.position.z=float(layer)*0.02
+            plate.add_child(board)
+        var label:=Label3D.new()
+        label.text=name.to_upper()
+        label.font_size=48
+        label.pixel_size=minf(0.00165,width/maxf(1.0,float(name.length())*30.0))
+        label.outline_size=0
+        label.modulate=Color("#303e51")
+        label.position.z=0.045
+        plate.add_child(label)
+        mounted.append(at)
         used[name]=true
 
 func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
