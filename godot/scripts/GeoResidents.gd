@@ -402,10 +402,10 @@ func _appearance(record: Dictionary,person: Dictionary) -> void:
     elif work=="COFFEE":traffic._box(equipment,Vector3(0.13,0.14,0.13),Vector3(0.22,0.94,-0.32),Color("#e3ded0"))
     elif work=="CRATE":traffic._box(equipment,Vector3(0.36,0.22,0.25),Vector3(0,0.85,-0.32),Color("#ac875a"))
 
-func enter_district(pos: Vector2) -> void:
-    if not connected or (room.is_empty() and not bool(world.get("canEnter",false))):return
+func enter_district(pos: Vector2,explicit_id: String="") -> void:
+    if not connected or (explicit_id.is_empty() and room.is_empty() and not bool(world.get("canEnter",false))):return
     var destination: Dictionary=world.get("nearestDistrict",{})
-    _action("enter",{"destination":destination.get("id",""),"x":pos.x,"z":pos.y})
+    _action("enter",{"destination":destination.get("id","") if explicit_id.is_empty() else explicit_id,"x":pos.x,"z":pos.y})
 
 func nearby_talker(pos: Vector2,available_only: bool=true,facing: Vector2=Vector2.ZERO) -> String:
     var best:=INF

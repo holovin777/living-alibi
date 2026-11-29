@@ -142,6 +142,10 @@ var room_exit:=Vector2.ZERO
 var safe_spawn_pending:=false
 var leaving_building:=false
 var exterior_doors: Dictionary={}
+var home_door_key: String=""
+var home_door: Dictionary={}
+var home_sign: Node3D
+var home_sign_label: Label3D
 const DoorPlacement=preload("res://scripts/GeoDoorPlacement.gd")
 var safe_spawn_origin:=Vector2.ZERO
 var linked_age:=-1
@@ -569,6 +573,19 @@ func _input(event: InputEvent) -> void:
                 _update_navigation()
                 get_viewport().set_input_as_handled()
                 return
+            if room.is_empty() and residents.connected and bool(residents.world.get("rebirth",false)) and not city_map.home_location.is_empty() and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT":
+                var home_at: Vector2=city_map.home_point()
+                var nearest_id: String=str(residents.world.get("nearestDistrict",{}).get("id",""))
+                var home_id: String=str(city_map.home_location.get("id",""))
+                if pos.distance_to(home_at)<=3.5:
+                    residents.enter_district(pos,home_id)
+                    get_viewport().set_input_as_handled()
+                    return
+                if nearest_id==home_id and bool(residents.world.get("canEnter",false)):
+                    residents.last_message=GeoLang.choose("Approach your marked home entrance.","Avvicinati all'ingresso di casa.")
+                    _update_navigation()
+                    get_viewport().set_input_as_handled()
+                    return
             if room.is_empty() and _near_parked_vehicle():
                 var nearest: Dictionary=residents.world.get("nearestDistrict",{})
                 var door: Dictionary=exterior_doors.get(str(nearest.get("id","")),{})
@@ -935,12 +952,104 @@ func _near_parked_vehicle() -> bool:
         if is_instance_valid(vehicle) and vehicle.visible and walker.position.distance_to(vehicle.position)<5.0:return true
     return false
 
+func _resolve_home_location(home: Dictionary) -> Dictionary:
+    if home.is_empty():
+        home_door_key=""
+        home_door.clear()
+        if is_instance_valid(home_sign):home_sign.queue_free()
+        home_sign=null
+        return {}
+    var anchor:=Vector2(float(home["x"]),float(home["z"]))
+    var key: String="%s:%s:%s" % [home.get("id",""),anchor.x,anchor.y]
+    if home_door_key!=key:
+        home_door_key=key
+        var cell:=Vector2i(floori(anchor.x/chunk_size),floori(anchor.y/chunk_size))
+        var buildings: Array=[]
+        for y in range(cell.y-1,cell.y+2):
+            for x in range(cell.x-1,cell.x+2):
+                buildings.append_array(city["chunks"].get("%s,%s" % [x,y],{}).get("buildings",[]))
+        home_door=DoorPlacement.home_door(buildings,anchor)
+        if is_instance_valid(home_sign):home_sign.queue_free()
+        home_sign=null
+    var resolved:=home.duplicate()
+    if not home_door.is_empty():
+        var at: Vector2=home_door["spawn"]
+        resolved["x"]=at.x
+        resolved["z"]=at.y
+    return resolved
+
+func _sync_home_sign(pos: Vector2,home: Dictionary) -> void:
+    if home.is_empty():
+        if is_instance_valid(home_sign):home_sign.hide()
+        return
+    var at:=Vector2(float(home["x"]),float(home["z"]))
+    var show_sign: bool=room.is_empty() and at.distance_to(pos)<110.0
+    if not show_sign:
+        if is_instance_valid(home_sign):home_sign.hide()
+        return
+    if not is_instance_valid(home_sign):
+        home_sign=Node3D.new()
+        add_child(home_sign)
+        var normal: Vector2=home_door.get("normal",Vector2(0,1))
+        var wall: Vector2=home_door.get("door",at)
+        home_sign.position=Vector3(wall.x+normal.x*.15,0,wall.y+normal.y*.15)
+        home_sign.rotation.y=atan2(normal.x,normal.y)
+        if bool(home_door.get("synthetic",false)):
+            var door_mesh:=BoxMesh.new()
+            door_mesh.size=Vector3(1.15,2.1,.08)
+            var panel:=MeshInstance3D.new()
+            panel.mesh=door_mesh
+            panel.position=Vector3(0,1.05,0)
+            panel.material_override=_material(Color("#634b39"))
+            home_sign.add_child(panel)
+        var plate:=MeshInstance3D.new()
+        var board:=BoxMesh.new()
+        board.size=Vector3(1.75,.40,.08)
+        plate.mesh=board
+        plate.position=Vector3(0,2.5,.04)
+        var material:=StandardMaterial3D.new()
+        material.albedo_color=Color("#183d30")
+        material.emission_enabled=true
+        material.emission=Color("#2d6e4a")
+        material.emission_energy_multiplier=.65
+        plate.material_override=material
+        home_sign.add_child(plate)
+        home_sign_label=Label3D.new()
+        home_sign_label.position=Vector3(0,2.5,.10)
+        home_sign_label.font_size=48
+        home_sign_label.pixel_size=.005
+        home_sign_label.modulate=Color("#b7ffd1")
+        home_sign_label.outline_size=4
+        home_sign.add_child(home_sign_label)
+        if home_door.is_empty():home_sign_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+        var lamp:=OmniLight3D.new()
+        lamp.position=Vector3(0,2.3,.60)
+        lamp.light_color=Color("#a3ffc4")
+        lamp.light_energy=1.2
+        lamp.omni_range=5.0
+        lamp.shadow_enabled=false
+        home_sign.add_child(lamp)
+    home_sign_label.text=GeoLang.choose("MY HOME","CASA MIA")
+    home_sign.show()
+
+func _home_direction(pos: Vector2,target: Vector2) -> String:
+    var offset:=target-pos
+    if offset.length()<3.0:return GeoLang.choose("at the entrance","all'ingresso")
+    var forward:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
+    var side:=Vector2(-forward.y,forward.x)
+    var dir:=offset.normalized()
+    if dir.dot(forward)>.70:return GeoLang.choose("ahead","davanti")
+    if dir.dot(forward)<-.70:return GeoLang.choose("behind","dietro")
+    return GeoLang.choose("right","destra") if dir.dot(side)>0 else GeoLang.choose("left","sinistra")
+
 func _update_navigation() -> void:
     if not is_instance_valid(walker) or not is_instance_valid(city_map):return
     _update_daylight()
     property_scenery.sync(residents.world.get("propertyScenery",{}) if room.is_empty() and residents.connected else {})
     var pos:=Vector2(walker.position.x,walker.position.z)
-    var home: Dictionary=residents.world.get("homeLocation") if residents.world.get("homeLocation") is Dictionary else {}
+    var raw_home: Dictionary=residents.world.get("homeLocation") if residents.world.get("homeLocation") is Dictionary else {}
+    var home:=_resolve_home_location(raw_home)
+    _sync_home_sign(pos,home)
     if city_map.home_location!=home:
         city_map.home_location=home
         minimap.home_location=home
@@ -972,7 +1081,9 @@ func _update_navigation() -> void:
             hint=GeoLang.choose("Kitchen sink: E near the tap · F: activities","Lavello: E vicino al rubinetto · F: attività")
         else:hint=GeoLang.choose("F: home activities · exit near the door","F: attività domestiche · uscita vicino alla porta")
     if room.is_empty() and not home.is_empty() and not driving:
-        hint+=" · "+GeoLang.choose("H: route home","H: percorso verso casa")
+        var home_at:=Vector2(float(home["x"]),float(home["z"]))
+        hint+=" · "+GeoLang.choose("Home","Casa")+": %d m · %s" % [roundi(pos.distance_to(home_at)),_home_direction(pos,home_at)]
+        hint+=" · "+(GeoLang.choose("E: enter home","E: entra a casa") if pos.distance_to(home_at)<=3.5 else GeoLang.choose("H: route home","H: percorso verso casa"))
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
     if bool(residents.world.get("canEnter",false)) and room.is_empty():
@@ -982,7 +1093,8 @@ func _update_navigation() -> void:
             if str(service.get("location",{}).get("id",""))==str(nearest.get("id","")):
                 nearest_label=GeoLang.choose(nearest_label,str(service.get("italian",nearest_label)))
                 break
-        hint+=" · E: "+GeoLang.pair(nearest_label) if not nearest_label.is_empty() else GeoLang.choose(" · E: enter building"," · E: entra edificio")
+        if str(nearest.get("id",""))!=str(home.get("id","")):
+            hint+=" · E: "+GeoLang.pair(nearest_label) if not nearest_label.is_empty() else GeoLang.choose(" · E: enter building"," · E: entra edificio")
     if not intercom.is_empty():hint+=" · F: "+GeoLang.choose("Intercom","Citofono")+" "+intercom
     var nearby_fire=residents.world.get("fireVisual")
     if room.is_empty() and nearby_fire is Dictionary and float(nearby_fire.get("intensity",0))>0.02 and pos.distance_to(Vector2(float(nearby_fire.get("x",0)),float(nearby_fire.get("z",0))))<=280:
@@ -1024,7 +1136,8 @@ func _update_navigation() -> void:
             route_status="Walking route: %.0f m along streets" % RoadGraph.length(path)
     if has_destination and not driving:
         var navigation:=GeoLang.choose("No walking route","Nessun percorso pedonale") if city_map.route.is_empty() else GeoLang.choose("Route","Percorso")+": "+str(roundi(RoadGraph.length(city_map.route)))+" m"
-        if pos.distance_to(route_destination)<18.0:navigation=GeoLang.choose("Destination nearby","Destinazione vicina")
+        var arrival_radius: float=3.5 if not home.is_empty() and route_destination.distance_to(city_map.home_point())<1.0 else 18.0
+        if pos.distance_to(route_destination)<arrival_radius:navigation=GeoLang.choose("Destination nearby","Destinazione vicina")
         status_hud.refresh(residents.world,location,hint+" · "+navigation,residents.last_message,residents.connected)
     if city_map.visible:city_map.queue_redraw()
     hud.text="VIGEVANO · "+(street_name if not street_name.is_empty() else "Geographic preview")+"\nWASD · Space jump · M map · Esc menu | chunks %s/9" % chunks.size()
@@ -2188,6 +2301,9 @@ func _resolve_street_spawn() -> void:
             buildings.append_array(city["chunks"][key].get("buildings",[]))
         doors=DoorPlacement.candidates(buildings,safe_spawn_origin)
         var district: Dictionary=residents.world.get("playerDistrict",{})
+        if str(district.get("id",""))==str(city_map.home_location.get("id","")) and not home_door.is_empty():
+            doors.clear()
+            doors.append(home_door)
         for door in doors:
             var spawn: Vector2=door["spawn"]
             if not DoorPlacement.clear_of_vehicles(spawn,vehicles):continue
