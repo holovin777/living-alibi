@@ -50,6 +50,12 @@ final class GeoLocalActions {
     static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(!adult(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>();
+        var self=RebirthLife.child(t);
+        int health=RebirthLife.linkedAdult(t,self)?self.health:t.player.health;
+        if(!JusticeLife.confined(t)&&!home&&close&&VenueLife.isVenue(room)){
+            for(var offer:VenueLife.offers(room))if(VenueLife.available(t,s,room,offer,money(t),health))
+                result.add(new GeoProjection.Choice("local-venue-"+offer.id(),offer.label()+" · €"+offer.price()+" · "+offer.minutes()+" min"));
+        }
         boolean prison=prison(t,s),salon=!JusticeLife.confined(t)&&salon(room,home,close)&&s.minute>=540&&s.minute<1080;
         for(var mark:Tattoo.values())if((mark.prison?prison:salon)&&!t.industryStocks.containsKey(markKey(t,mark))&&money(t)>=(mark.prison?5:30))
             result.add(new GeoProjection.Choice("local-tattoo-"+mark.name(),mark.label+" · €"+(mark.prison?5:30)));
@@ -66,6 +72,38 @@ final class GeoLocalActions {
     static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(extras(t,s,room,home,close,encounter).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
         var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
+        if(id.startsWith("local-venue-")){
+            var o=VenueLife.offers(room).stream().filter(v->id.equals("local-venue-"+v.id())).findFirst().orElseThrow();
+            if(linked)c.money-=o.price();else t.player.money-=o.price();
+            t.employerFunds.merge(VenueLife.account(room),o.price(),Math::addExact);
+            if(!o.stock().isEmpty()){
+                t.retailStock.merge(o.stock(),-1,Integer::sum);
+                if(room==TownLife.Place.SUPERMARKET&&linked&&(o.id().equals("bread")||o.id().equals("water"))){
+                    if(o.id().equals("bread"))c.food++;else c.water++;
+                }else if(room==TownLife.Place.SUPERMARKET&&!linked){
+                    FoodLife.change(t.player,o.stock(),false,1);
+                }else if(o.id().equals("water")){
+                    if(linked)c.thirst=Math.max(0,c.thirst-o.relief());else t.player.thirst=Math.max(0,t.player.thirst-o.relief());
+                }else{
+                    if(linked)c.hunger=Math.max(0,c.hunger-o.relief());else t.player.hunger=Math.max(0,t.player.hunger-o.relief());
+                }
+            }
+            if(room==TownLife.Place.PHARMACY){
+                if(linked){c.health=Math.min(100,c.health+4);EducationLife.set(t,c,"last-first-aid",s.day);}
+                else t.player.health=Math.min(100,t.player.health+4);
+            }
+            if(room==TownLife.Place.BARBERSHOP){
+                if(o.id().equals("shave"))t.industryStocks.put(GameSession.barberKey(t,"beard"),1);
+                else t.industryStocks.put(GameSession.barberKey(t,"hair"),o.id().equals("short")?1:2);
+            }
+            if(room==TownLife.Place.HOTEL){
+                t.industryStocks.put(VenueLife.guestKey(t),s.day);
+                t.industryStocks.merge("hotel:rooms:"+s.day,1,Integer::sum);
+                if(linked)c.fatigue=Math.max(0,c.fatigue-25);else t.player.fatigue=Math.max(0,t.player.fatigue-25);
+            }
+            if(linked)RebirthLife.synchronize(t);
+            return "Service completed / Servizio completato: "+o.label()+" · €"+o.price();
+        }
         if(id.startsWith("local-buy-")){
             var kind=SubstanceLife.Kind.valueOf(id.substring("local-buy-".length()));
             c.money-=kind==SubstanceLife.Kind.OTHER?12:3;
