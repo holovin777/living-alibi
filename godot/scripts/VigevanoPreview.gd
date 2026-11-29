@@ -847,6 +847,15 @@ func _update_navigation() -> void:
     if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
     var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
+    if str(room.get("id",""))=="HOME":
+        var local:=pos-room_exit
+        if str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
+            hint=GeoLang.choose("F: wake up","F: svegliati")
+        elif local.distance_to(Vector2(0,5.6))<=3.0:
+            hint=GeoLang.choose("E: leave home · F: activities","E: esci di casa · F: attività")
+        elif local.distance_to(Vector2(3.5,-5.0))<=3.2:
+            hint=GeoLang.choose("F: kitchen · eat or drink","F: cucina · mangia o bevi")
+        else:hint=GeoLang.choose("F: home activities · exit near the door","F: attività domestiche · uscita vicino alla porta")
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
     if bool(residents.world.get("canEnter",false)) and room.is_empty():
