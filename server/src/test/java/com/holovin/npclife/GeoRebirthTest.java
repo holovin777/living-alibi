@@ -309,6 +309,26 @@ class GeoRebirthTest {
         s.minute=450;assertFalse(RebirthLife.manuallyAwake(t,c,s));
         assertFalse(RebirthLife.canWake(t,s));
     }
+    @Test void onlineGeographicPlayerDoesNotStartAutonomousCommute(){
+        var s=new WorldState();s.day=2;s.minute=839;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=18;c.place=TownLife.Place.PARK;c.destination=c.home;c.travelRemaining=8;
+        c.activity="TRAVELING";c.health=19;c.sickUntilDay=s.day+1;
+        t.industryStocks.put(RebirthLife.PHASE,RebirthLife.LINKED_ADULT);
+        t.industryStocks.put(RebirthLife.CHILD,c.generationIndex);
+        t.industryStocks.put(PopulationLife.GEO_CONTROL,c.generationIndex);
+        PopulationLife.tick(t,s,new java.util.ArrayList<>(),new java.util.ArrayList<>());
+        assertEquals(TownLife.Place.PARK,c.place);
+        assertEquals(c.place,c.destination);
+        assertEquals(0,c.travelRemaining);
+        assertEquals("OUTSIDE_HOME",c.activity);
+        assertTrue(GeoLife.canWalk(t,s));
+        s.minute++;
+        PopulationLife.tick(t,s,new java.util.ArrayList<>(),new java.util.ArrayList<>());
+        assertEquals(TownLife.Place.PARK,c.place);
+        assertEquals(0,c.travelRemaining);
+        assertTrue(GeoLife.canWalk(t,s));
+    }
     @Test void sickLeaveDoesNotImmobilizeAwakePlayer(){
         var s=new WorldState();s.day=2;s.minute=600;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
