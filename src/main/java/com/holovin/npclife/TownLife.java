@@ -433,7 +433,8 @@ final class TownLife {
         OUTER_17_20("Campagna 413"),
         OUTER_18_20("Campagna 414"),
         OUTER_19_20("Campagna 415"),
-        OUTER_20_20("Campagna 416");
+        OUTER_20_20("Campagna 416"),
+        PIZZERIA("Pizzeria"), GELATERIA("Gelateria"), RESTAURANT("Restaurant"), PHARMACY("Pharmacy"), BARBERSHOP("Barbershop"), SUPERMARKET("Supermarket"), HOTEL("Hotel");
         final String label;
         Place(String label) { this.label=label; }
     }
