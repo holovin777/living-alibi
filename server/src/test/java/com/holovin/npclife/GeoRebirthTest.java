@@ -309,6 +309,21 @@ class GeoRebirthTest {
         s.minute=450;assertFalse(RebirthLife.manuallyAwake(t,c,s));
         assertFalse(RebirthLife.canWake(t,s));
     }
+    @Test void sickLeaveDoesNotImmobilizeAwakePlayer(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=18;c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="FREE_TIME";
+        c.sickUntilDay=s.day+2;c.health=19;
+        t.industryStocks.put(RebirthLife.PHASE,RebirthLife.LINKED_ADULT);
+        t.industryStocks.put(RebirthLife.CHILD,c.generationIndex);
+        assertTrue(EmploymentLife.sick(c,s.day));
+        assertTrue(GeoLife.canWalk(t,s));
+        c.activity="SLEEPING";
+        assertFalse(GeoLife.canWalk(t,s));
+        c.activity="FREE_TIME";
+        PedestrianEmergencyLife.request(t,s,c);
+        assertFalse(GeoLife.canWalk(t,s));
+    }
     @Test void linkedAdultCanUseTransportAndServeVehicleTheftSentence(){
         var s=new WorldState();s.day=1;s.minute=600;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
