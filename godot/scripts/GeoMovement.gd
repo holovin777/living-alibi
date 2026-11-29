@@ -10,7 +10,7 @@ static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone
     if bool(world.get("confined",false)):
         # Only the actual, enclosed custody interior permits local movement.
         var interior=world.get("interior")
-        if room_id=="CUSTODY" and interior is Dictionary and str(interior.get("id",""))=="CUSTODY":return ""
+        if room_id in ["CUSTODY","PRISON_CELL","PRISON_YARD"] and interior is Dictionary and str(interior.get("id",""))==room_id:return ""
         return "In custody / In custodia · F: actions"
     if bool(world.get("rebirth",false)):
         var life: Dictionary=world.get("life",{})

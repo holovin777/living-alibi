@@ -475,8 +475,11 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
-            if str(room.get("id",""))=="CUSTODY" and bool(residents.world.get("confined",false)):
-                residents.last_message="Cell locked / Cella chiusa · F: custody actions / azioni custodia"
+            if bool(residents.world.get("confined",false)):
+                var id: String="custody-yard-return" if str(room.get("id",""))=="PRISON_YARD" else "custody-yard-enter"
+                if residents.world.get("actions",[]).any(func(action):return str(action.get("id",""))==id):
+                    residents.perform(id,pos)
+                else:residents.last_message=GeoLang.choose("Cell locked · F: activities","Cella chiusa · F: attività")
                 _update_navigation()
                 get_viewport().set_input_as_handled()
                 return
@@ -495,8 +498,9 @@ func _input(event: InputEvent) -> void:
             residents.enter_district(pos)
             return
         elif event.keycode==KEY_T or event.physical_keycode==KEY_T:
-            if str(room.get("id",""))=="CUSTODY" and bool(residents.world.get("confined",false)):
-                residents.perform("custody-question",pos)
+            if bool(residents.world.get("confined",false)):
+                if str(room.get("id",""))!="PRISON_YARD":residents.perform("custody-question",pos)
+                else:residents.last_message=GeoLang.choose("Outdoor recreation · F: activities","Ora d’aria · F: attività")
                 get_viewport().set_input_as_handled()
                 return
             chat_target=residents.nearby_talker(pos)
@@ -671,7 +675,7 @@ func _physics_process(delta: float) -> void:
     if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):direction.x+=1
     direction=walker.basis*direction.normalized()
     var cycling:=room.is_empty() and bool(residents.world.get("cycling",false))
-    var in_cell:=str(room.get("id",""))=="CUSTODY"
+    var in_cell:=str(room.get("id","")) in ["CUSTODY","PRISON_CELL"]
     var speed := 2.0 if in_cell else (8.0 if cycling else (7.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.5))
     if linked:
         speed*=0.72 if age<13 else (0.88 if age<18 else 1.0)
@@ -687,7 +691,7 @@ func _physics_process(delta: float) -> void:
     walker.velocity.x=direction.x*speed
     walker.velocity.z=direction.z*speed
     if not walker.is_on_floor():walker.velocity.y-=9.8*delta
-    elif not cycling and not in_cell and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
+    elif not cycling and not bool(residents.world.get("confined",false)) and Input.is_physical_key_pressed(KEY_SPACE):walker.velocity.y=4.3
     else:walker.velocity.y=0
     var before:=walker.position
     var was_grounded:=walker.is_on_floor()
@@ -798,7 +802,7 @@ func _update_navigation() -> void:
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
-        hint="%s · %dh %02dm · %s" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.choose("F: activities · T: duty desk","F: attività · T: centralino")]
+        hint="%s · %dh %02dm · %s" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.choose("F: activities · E: return to cell","F: attività · E: rientra in cella") if str(room.get("id",""))=="PRISON_YARD" else GeoLang.choose("F: activities · T: duty desk","F: attività · T: centralino")]
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
@@ -1308,11 +1312,11 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     info.text="Java validates availability, money and time."
     action_list.add_child(info)
     if bool(residents.world.get("confined",false)):
-        title.text=GeoLang.choose("Police custody","Custodia")
+        title.text=GeoLang.pair(str(room.get("label","Police custody / Custodia")))
         var justice: Dictionary=residents.world.get("justice",{})
         info.text="%s · %s min %s" % [GeoLang.status(str(justice.get("status",""))),justice.get("minutesRemaining",0),GeoLang.choose("remaining","rimanenti")]
         var note:=Label.new()
-        note.text=GeoLang.choose("Food, water, rest and activities","Cibo, acqua, riposo e attività")
+        note.text=GeoLang.choose("Outdoor recreation · 09:00–11:00 / 15:00–17:00","Ora d’aria · 09:00–11:00 / 15:00–17:00") if str(justice.get("status",""))=="PRISON" else GeoLang.choose("Food, water, rest and activities","Cibo, acqua, riposo e attività")
         note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         action_list.add_child(note)
         for item in residents.world.get("actions",[]):
@@ -1497,7 +1501,7 @@ func _change_interior(next_room: Dictionary) -> void:
         interior_node=InteriorScene.new()
         add_child(interior_node)
         interior_node.build(room)
-        walker.position=Vector3(room_exit.x,151.05,room_exit.y+(0.0 if str(room.get("id",""))=="CUSTODY" else 5.6))
+        walker.position=Vector3(room_exit.x,151.05,room_exit.y+(0.0 if str(room.get("id","")) in ["CUSTODY","PRISON_CELL","PRISON_YARD"] else 5.6))
         walker.rotation.y=0
         head.rotation.x=0
         for node in chunks.values():node.hide()

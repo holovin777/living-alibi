@@ -21,6 +21,24 @@ class GeoCustodyTest {
         assertTrue(GeoCustody.perform(t,s,"custody-read").message().contains("page 1"));
         assertTrue(JusticeLife.confined(t));
     }
+    @Test void prisonYardIsScheduledAndPersisted(){
+        var s=new WorldState();s.day=2;s.minute=480;
+        var t=TownLife.create(s);
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        assertEquals("CUSTODY",GeoCustody.roomId(t,s));
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.perform(t,s,"custody-yard-enter"));
+        s.minute=540;JusticeLife.tick(t,s,new ArrayList<>(),new ArrayList<>());
+        assertEquals("PRISON_CELL",GeoCustody.roomId(t,s));
+        GeoCustody.perform(t,s,"custody-yard-enter");
+        assertEquals("PRISON_YARD",GeoCustody.roomId(t.copy(),s));
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.perform(t,s,"custody-rest"));
+        GeoCustody.perform(t,s,"custody-yard-return");
+        assertEquals("PRISON_CELL",GeoCustody.roomId(t,s));
+        GeoCustody.perform(t,s,"custody-yard-enter");
+        s.minute=660;
+        assertEquals("PRISON_CELL",GeoCustody.roomId(t,s));
+        assertEquals(240,GeoCustody.nextYard(s));
+    }
     @Test void freePlayerCannotUseInstitutionalActivities(){
         var s=new WorldState();var t=TownLife.create(s);
         assertTrue(GeoCustody.choices(t,s).isEmpty());

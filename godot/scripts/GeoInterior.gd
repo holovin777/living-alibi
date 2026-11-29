@@ -44,8 +44,11 @@ func _sign(words: String,at: Vector3) -> void:
 func build(record: Dictionary) -> void:
     position=Vector3(float(record["x"]),LEVEL,float(record["z"]))
     var kind:=str(record["id"])
-    if kind=="CUSTODY":
-        _custody_cell()
+    if kind in ["CUSTODY","PRISON_CELL"]:
+        _custody_cell(kind=="PRISON_CELL")
+        return
+    if kind=="PRISON_YARD":
+        _prison_yard()
         return
     var accent:=Color("#8d9f9b")
     match kind:
@@ -249,7 +252,7 @@ func _home() -> void:
         add_child(light)
 
 # A small closed room, with physical bars spanning the front. No exterior exit.
-func _custody_cell() -> void:
+func _custody_cell(prison: bool=false) -> void:
     var wall:=Color("#899096")
     var metal:=Color("#48535d")
     _box(Vector3(0,-0.15,0),Vector3(4.6,0.3,5.6),Color("#9b9c98"))
@@ -275,9 +278,30 @@ func _custody_cell() -> void:
     _box(Vector3(-1.5,0.74,0.3),Vector3(0.75,0.10,0.55),metal)
     _box(Vector3(-1.5,0.38,0.3),Vector3(0.08,0.76,0.08),metal)
     _box(Vector3(-1.5,0.82,0.3),Vector3(0.24,0.055,0.32),Color("#76634a"),false)
-    _sign("POLIZIA / POLICE",Vector3(0,2.35,-2.48))
+    _sign("PICCOLINI" if prison else "POLIZIA / POLICE",Vector3(0,2.35,-2.48))
     var light:=OmniLight3D.new()
     light.position=Vector3(0,2.55,0)
     light.light_energy=1.6
     light.omni_range=8
     add_child(light)
+
+# Fictional recreation scene, independent of the real institution's layout.
+func _prison_yard() -> void:
+    var stone:=Color("#a4a6a2")
+    var metal:=Color("#53606a")
+    _box(Vector3(0,-0.15,0),Vector3(20,0.3,16),Color("#b8b5a8"))
+    _box(Vector3(0,2,-8),Vector3(20,4,0.3),stone)
+    _box(Vector3(0,2,8),Vector3(20,4,0.3),stone)
+    for side in [-1.0,1.0]:
+        _box(Vector3(side*10,2,0),Vector3(0.3,4,16),stone)
+        for z in [-4.0,3.0]:
+            _box(Vector3(side*7.8,0.42,z),Vector3(0.8,0.15,2.2),Color("#776b58"))
+            _box(Vector3(side*7.8,0.18,z-0.75),Vector3(0.6,0.36,0.12),metal)
+            _box(Vector3(side*7.8,0.18,z+0.75),Vector3(0.6,0.36,0.12),metal)
+    _box(Vector3(0,0.018,0),Vector3(8,0.035,6),Color("#8d9a89"),false)
+    _sign("PICCOLINI · CORTILE",Vector3(0,2.7,-7.8))
+    var sun:=DirectionalLight3D.new()
+    sun.rotation_degrees=Vector3(-60,-35,0)
+    sun.light_energy=0.65
+    sun.shadow_enabled=false
+    add_child(sun)

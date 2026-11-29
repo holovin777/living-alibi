@@ -13,6 +13,7 @@ static func pair(value: String) -> String:
     if parts.size()!=2:return value
     var left:=parts[0]
     var right:=parts[1]
+    if left.begins_with("Piccolini · "):return choose(left,"Piccolini · "+right)
     if left.contains(" · ") or left.contains(" → ") or left.contains("\n"):return value
     var tail:=right.find(" · ")
     if tail>=0:
@@ -36,6 +37,10 @@ static func custody_action(id: String,label: String) -> String:
         "custody-exercise":return choose("Exercise","Fai esercizi")+" · 10 min"
         "custody-question":return choose("Ask about release","Chiedi quando esci")
         "custody-wait":return choose("Wait until next stage","Attendi la prossima fase")
+        "custody-yard-enter":return choose("Go to exercise yard","Esci in cortile")
+        "custody-yard-return":return choose("Return to cell","Torna in cella")
+        "custody-yard-wait":return choose("Wait for outdoor recreation","Attendi l’ora d’aria")
+        "custody-yard-sit":return choose("Sit outdoors","Siediti all’aperto")+" · 15 min"
     return pair(label)
 
 static func custody_message(value: String) -> String:

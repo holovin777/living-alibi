@@ -988,7 +988,7 @@ public final class GameSession implements AutoCloseable {
         if(action!=null&&action.startsWith("local-")){
             if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
             var view=geoNearby(map,x,z);var copy=town.copy();var interior=view.interior();
-            var room=interior==null||"HOME".equals(interior.id())||"CUSTODY".equals(interior.id())?null:TownLife.Place.valueOf(interior.id());
+            var room=interior==null||"HOME".equals(interior.id())||JusticeLife.confined(copy)?null:TownLife.Place.valueOf(interior.id());
             boolean home=interior!=null&&"HOME".equals(interior.id());
             boolean close=room!=null&&map.point(room).distance(new GeoProjection.Point(x,z))<=12;
             boolean encounter=interior==null&&GeoLocalActions.encounter(copy,state,view.residents(),new GeoProjection.Point(x,z));

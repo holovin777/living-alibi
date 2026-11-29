@@ -13,9 +13,38 @@ final class GeoCustody {
     private static void add(List<GeoProjection.Choice> list,TownLife.Town t,WorldState s,String action,String label){
         if(ready(t,s,action))list.add(new GeoProjection.Choice("custody-"+action,label));
     }
+    // Fictional ordinary prison routine, not the operating schedule of a real facility.
+    static boolean prison(TownLife.Town t,WorldState s){return "PRISON".equals(JusticeLife.view(t,s).status());}
+    private static String yardKey(TownLife.Town t,WorldState s){return key(t,"yard:"+JusticeLife.view(t,s).convictions());}
+    static boolean yardHours(WorldState s){return s.minute>=540&&s.minute<660||s.minute>=900&&s.minute<1020;}
+    static boolean inYard(TownLife.Town t,WorldState s){
+        return prison(t,s)&&yardHours(s)&&t.industryStocks.getOrDefault(yardKey(t,s),0)>time(s);
+    }
+    static String roomId(TownLife.Town t,WorldState s){return inYard(t,s)?"PRISON_YARD":prison(t,s)?"PRISON_CELL":"CUSTODY";}
+    static int nextYard(WorldState s){
+        if(s.minute<540)return 540-s.minute;
+        if(s.minute<900)return 900-s.minute;
+        return 1440-s.minute+540;
+    }
+    static List<TownLife.Citizen> yardResidents(TownLife.Town t,WorldState s){
+        if(!inYard(t,s))return List.of();
+        var self=RebirthLife.child(t);
+        return t.people.values().stream().filter(c->c!=self&&NpcJusticeLife.confined(t,c,s))
+            .sorted(java.util.Comparator.comparing(c->c.id)).limit(6).toList();
+    }
     static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s){
         if(!JusticeLife.confined(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>();
+        if(inYard(t,s)){
+            result.add(new GeoProjection.Choice("custody-yard-return","Return to cell / Torna in cella"));
+            add(result,t,s,"exercise","Exercise / Fai esercizi · 10 min");
+            add(result,t,s,"yard-sit","Sit outdoors / Siediti all’aperto · 15 min");
+            return List.copyOf(result);
+        }
+        if(prison(t,s)){
+            if(yardHours(s))result.add(new GeoProjection.Choice("custody-yard-enter","Go to exercise yard / Esci in cortile"));
+            else if(nextYard(s)<JusticeLife.view(t,s).minutesRemaining())result.add(new GeoProjection.Choice("custody-yard-wait","Wait for outdoor recreation / Attendi l’ora d’aria"));
+        }
         add(result,t,s,"meal","Eat a meal / Mangia · 15 min");
         add(result,t,s,"water","Drink water / Bevi · 2 min");
         add(result,t,s,"wash","Wash at the sink / Lavati · 5 min");
@@ -35,6 +64,16 @@ final class GeoCustody {
     static Activity perform(TownLife.Town t,WorldState s,String id){
         if(!JusticeLife.confined(t)||choices(t,s).stream().noneMatch(a->a.id().equals(id))||id.equals("custody-wait"))
             throw new IllegalArgumentException("Activity unavailable in custody / Attività non disponibile.");
+        if(id.equals("custody-yard-enter")){
+            int end=s.minute<660?660:1020;
+            t.industryStocks.put(yardKey(t,s),time(s)+Math.min(end-s.minute,JusticeLife.view(t,s).minutesRemaining()));
+            return new Activity(0,"Outdoor recreation / Ora d’aria");
+        }
+        if(id.equals("custody-yard-return")){
+            t.industryStocks.remove(yardKey(t,s));
+            return new Activity(0,"Returned to cell / Rientrato in cella");
+        }
+        if(id.equals("custody-yard-wait"))return new Activity(nextYard(s),"Outdoor recreation time / Ora d’aria");
         var c=RebirthLife.child(t);
         boolean linked=RebirthLife.linkedAdult(t,c);
         var player=t.player;
@@ -55,6 +94,7 @@ final class GeoCustody {
                     "Time changes people, even in silence. / Il tempo cambia le persone, anche nel silenzio."};
                 minutes=20;cooldown=20;message="Read page "+page+". "+passages[(page-1)%passages.length];
             }
+            case "yard-sit" -> {fatigue=Math.max(0,fatigue-8);minutes=15;cooldown=15;message="You relaxed outdoors. / Ti sei riposato all’aperto.";}
             case "exercise" -> {fatigue=Math.min(100,fatigue+8);thirst=Math.min(100,thirst+5);minutes=10;cooldown=20;message="You finished a short exercise session. / Hai finito gli esercizi.";}
             case "question" -> {
                 var view=JusticeLife.view(t,s);var guard=officer(t,s);
