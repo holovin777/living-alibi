@@ -324,6 +324,10 @@ func _home() -> void:
     _box(Vector3(2.2,1.11,-6.1),Vector3(0.8,0.06,0.55),Color("#67797d"),false)
     _box(Vector3(4.4,1.11,-6.1),Vector3(0.85,0.05,0.55),Color("#343739"),false)
     _box(Vector3(6.15,1.0,-5.9),Vector3(0.9,2.0,0.95),linen)
+    _box(Vector3(6.15,1.44,-5.39),Vector3(0.85,1.08,0.08),Color("#e7e8e5"),false)
+    _box(Vector3(6.15,0.46,-5.39),Vector3(0.85,0.83,0.08),Color("#d7dbdc"),false)
+    for y in [0.70,1.22]:
+        _box(Vector3(5.85,y,-5.29),Vector3(0.06,0.23,0.12),Color("#666e73"),false)
     # Living room and dining table.
     _box(Vector3(-5.6,0.40,4.8),Vector3(1.5,0.8,2.6),Color("#788a7c"))
     _box(Vector3(-6.12,1.03,4.8),Vector3(0.38,0.85,2.6),Color("#788a7c"))
