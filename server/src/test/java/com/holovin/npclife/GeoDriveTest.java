@@ -47,9 +47,11 @@ class GeoDriveTest {
         for(int i=0;i<10;i++){car.arcadeStep(space,"coast",1,.1,20);bus.arcadeStep(space,"coast",1,.1,15);}
         assertTrue(Math.abs(car.freeHeading)>Math.abs(bus.freeHeading));
     }
-    @Test void geographicConversationRequiresTalkableActorWithinSixMeters(){
+    @Test void geographicConversationAllowsTwoMeterInterpolationTolerance(){
         var actor=new GeoProjection.Actor("npc",3,4,"FREE_TIME",true);
         assertTrue(GameSession.geoConversationInRange(actor,0,0));
+        assertTrue(GameSession.geoConversationInRange(actor,3,11));
+        assertFalse(GameSession.geoConversationInRange(actor,3,13));
         assertFalse(GameSession.geoConversationInRange(actor,20,0));
         assertFalse(GameSession.geoConversationInRange(new GeoProjection.Actor("npc",3,4,"SLEEPING",false),0,0));
     }
