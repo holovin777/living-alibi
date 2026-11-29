@@ -124,6 +124,9 @@ var linked_age:=-1
 
 const GeoLang=preload("res://scripts/GeoLanguage.gd")
 
+var body_view: Node3D
+var inspecting_body:=false
+
 func _ready() -> void:
     GeoLang.Settings.install()
     GeoLang.Settings.select_locale(GeoLang.Settings.saved_locale(),false)
@@ -374,6 +377,9 @@ func _ready() -> void:
     var camera := Camera3D.new()
     camera.far=500
     head.add_child(camera)
+    body_view=preload("res://scripts/GeoBodyView.gd").new()
+    camera.add_child(body_view)
+    body_view.hide()
     camera.current=true
     add_child(walker)
     var spawn: Array=city.get("spawn",[0,0])
@@ -433,6 +439,10 @@ func _input(event: InputEvent) -> void:
                 residents.drive_command("exit",pos)
             elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
             elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
+            return
+        if event.keycode==KEY_B and residents.connected:
+            inspecting_body=not inspecting_body
+            get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_G and residents.connected and room.is_empty():
             if bool(residents.world.get("rebirth",false)) and (int(residents.world.get("life",{}).get("age",0))<18 or str(residents.world.get("life",{}).get("phase",""))!="LINKED_ADULT"):
@@ -633,6 +643,9 @@ func _physics_process(delta: float) -> void:
     impact_flash=maxf(0.0,impact_flash-delta*2.0)
     impact_overlay.color=Color(0.8,0.15,0.05,impact_flash*0.32)
     residents.update_residents(Vector2(walker.position.x,walker.position.z),delta)
+    if is_instance_valid(body_view):
+        body_view.visible=inspecting_body and not driving and not chat.visible and not actions_panel.visible and not game_menu.visible and not phone_panel.visible and not city_map.visible
+        if body_view.visible:body_view.sync(residents.world.get("tattoos",[]))
     if chat.visible and chat.input.editable and not residents.action_pending and (residents.conversation_id.is_empty() or not residents.people.has(chat_target) or not bool(residents.people[chat_target].get("talkable",false))):
         residents.end_conversation()
         chat.finish("They had to leave / Dovevano andare · Esc")
@@ -1284,7 +1297,7 @@ func _open_identity() -> void:
     pockets.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     action_list.add_child(pockets)
     var tattoo_heading:=Label.new()
-    tattoo_heading.text=GeoLang.choose("My body · tattoos","Il mio corpo · tatuaggi")
+    tattoo_heading.text=GeoLang.choose("My body · tattoos (B: inspect arms)","Il mio corpo · tatuaggi (B: guarda le braccia)")
     tattoo_heading.add_theme_font_size_override("font_size",20)
     action_list.add_child(tattoo_heading)
     var marks: Array=residents.world.get("tattoos",[])
@@ -1720,6 +1733,9 @@ func _update_daylight() -> void:
     for beam in headlamps:beam.visible=sun_amount<=0.25 or wet
     sky_environment.ambient_light_color=Color("#a1b1ce").lerp(Color.WHITE,sun_amount)
     sky_environment.ambient_light_energy=0.32+sun_amount*0.34
+    if str(room.get("id",""))=="PRISON_YARD":
+        daylight.light_energy*=0.64
+        sky_environment.ambient_light_energy*=0.65
     if detail_materials.has("lamp"):
         var lamp: StandardMaterial3D=detail_materials["lamp"]
         lamp.emission_energy_multiplier=0.10 if sun_amount>0.20 else 2.0
