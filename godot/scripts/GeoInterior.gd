@@ -289,17 +289,55 @@ func _custody_cell(prison: bool=false) -> void:
 func _prison_yard() -> void:
     var stone:=Color("#a4a6a2")
     var metal:=Color("#53606a")
-    _box(Vector3(0,-0.15,0),Vector3(20,0.3,16),Color("#b8b5a8"))
-    _box(Vector3(0,2,-8),Vector3(20,4,0.3),stone)
-    _box(Vector3(0,2,8),Vector3(20,4,0.3),stone)
+    var grass:=Color("#77915e")
+    _box(Vector3(0,-0.15,0),Vector3(34,0.3,26),Color("#b8b5a8"))
+    _box(Vector3(0,2,-13),Vector3(34,4,0.3),stone)
+    _box(Vector3(0,2,13),Vector3(34,4,0.3),stone)
     for side in [-1.0,1.0]:
-        _box(Vector3(side*10,2,0),Vector3(0.3,4,16),stone)
-        for z in [-4.0,3.0]:
-            _box(Vector3(side*7.8,0.42,z),Vector3(0.8,0.15,2.2),Color("#776b58"))
-            _box(Vector3(side*7.8,0.18,z-0.75),Vector3(0.6,0.36,0.12),metal)
-            _box(Vector3(side*7.8,0.18,z+0.75),Vector3(0.6,0.36,0.12),metal)
-    _box(Vector3(0,0.018,0),Vector3(8,0.035,6),Color("#8d9a89"),false)
-    _sign("PICCOLINI · CORTILE",Vector3(0,2.7,-7.8))
+        _box(Vector3(side*17,2,0),Vector3(0.3,4,26),stone)
+        for z in [-4.0,3.0,9.0]:
+            _box(Vector3(side*14.5,0.42,z),Vector3(0.8,0.15,2.2),Color("#776b58"))
+            _box(Vector3(side*14.5,0.18,z-0.75),Vector3(0.6,0.36,0.12),metal)
+            _box(Vector3(side*14.5,0.18,z+0.75),Vector3(0.6,0.36,0.12),metal)
+    # Central walkways remain unobstructed, including the existing resident positions.
+    _box(Vector3(-10,0.018,-2),Vector3(8,0.035,17),grass,false)
+    for z in [-8.0,-2.0,4.0]:
+        _box(Vector3(-11.5,0.85,z),Vector3(0.26,1.7,0.26),Color("#71563c"))
+        var crown:=MeshInstance3D.new()
+        var foliage:=SphereMesh.new()
+        foliage.radius=1.15
+        foliage.height=2.3
+        crown.mesh=foliage
+        crown.position=Vector3(-11.5,2.3,z)
+        crown.material_override=_mat(Color("#4d7443"))
+        add_child(crown)
+    _sign("GIARDINO / GARDEN",Vector3(-10,2.7,-11.9))
+    # Marked multi-use exercise court; paint is non-colliding.
+    _box(Vector3(10,0.018,-3),Vector3(9,0.035,13),Color("#8b9b8b"),false)
+    for x in [5.6,14.4]:
+        _box(Vector3(x,0.04,-3),Vector3(0.07,0.02,12.8),Color("#eeede2"),false)
+    for z in [-9.4,-3.0,3.4]:
+        _box(Vector3(10,0.04,z),Vector3(8.8,0.02,0.07),Color("#eeede2"),false)
+    for x in [8.5,11.5]:
+        _box(Vector3(x,1.25,-9),Vector3(0.10,2.5,0.10),metal)
+    _box(Vector3(10,2.45,-9),Vector3(3.1,0.10,0.10),metal)
+    _sign("SPORT · F",Vector3(10,2.7,-11.9))
+    # Open-sided covered reading and work area within the recreation compound.
+    _box(Vector3(0,2.95,-9.5),Vector3(9,0.22,5.5),Color("#777f80"))
+    for x in [-4.3,4.3]:
+        for z in [-12.0,-7.0]:
+            _box(Vector3(x,1.45,z),Vector3(0.16,2.9,0.16),metal)
+    for x in [-2.5,2.5]:
+        _box(Vector3(x,0.75,-10.5),Vector3(2.4,0.15,0.9),Color("#84694e"))
+        for dx in [-0.95,0.95]:
+            _box(Vector3(x+dx,0.36,-10.5),Vector3(0.12,0.72,0.7),metal)
+        _box(Vector3(x,0.42,-9.5),Vector3(1.8,0.15,0.45),Color("#776b58"))
+    for i in range(5):
+        _box(Vector3(-3.3+i*0.32,0.86,-10.5),Vector3(0.23,0.08,0.36),Color("#6d7e91"),false)
+    _sign("LETTURA / READING · F",Vector3(-2.4,2.45,-11.8))
+    _sign("LAVORO / WORK · F",Vector3(2.4,2.45,-11.8))
+    _sign("PICCOLINI · CORTILE",Vector3(0,2.7,-12.7))
+    _sign("RIENTRO / RETURN · E",Vector3(0,2.7,12.7))
     var sun:=DirectionalLight3D.new()
     sun.rotation_degrees=Vector3(-60,-35,0)
     sun.light_energy=0.65
