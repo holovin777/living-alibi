@@ -4,6 +4,45 @@ const LEVEL=150.0
 const TAP_POSITION=Vector2(2.2,-6.1)
 const TAP_REACH=1.9
 var kitchen_tap: Node3D
+var tap_stream: MeshInstance3D
+var shower_stream: CPUParticles3D
+var tv_screen: MeshInstance3D
+var appliance_timer: float=0.0
+const HOME_POINTS={
+    "tap":Vector2(2.2,-4.9), "meal":Vector2(4.4,-4.9),
+    "fridge":Vector2(6.0,-4.6), "rest":Vector2(-3.35,-5.2),
+    "tv":Vector2(-4.5,3.4), "shower":Vector2(5.5,4.65),
+    "toilet":Vector2(5.6,3.5), "laundry":Vector2(1.45,4.5)
+}
+static func home_fixture(local: Vector2) -> String:
+    var selected: String=""
+    var nearest: float=1.25
+    for id in HOME_POINTS:
+        var distance: float=local.distance_to(HOME_POINTS[id])
+        if distance<nearest:
+            nearest=distance
+            selected=id
+    return selected
+
+func animate_home_action(id: String) -> void:
+    if not is_instance_valid(kitchen_tap):return
+    if id=="tap":
+        tap_stream.show()
+        appliance_timer=3.0
+    elif id=="shower":
+        shower_stream.emitting=true
+        appliance_timer=5.0
+    elif id=="tv":
+        tv_screen.show()
+        appliance_timer=8.0
+
+func _process(delta: float) -> void:
+    if appliance_timer<=0.0:return
+    appliance_timer=maxf(0.0,appliance_timer-delta)
+    if appliance_timer<=0.0:
+        if is_instance_valid(tap_stream):tap_stream.hide()
+        if is_instance_valid(shower_stream):shower_stream.emitting=false
+        if is_instance_valid(tv_screen):tv_screen.hide()
 
 static func near_tap(local: Vector2) -> bool:
     return local.distance_to(TAP_POSITION)<=TAP_REACH
@@ -356,6 +395,16 @@ func _home() -> void:
     tap_label.modulate=Color("#f5f8fc")
     tap_label.outline_size=6
     kitchen_tap.add_child(tap_label)
+    tap_stream=MeshInstance3D.new()
+    var stream_mesh:=CylinderMesh.new()
+    stream_mesh.top_radius=.012
+    stream_mesh.bottom_radius=.008
+    stream_mesh.height=.19
+    tap_stream.mesh=stream_mesh
+    tap_stream.position=Vector3(0,.145,-.025)
+    tap_stream.material_override=_mat(Color("#8ddcf1"))
+    kitchen_tap.add_child(tap_stream)
+    tap_stream.hide()
     _box(Vector3(4.4,1.11,-6.1),Vector3(0.85,0.05,0.55),Color("#343739"),false)
     _box(Vector3(6.15,1.0,-5.9),Vector3(0.9,2.0,0.95),linen)
     _box(Vector3(6.15,1.44,-5.39),Vector3(0.85,1.08,0.08),Color("#e7e8e5"),false)
@@ -367,12 +416,54 @@ func _home() -> void:
     _box(Vector3(-6.12,1.03,4.8),Vector3(0.38,0.85,2.6),Color("#788a7c"))
     _box(Vector3(-3.0,0.47,4.5),Vector3(1.7,0.94,1.1),wood)
     _box(Vector3(-3,1.22,6.55),Vector3(1.8,1.0,0.15),Color("#30373b"),false)
+    tv_screen=MeshInstance3D.new()
+    var screen:=BoxMesh.new()
+    screen.size=Vector3(1.65,.85,.025)
+    tv_screen.mesh=screen
+    var glow:=StandardMaterial3D.new()
+    glow.albedo_color=Color("#5786ad")
+    glow.emission_enabled=true
+    glow.emission=Color("#5786ad")
+    glow.emission_energy_multiplier=.9
+    tv_screen.material_override=glow
+    tv_screen.position=Vector3(-3,1.22,6.46)
+    add_child(tv_screen)
+    tv_screen.hide()
     # Bathroom behind a partition; functional washing is handled by Java.
     _box(Vector3(3.8,1.4,2.7),Vector3(4.5,2.8,0.13),Color("#c4cecc"))
     _box(Vector3(5.6,0.35,5.6),Vector3(1.7,0.7,1.2),linen)
     _box(Vector3(2.2,0.43,6),Vector3(0.7,0.86,0.6),linen)
     _box(Vector3(2.2,1.35,6.72),Vector3(0.7,0.8,0.06),Color("#aec8cb"),false)
     _box(Vector3(6.4,0.45,3.5),Vector3(0.65,0.9,0.65),linen)
+    _box(Vector3(6.4,1.0,3.78),Vector3(.5,.35,.22),linen,false)
+    _box(Vector3(5.6,2.25,5.6),Vector3(.25,.08,.25),Color("#abb9bf"),false)
+    shower_stream=CPUParticles3D.new()
+    shower_stream.position=Vector3(5.6,2.15,5.6)
+    shower_stream.amount=35
+    shower_stream.lifetime=.55
+    shower_stream.direction=Vector3.DOWN
+    shower_stream.spread=16.0
+    shower_stream.gravity=Vector3(0,-5,0)
+    shower_stream.initial_velocity_min=2.0
+    shower_stream.initial_velocity_max=3.5
+    var drop:=SphereMesh.new()
+    drop.radius=.014
+    drop.height=.028
+    drop.material=_mat(Color("#8ddcf1"))
+    shower_stream.mesh=drop
+    shower_stream.emitting=false
+    add_child(shower_stream)
+    _box(Vector3(2.2,.45,4.5),Vector3(.65,.9,.65),Color("#e2e6e5"))
+    var washer_window:=MeshInstance3D.new()
+    var round_window:=CylinderMesh.new()
+    round_window.top_radius=.23
+    round_window.bottom_radius=.23
+    round_window.height=.045
+    washer_window.mesh=round_window
+    washer_window.rotation.z=PI/2.0
+    washer_window.position=Vector3(1.85,.43,4.5)
+    washer_window.material_override=_mat(Color("#445b69"))
+    add_child(washer_window)
     for x in [-3.5,3.5]:
         var light:=OmniLight3D.new()
         light.position=Vector3(x,2.95,0)

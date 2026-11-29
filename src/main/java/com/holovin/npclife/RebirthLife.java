@@ -309,7 +309,13 @@ final class RebirthLife {
         if(atHome(c)){
             DomesticLife.actions(t,c,actions);
             if(c.food>0&&c.hunger>0)actions.add("meal");
-            if(c.thirst>0)actions.add("tap");
+            if(plumbingWorking(t)){
+                if(c.thirst>0)actions.add("tap");
+                if(hygiene(t,c)<100)actions.add("shower");
+                actions.add("toilet");
+            }
+            if(c.fatigue>0)actions.add("tv");
+            if(!DomesticLife.washer(t,c)&&c.money>=DomesticLife.LAUNDRY_PRICE+50)actions.add("buy-washer");
             if(c.water>0&&c.thirst>0)actions.add("drink");
             if(c.fatigue>0)actions.add("rest");
             if(hygiene(t,c)<100&&c.water>0)actions.add("wash");
@@ -320,6 +326,7 @@ final class RebirthLife {
         return new HomeOptions(c.home.label,atHome(c),stayingHome(t,c),c.food,c.water,
                 family.stream().map(p->p.name).toList(),List.copyOf(actions),hygiene(t,c),furnitureLevel(t,c),furniturePrice(furnitureLevel(t,c)),outsideHome(t,c),HomeMarketLife.offers(t,minute),InteriorLife.style(c),InteriorLife.offers(t,c),DomesticLife.view(t,c),WardrobeLife.view(t,c,day,minute));
     }
+    static boolean plumbingWorking(TownLife.Town t){return !WaterNetworkLife.active(t)||WaterNetworkLife.condition(t,"water")>25;}
     record HomeAction(int minutes,String message){}
     static HomeAction homeAction(TownLife.Town t,int day,String action){
         var c=requireAdult(t);
@@ -332,6 +339,10 @@ final class RebirthLife {
             case "meal" -> {c.food--;c.hunger=Math.max(0,c.hunger-50);yield new HomeAction(15,"Prepared a meal from your food supplies.");}
             // Household plumbing is covered by the abstract municipal domestic allocation.
             case "tap" -> {c.thirst=Math.max(0,c.thirst-52);yield new HomeAction(2,"Drank tap water / Hai bevuto acqua dal rubinetto.");}
+            case "shower" -> {EducationLife.set(t,c,"dirt",0);WaterNetworkLife.discharge(t);yield new HomeAction(10,"Took a shower / Hai fatto la doccia.");}
+            case "toilet" -> {WaterNetworkLife.discharge(t);yield new HomeAction(3,"Used the toilet / Hai usato il WC.");}
+            case "tv" -> {c.fatigue=Math.max(0,c.fatigue-8);yield new HomeAction(20,"Relaxed watching television / Ti sei rilassato guardando la TV.");}
+            case "buy-washer" -> InteriorLife.purchase(t,c,"laundry");
             case "drink" -> {c.water--;c.thirst=Math.max(0,c.thirst-52);yield new HomeAction(5,"Drank water from your supplies.");}
             case "rest" -> {c.fatigue=Math.max(0,c.fatigue-20-5*furnitureLevel(t,c));yield new HomeAction(60,"Rested at home.");}
             case "wash" -> {c.water--;EducationLife.set(t,c,"dirt",0);yield new HomeAction(10,"Washed using one unit of water.");}

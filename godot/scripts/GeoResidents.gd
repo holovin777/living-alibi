@@ -36,6 +36,7 @@ var driving: Dictionary={}
 var driving_request:=false
 signal drive_pose(pose: Dictionary)
 signal dialogue_reply(message: String, ok: bool, ended: bool)
+signal home_action_completed(id: String)
 var dialogue_speaker: String=""
 var dialogue_speech: String=""
 var speech_request:=false
@@ -491,6 +492,8 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty():
         var reason:=response_message.replace("\n"," ").replace("\r"," ").left(240)
         push_warning("Geographic HTTP action %s: result=%d status=%d body_bytes=%d reason=%s" % [pending_action_label,result,code,body.size(),reason])
+    if result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty() and pending_action_label.begins_with("action:rebirth-home-"):
+        home_action_completed.emit(pending_action_label.trim_prefix("action:rebirth-home-"))
     awaiting_home_snapshot=pending_action_label.begins_with("action:rebirth-home-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
     pending_action_label=""
     if was_speech:

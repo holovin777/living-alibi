@@ -43,6 +43,21 @@ class GeoRebirthTest {
         c.thirst=70;c.place=TownLife.Place.PARK;c.destination=c.place;c.activity="FREE_TIME";
         assertThrows(IllegalArgumentException.class,()->RebirthLife.homeAction(t,s.day,"tap"));
     }
+    @Test void showerAndTvUpdateNeedsAndBrokenPlumbingBlocksWater(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
+        c.age=25;c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="AT_HOME";
+        t.industryStocks.put(RebirthLife.PHASE,RebirthLife.LINKED_ADULT);
+        t.industryStocks.put(RebirthLife.CHILD,c.generationIndex);
+        c.water=0;c.thirst=70;c.fatigue=40;EducationLife.set(t,c,"dirt",30);
+        assertTrue(RebirthLife.homeOptions(t,s.day).actions().contains("shower"));
+        RebirthLife.homeAction(t,s.day,"shower");
+        assertEquals(100,RebirthLife.hygiene(t,c));assertEquals(0,c.water);
+        RebirthLife.homeAction(t,s.day,"tv");assertEquals(32,c.fatigue);
+        WaterNetworkLife.set(t,"enabled",1);WaterNetworkLife.set(t,"water:condition",20);
+        assertFalse(RebirthLife.homeOptions(t,s.day).actions().contains("tap"));
+        assertThrows(IllegalArgumentException.class,()->RebirthLife.homeAction(t,s.day,"toilet"));
+    }
     @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
         var s=new WorldState();s.day=2;s.minute=312;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();

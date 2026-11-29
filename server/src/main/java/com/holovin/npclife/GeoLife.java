@@ -131,6 +131,10 @@ final class GeoLife {
                 for(String action:home.actions())add(result,"rebirth-home-"+action, switch(action){
                     case "tap" -> "Drink tap water / Bevi dal rubinetto";
                     case "drink" -> "Drink stored water / Bevi acqua dalle scorte";
+                    case "shower" -> "Take a shower / Fai la doccia";
+                    case "toilet" -> "Use toilet / Usa il WC";
+                    case "tv" -> "Watch television / Guarda la TV";
+                    case "buy-washer" -> "Buy washing machine (€60) / Compra lavatrice (€60)";
                     default -> "Home / Casa: "+action;
                 });
                 if(home.atHome()){

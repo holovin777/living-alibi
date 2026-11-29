@@ -196,6 +196,7 @@ func _ready() -> void:
     traffic.set_java_population(shared_mode)
     residents.first_snapshot.connect(_sync_spawn)
     residents.interior_changed.connect(_change_interior)
+    residents.home_action_completed.connect(_home_action_completed)
     district_sign=Label3D.new()
     district_sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
     district_sign.font_size=42
@@ -550,14 +551,12 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
-            if str(room.get("id",""))=="HOME" and InteriorScene.near_tap(pos-room_exit) and residents.connected:
-                if not residents.action_pending:
-                    if residents.world.get("actions",[]).any(func(action):return str(action.get("id",""))=="rebirth-home-tap"):
-                        residents.perform("rebirth-home-tap",pos)
-                    else:residents.last_message=GeoLang.choose("No need to drink right now.","Non hai bisogno di bere adesso.")
-                _update_navigation()
-                get_viewport().set_input_as_handled()
-                return
+            if str(room.get("id",""))=="HOME" and residents.connected:
+                var fixture: String=InteriorScene.home_fixture(pos-room_exit)
+                if not fixture.is_empty():
+                    _use_home_fixture(fixture,pos)
+                    get_viewport().set_input_as_handled()
+                    return
             if bool(residents.world.get("confined",false)):
                 var id: String="custody-yard-return" if str(room.get("id",""))=="PRISON_YARD" else "custody-yard-enter"
                 if residents.world.get("actions",[]).any(func(action):return str(action.get("id",""))==id):
@@ -955,8 +954,8 @@ func _update_navigation() -> void:
             hint=GeoLang.choose("F: wake up","F: svegliati")
         elif local.distance_to(Vector2(0,5.6))<=3.0:
             hint=GeoLang.choose("E: leave home · F: activities","E: esci di casa · F: attività")
-        elif InteriorScene.near_tap(local):
-            hint=GeoLang.choose("E: drink tap water · F: kitchen","E: bevi dal rubinetto · F: cucina")
+        elif not InteriorScene.home_fixture(local).is_empty():
+            hint="E: "+_home_fixture_label(InteriorScene.home_fixture(local))+" · F: "+GeoLang.choose("activities","attività")
         elif local.distance_to(Vector2(3.5,-5.0))<=3.2:
             hint=GeoLang.choose("Kitchen sink: E near the tap · F: activities","Lavello: E vicino al rubinetto · F: attività")
         else:hint=GeoLang.choose("F: home activities · exit near the door","F: attività domestiche · uscita vicino alla porta")
@@ -1777,6 +1776,11 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             "rebirth-home-drink":GeoLang.choose("Drink stored water","Bevi acqua dalle scorte"),
             "rebirth-home-rest":GeoLang.choose("Rest","Riposa"),
             "rebirth-home-wash":GeoLang.choose("Wash","Lavati"),
+            "rebirth-home-shower":GeoLang.choose("Take a shower","Fai la doccia"),
+            "rebirth-home-toilet":GeoLang.choose("Use toilet","Usa il WC"),
+            "rebirth-home-tv":GeoLang.choose("Watch television","Guarda la TV"),
+            "rebirth-home-laundry":GeoLang.choose("Wash clothes","Lava i vestiti"),
+            "rebirth-home-buy-washer":GeoLang.choose("Buy washing machine (€60)","Compra lavatrice (€60)"),
             "rebirth-home-exit":GeoLang.choose("Leave home","Esci di casa")}
         var available: Dictionary={}
         for action in residents.world.get("actions",[]):
@@ -2036,6 +2040,38 @@ func _add_custody_button(id: String,label: String) -> void:
     button.custom_minimum_size.y=36
     button.pressed.connect(_perform_action.bind(id))
     action_list.add_child(button)
+
+func _home_fixture_label(id: String) -> String:
+    match id:
+        "tap":return GeoLang.choose("Drink tap water","Bevi dal rubinetto")
+        "meal":return GeoLang.choose("Cook a meal","Prepara un pasto")
+        "fridge":return GeoLang.choose("Open fridge","Apri frigorifero")
+        "rest":return GeoLang.choose("Rest on bed","Riposa sul letto")
+        "tv":return GeoLang.choose("Watch TV","Guarda la TV")
+        "shower":return GeoLang.choose("Take a shower","Fai la doccia")
+        "toilet":return GeoLang.choose("Use toilet","Usa il WC")
+        "laundry":return GeoLang.choose("Washing machine","Lavatrice")
+    return id
+
+func _use_home_fixture(id: String,pos: Vector2) -> void:
+    if residents.action_pending:return
+    if id=="fridge":
+        _open_groceries()
+        return
+    var actions: Array=residents.world.get("actions",[])
+    var action_id: String="rebirth-home-"+id
+    if id=="laundry" and not actions.any(func(a):return str(a.get("id",""))==action_id):
+        _open_actions()
+        return
+    if actions.any(func(a):return str(a.get("id",""))==action_id):
+        residents.perform(action_id,pos)
+    else:
+        residents.last_message=GeoLang.choose("Activity unavailable: check your needs, supplies or utilities.","Attività non disponibile: controlla necessità, scorte o servizi.")
+    _update_navigation()
+
+func _home_action_completed(id: String) -> void:
+    if str(room.get("id",""))=="HOME" and is_instance_valid(interior_node):
+        interior_node.animate_home_action(id)
 
 func _perform_action(id: String) -> void:
     actions_panel.hide()
