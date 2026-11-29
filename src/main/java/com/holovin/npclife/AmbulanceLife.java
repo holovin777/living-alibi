@@ -18,7 +18,7 @@ final class AmbulanceLife {
     }
     static boolean canCall(TownLife.Town t,WorldState s){
         var p=t.player.place;
-        return ready(t,s)&&p!=TownLife.Place.CLINIC&&get(t,"origin")==0&&t.player.health<=80
+        return PedestrianEmergencyLife.patient(t)==null&&ready(t,s)&&p!=TownLife.Place.CLINIC&&get(t,"origin")==0&&t.player.health<=80
             &&RoadAccidentLife.get(t,"injury")>RoadAccidentLife.get(t,"treated")
             &&FuelLife.stock(t)>=fuelUnits(p)
             &&t.employerFunds.getOrDefault("city-maintenance",0)>=CARE_COST+fuelUnits(p)*FuelLife.PRICE;
