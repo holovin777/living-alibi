@@ -198,7 +198,8 @@ final class GeoLife {
         var c=RebirthLife.child(t);
         return RebirthLife.active(t)&&c!=null&&c.age>=6&&RebirthLife.awakePresent(c)&&!JusticeLife.confined(t)&&!NpcJusticeLife.confined(t,c,s)
                 &&!PedestrianEmergencyLife.waiting(t,c)&&!PedestrianImpactLife.fallen(t,s,c)
-                &&!EmploymentLife.sick(c,s.day)&&!"IN_CUSTODY".equals(c.activity)
+                // Sick leave prevents work, not ordinary walking.
+                &&!"IN_CUSTODY".equals(c.activity)
                 &&(RebirthLife.linkedChild(t,c)||RebirthLife.linkedAdult(t,c));
     }
     // Public geographic proximity is validated by GeoProjection, not the old district registry.
