@@ -10,7 +10,10 @@ final class GeoProjection {
         double distance(Point p){return Math.hypot(x-p.x,z-p.z);}
         Point lerp(Point p,double f){return new Point(x+(p.x-x)*f,z+(p.z-z)*f);}
     }
-    record District(String id,String label,double x,double z){}
+    record EntranceFacade(String buildingId,double wallX,double wallZ,double normalX,double normalZ,double x,double z){}
+    record District(String id,String label,double x,double z,EntranceFacade facade){
+        District(String id,String label,double x,double z){this(id,label,x,z,null);}
+    }
     record Actor(String id,double x,double z,String activity,boolean talkable,
                  String pose,double heading,String workVisual,String outfitVisual,String appearanceStage,AppearanceLife.Profile appearance){
         Actor(String id,double x,double z,String activity,boolean talkable,String pose,double heading,String workVisual,String outfitVisual,String appearanceStage){
@@ -39,8 +42,8 @@ final class GeoProjection {
             long staff=venue?VenueLife.staffCount(t,p):0,duty=venue?VenueLife.dutyCount(t,s,p):0;
             int opens=venue?VenueLife.opens(p):p==TownLife.Place.CAFE?420:0;
             int closes=venue?VenueLife.closes(p):p==TownLife.Place.CAFE?1260:1440;
-            String status=FireRecoveryLife.closed(t,p)?"UNAVAILABLE":s.minute<opens||s.minute>=closes?"CLOSED":venue&&duty==0?"NO_STAFF":"OPEN";
-            return new CityService(district(p),hasInterior(p)?"INTERIOR":"PUBLIC",serviceItalian(p),hasInterior(p),counts.getOrDefault(p,0),"OPEN".equals(status),status,staff,duty,opens,closes);
+            String status=!entranceAvailable(p)?"NO_BUILDING":FireRecoveryLife.closed(t,p)?"UNAVAILABLE":s.minute<opens||s.minute>=closes?"CLOSED":venue&&duty==0?"NO_STAFF":"OPEN";
+            return new CityService(district(p),hasInterior(p)?"INTERIOR":"PUBLIC",serviceItalian(p),hasInterior(p)&&entranceAvailable(p),counts.getOrDefault(p,0),"OPEN".equals(status),status,staff,duty,opens,closes);
         }).toList();
     }
     TownLife.Place nearestEntrance(Point at,TownLife.Citizen self){
@@ -141,6 +144,9 @@ final class GeoProjection {
     int speedLimit(String from,String to){return motorSpeed.getOrDefault(from+"\t"+to,36);}
     final EnumMap<TownLife.Place,String> anchors=new EnumMap<>(TownLife.Place.class);
     private final Map<Integer,District> residentialEntrances=new LinkedHashMap<>();
+    private final EnumMap<TownLife.Place,EntranceFacade> facades=new EnumMap<>(TownLife.Place.class);
+    private boolean facadeData=false;
+    private final EnumMap<TownLife.Place,List<VehicleParkingLife.Pose>> parkingBays=new EnumMap<>(TownLife.Place.class);
     final Map<String,Route> routes=new LinkedHashMap<>(128,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<String,Route> e){return size()>512;}
     };
@@ -228,6 +234,35 @@ final class GeoProjection {
         }
         anchors.put(TownLife.Place.MARCO_HOME,anchors.get(TownLife.Place.NORTH_RESIDENCES));
         anchors.put(TownLife.Place.ELENA_HOME,anchors.get(TownLife.Place.SOUTH_RESIDENCES));
+        var candidatesByNode=new ArrayList<EntranceFacade>();
+        for(String row:rows){
+            String[] d=row.split("\\t");
+            if(d.length!=10||!d[0].equals("DOOR")||!largest.contains(d[2]))continue;
+            facadeData=true;
+            var door=new EntranceFacade(d[1],Double.parseDouble(d[4]),Double.parseDouble(d[5]),Double.parseDouble(d[6]),Double.parseDouble(d[7]),Double.parseDouble(d[8]),Double.parseDouble(d[9]));
+            var approach=new Point(door.x(),door.z());
+            if(!freeSpace.clear(approach,.45))continue;
+            var street=nodes.get(d[2]);
+            if(approach.distance(street)>120)continue;
+            // Avoid placing an entrance on the inaccessible side of another building.
+            boolean clear=true;
+            for(int step=1;step<=8;step++)if(!freeSpace.clear(approach.lerp(street,step/8.0),.32)){clear=false;break;}
+            if(clear)candidatesByNode.add(door);
+        }
+        var usedBuildings=new HashSet<String>();
+        var buildingsToAssign=new ArrayList<TownLife.Place>();
+        for(var p:places)if(hasInterior(p)||p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES||residential(p))buildingsToAssign.add(p);
+        // Homes and food services are assigned first, each to a separate building.
+        buildingsToAssign.sort(Comparator.comparingInt(p->p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES?0:VenueLife.isVenue(p)?1:2));
+        for(var p:buildingsToAssign){
+            var anchor=nodes.get(anchors.get(p));
+            var chosen=candidatesByNode.stream().filter(d->!usedBuildings.contains(d.buildingId()))
+                .filter(d->new Point(d.x(),d.z()).distance(anchor)<=180)
+                .min(Comparator.comparingDouble((EntranceFacade d)->new Point(d.x(),d.z()).distance(anchor)).thenComparing(EntranceFacade::buildingId)).orElse(null);
+            if(chosen!=null){facades.put(p,chosen);usedBuildings.add(chosen.buildingId());}
+        }
+        if(facades.containsKey(TownLife.Place.NORTH_RESIDENCES))facades.put(TownLife.Place.MARCO_HOME,facades.get(TownLife.Place.NORTH_RESIDENCES));
+        if(facades.containsKey(TownLife.Place.SOUTH_RESIDENCES))facades.put(TownLife.Place.ELENA_HOME,facades.get(TownLife.Place.SOUTH_RESIDENCES));
         var north=point(TownLife.Place.NORTH_RESIDENCES);
         var south=point(TownLife.Place.SOUTH_RESIDENCES);
         // The walking graph contains no cadastral doors. Use deterministic public
@@ -256,8 +291,15 @@ final class GeoProjection {
         }
         return largest;
     }
-    Point point(TownLife.Place p){return nodes.get(anchors.get(p));}
-    District district(TownLife.Place p){Point at=point(p);return new District(p.name(),p.label,at.x,at.z);}
+    Point point(TownLife.Place p){
+        var door=facades.get(p);
+        return door==null?nodes.get(anchors.get(p)):new Point(door.x(),door.z());
+    }
+    boolean entranceAvailable(TownLife.Place p){return !facadeData||!hasInterior(p)||facades.containsKey(p);}
+    boolean nearServiceEntrance(TownLife.Place p,Point at){
+        return entranceAvailable(p)&&point(p)!=null&&point(p).distance(at)<=(facades.containsKey(p)?4.0:18.0);
+    }
+    District district(TownLife.Place p){Point at=point(p);return new District(p.name(),p.label,at.x,at.z,facades.get(p));}
     District entrance(int building){return residentialEntrances.get(building);}
     boolean nearEntrance(int building,Point at){
         var door=entrance(building);
@@ -600,30 +642,56 @@ final class GeoProjection {
         // A provisional depot bay adjacent to the mapped station road.
         return new ParkedBus(vehicleId,road.x+dx/length*8-dz/length*3.5,road.z+dz/length*8+dx/length*3.5,Math.atan2(-dx,-dz),VehicleRegistrationLife.reserve(vehicleId));
     }
-    CivilianCar civilian(TownLife.Town t,Point player){
-        if(VehicleTheftLife.active(t))return null;
-        // An explicitly parked resident vehicle takes priority over a generic district bay.
-        TownLife.Citizen nearestCar=null;VehicleParkingLife.Pose exact=null;double best=80;
+    private List<VehicleParkingLife.Pose> parkingBays(TownLife.Place district){
+        return parkingBays.computeIfAbsent(district,p->{
+            var result=new ArrayList<VehicleParkingLife.Pose>();
+            var anchor=point(p);if(anchor==null)return List.of();String id=motorNode(anchor);
+            if(id==null||anchor.distance(motorNodes.get(id))>100)return result;
+            Point a=motorNodes.get(id);
+            for(String next:new TreeSet<>(motorEdges.get(id))){
+                Point b=motorNodes.get(next);double length=a.distance(b);
+                if(length<8)continue;
+                double dx=(b.x-a.x)/length,dz=(b.z-a.z)/length,yaw=Math.atan2(-dx,-dz);
+                for(double d=5;d<Math.min(length-2,48);d+=6)for(double side:new double[]{3.3,-3.3}){
+                    var at=new Point(a.x+dx*d-dz*side,a.z+dz*d+dx*side);
+                    if(!freeSpace.vehicleClear(at,yaw,2,.92)||result.stream().anyMatch(v->at.distance(new Point(v.x(),v.z()))<4.5))continue;
+                    result.add(new VehicleParkingLife.Pose(at.x,at.z,yaw));
+                }
+            }
+            return List.copyOf(result);
+        });
+    }
+    List<CivilianCar> parkedResidents(TownLife.Town t,Point player){
+        var result=new ArrayList<CivilianCar>();
+        var grouped=new EnumMap<TownLife.Place,List<TownLife.Citizen>>(TownLife.Place.class);
         for(var c:t.people.values()){
             if(!NpcTransportLife.owns(t,c)||NpcTransportLife.mode(t,c)==NpcTransportLife.CAR||VehicleTheftLife.missing(t,c))continue;
-            var pose=NpcTransportLife.parkingPose(t,c);
-            if(pose==null)continue;
-            double distance=player.distance(new Point(pose.x(),pose.z()));
-            if(distance<best){best=distance;nearestCar=c;exact=pose;}
+            var district=NpcTransportLife.parked(t,c);
+            if(district==null)continue;
+            var exact=NpcTransportLife.parkingPose(t,c);
+            if(exact!=null){
+                if(player.distance(new Point(exact.x(),exact.z()))<=110)result.add(parkedResident(c,district,exact));
+            }else if(point(district)!=null&&point(district).distance(player)<200)grouped.computeIfAbsent(district,k->new ArrayList<>()).add(c);
         }
-        if(nearestCar!=null)return new CivilianCar("npc-car-"+nearestCar.generationIndex,NpcTransportLife.parked(t,nearestCar).name(),nearestCar.generationIndex,exact.x(),exact.z(),exact.heading(),VehicleRegistrationLife.resident(nearestCar.generationIndex));
-        var district=t.player.place;
-        var at=point(district);
-        if(at.distance(player)>40)return null;
-        String node=motorNode(at);
-        if(node==null||at.distance(motorNodes.get(node))>25)return null;
-        var resident=t.people.values().stream().filter(c->(NpcTransportLife.enabled(t)?NpcTransportLife.owns(t,c)&&NpcTransportLife.parked(t,c)==district&&NpcTransportLife.mode(t,c)!=NpcTransportLife.CAR:VehicleTheftLife.owner(c)&&c.presentAt(district))
-            &&!VehicleTheftLife.missing(t,c)).min(Comparator.comparingInt(c->c.generationIndex)).orElse(null);
-        if(resident==null)return null;
-        Point road=motorNodes.get(node),next=motorNodes.get(motorEdges.get(node).get(0));
-        double heading=Math.atan2(-(next.x-road.x),-(next.z-road.z));
-        // Render on the side of the mapped road. Exact parking bays are not available yet.
-        return new CivilianCar("npc-car-"+resident.generationIndex,district.name(),resident.generationIndex,road.x-2.5,road.z,heading,VehicleRegistrationLife.resident(resident.generationIndex));
+        for(var entry:grouped.entrySet()){
+            var owners=entry.getValue();owners.sort(Comparator.comparingInt(c->c.generationIndex));
+            var bays=parkingBays(entry.getKey());
+            for(int i=0;i<Math.min(owners.size(),bays.size());i++){
+                var pose=bays.get(i);var at=new Point(pose.x(),pose.z());
+                if(at.distance(player)>110||result.stream().anyMatch(v->at.distance(new Point(v.x(),v.z()))<4.5))continue;
+                result.add(parkedResident(owners.get(i),entry.getKey(),pose));
+            }
+        }
+        result.sort(Comparator.comparingDouble(v->player.distance(new Point(v.x(),v.z()))));
+        return List.copyOf(result.subList(0,Math.min(16,result.size())));
+    }
+    private CivilianCar parkedResident(TownLife.Citizen c,TownLife.Place district,VehicleParkingLife.Pose pose){
+        return new CivilianCar("npc-car-"+c.generationIndex,district.name(),c.generationIndex,pose.x(),pose.z(),pose.heading(),VehicleRegistrationLife.resident(c.generationIndex));
+    }
+    CivilianCar civilian(TownLife.Town t,Point player){
+        if(VehicleTheftLife.active(t))return null;
+        var parked=parkedResidents(t,player);
+        return parked.isEmpty()?null:parked.getFirst();
     }
     List<Patrol> patrols(TownLife.Town t,WorldState s,Point player){
         boolean responding="REPORTED".equals(JusticeLife.view(t,s).status());
@@ -837,11 +905,19 @@ final class GeoProjection {
         if(fire!=null&&new Point(fire.x(),fire.z()).distance(player)<=220)traffic.put(fire.id(),fire);
         var ambulance=ambulanceVehicle(t,s);
         if(ambulance!=null&&new Point(ambulance.x(),ambulance.z()).distance(player)<=220)traffic.put(ambulance.id(),ambulance);
+        var parked=room==null?parkedResidents(t,player):List.<CivilianCar>of();
+        var selectedCivilian=parked.isEmpty()||VehicleTheftLife.active(t)?null:parked.getFirst();
+        for(var car:parked){
+            if(selectedCivilian!=null&&selectedCivilian.id().equals(car.id()))continue;
+            var owner=t.people.get(PopulationGenerator.residentId(car.ownerIndex()));
+            int condition=owner==null||NpcTransportLife.get(t,owner,"initialized")==0?80:NpcTransportLife.get(t,owner,"condition");
+            traffic.putIfAbsent(car.id(),new TrafficCar(car.id(),car.x(),car.z(),car.heading(),"CAR",condition,"parked",List.of(),0,car.plate()));
+        }
         selectNearbyActors(nearby,viewer,conversation,retained);
         separatePedestrians(nearby,conversation);
         nearby.sort(Comparator.comparingDouble((Actor a)->new Point(a.x,a.z).distance(viewer)).thenComparing(Actor::id));
         var nearest=room==null?nearestEntrance(player,rebirth?linked:null):room;
-        boolean canEnter=!confined&&point(nearest).distance(player)<=18&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&RebirthLife.linkedAdult(t,linked):p.alive&&p.travelRemaining==0);
+        boolean canEnter=!confined&&nearServiceEntrance(nearest,player)&&serviceAccessible(t,s,nearest)&&(rebirth?GeoLife.canWalk(t,s)&&RebirthLife.linkedAdult(t,linked):p.alive&&p.travelRemaining==0);
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();
@@ -864,6 +940,6 @@ final class GeoProjection {
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(96,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
             p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),
-            p.bicycleParked==null?null:district(p.bicycleParked),p.carFuel,p.carCondition,p.jobId,List.copyOf(availableActions),GeoLocalActions.inventory(t),GeoGroceryBag.view(t),GeoLocalActions.marks(t),room==null?civilian(t,player):null,room==null?parkedBus(t,player):null,room==null?parkedTruck(t,player):null,room==null?parkedScooter(t,player):null,room==null?parkedMotorcycle(t,player):null,room==null?ownedLight(t,player,"scooter"):null,room==null?ownedLight(t,player,"motorcycle"):null,p.carPlace==null?"":VehicleRegistrationLife.personal(t,"car"),DrivingSchoolLife.view(t),RoadPoliceLife.view(t),VehicleDocumentsLife.view(t,s),RoadAccidentLife.view(t),TowServiceLife.view(t,s),AmbulanceLife.view(t,s),FireServiceLife.view(t,s),FireRecoveryLife.view(t),FireHousingLife.view(t),HomeInsuranceLife.view(t,s),HouseholdInsuranceLife.view(t,s),BusinessInsuranceLife.view(t,s),BusinessSolvencyLife.view(t),BusinessCreditLife.view(t),BusinessOwnershipLife.view(t),FireDutyLife.view(t,s),room==null?fireVisual(t,s):null,JusticeLife.view(t,s),JusticeLife.thefts(t),room==null?List.copyOf(visiblePatrols):List.of(),room==null?traffic.values().stream().sorted(Comparator.comparingInt((TrafficCar v)->Set.of("AMBULANCE","FIRE").contains(v.kind())?0:1).thenComparingDouble(v->new Point(v.x,v.z).distance(viewer))).limit(32).toList():List.of(),interior,weather(s),phone(t,s),!rebirth&&room==TownLife.Place.WORKSHOP?BusinessLife.status(t,s.day):null,GeoLife.view(t,s),GeoWork.view(t,s),room==TownLife.Place.OFFICE&&!privateRoom?GeoOffice.remarks(t,s,inside):List.of(),commerce,property,GeoProperty.scenery(t,s,this,player,room),room==null?nearbyEntrances(player):List.of(),CommercialPropertyLife.view(t,s.day),ResidentialDevelopmentLife.view(t),IndustrialExpansionLife.view(t),InfrastructureDevelopmentLife.view(t),TransportDevelopmentLife.view(t),MunicipalBusFleetLife.view(t,s),RegionalRailLife.view(t,s),PedestrianImpactLife.serial(t),linked==null||!PedestrianEmergencyLife.waiting(t,linked)?"NONE":emsPatient==linked&&PedestrianEmergencyLife.transporting(t)?"TRANSPORTING":"WAITING",VehicleParkingLife.view(t),VehicleDamageLife.view(t,VehicleDamageLife.own(t)),linked!=null&&linked.alive?district(linked.home):p.ownsHouse?district(HousingLife.HOUSE_DISTRICT):HousingLife.active(p,s.day,s.minute)?district(HousingLife.DISTRICT):null,GeoLife.householdStatus(t));
+            p.bicycleParked==null?null:district(p.bicycleParked),p.carFuel,p.carCondition,p.jobId,List.copyOf(availableActions),GeoLocalActions.inventory(t),GeoGroceryBag.view(t),GeoLocalActions.marks(t),selectedCivilian,room==null?parkedBus(t,player):null,room==null?parkedTruck(t,player):null,room==null?parkedScooter(t,player):null,room==null?parkedMotorcycle(t,player):null,room==null?ownedLight(t,player,"scooter"):null,room==null?ownedLight(t,player,"motorcycle"):null,p.carPlace==null?"":VehicleRegistrationLife.personal(t,"car"),DrivingSchoolLife.view(t),RoadPoliceLife.view(t),VehicleDocumentsLife.view(t,s),RoadAccidentLife.view(t),TowServiceLife.view(t,s),AmbulanceLife.view(t,s),FireServiceLife.view(t,s),FireRecoveryLife.view(t),FireHousingLife.view(t),HomeInsuranceLife.view(t,s),HouseholdInsuranceLife.view(t,s),BusinessInsuranceLife.view(t,s),BusinessSolvencyLife.view(t),BusinessCreditLife.view(t),BusinessOwnershipLife.view(t),FireDutyLife.view(t,s),room==null?fireVisual(t,s):null,JusticeLife.view(t,s),JusticeLife.thefts(t),room==null?List.copyOf(visiblePatrols):List.of(),room==null?traffic.values().stream().sorted(Comparator.comparingInt((TrafficCar v)->Set.of("AMBULANCE","FIRE").contains(v.kind())?0:1).thenComparingDouble(v->new Point(v.x,v.z).distance(viewer))).limit(32).toList():List.of(),interior,weather(s),phone(t,s),!rebirth&&room==TownLife.Place.WORKSHOP?BusinessLife.status(t,s.day):null,GeoLife.view(t,s),GeoWork.view(t,s),room==TownLife.Place.OFFICE&&!privateRoom?GeoOffice.remarks(t,s,inside):List.of(),commerce,property,GeoProperty.scenery(t,s,this,player,room),room==null?nearbyEntrances(player):List.of(),CommercialPropertyLife.view(t,s.day),ResidentialDevelopmentLife.view(t),IndustrialExpansionLife.view(t),InfrastructureDevelopmentLife.view(t),TransportDevelopmentLife.view(t),MunicipalBusFleetLife.view(t,s),RegionalRailLife.view(t,s),PedestrianImpactLife.serial(t),linked==null||!PedestrianEmergencyLife.waiting(t,linked)?"NONE":emsPatient==linked&&PedestrianEmergencyLife.transporting(t)?"TRANSPORTING":"WAITING",VehicleParkingLife.view(t),VehicleDamageLife.view(t,VehicleDamageLife.own(t)),linked!=null&&linked.alive?district(linked.home):p.ownsHouse?district(HousingLife.HOUSE_DISTRICT):HousingLife.active(p,s.day,s.minute)?district(HousingLife.DISTRICT):null,GeoLife.householdStatus(t));
     }
 }

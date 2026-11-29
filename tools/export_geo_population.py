@@ -62,6 +62,22 @@ def export(source, destination):
             if math.dist(points[n],(x,y)) > 120:
                 continue
             rows.append("B\t%s\t%s" % (bid,n))
+            # Export actual facade candidates; Java validates collision clearance
+            # and selects a distinct mapped building for each fictional service.
+            if b.get("kind","yes") in ("garage","garages","shed","roof","ruins","church","chapel") or float(b.get("height",0)) < 2.5:
+                continue
+            area = sum(a[0]*q[1]-q[0]*a[1] for a,q in zip(polygon,polygon[1:]+polygon[:1]))
+            for i,(a,q) in enumerate(zip(polygon,polygon[1:]+polygon[:1])):
+                dx,dz=q[0]-a[0],q[1]-a[1]
+                length=math.hypot(dx,dz)
+                if length<2.5:
+                    continue
+                nx,nz=(dz/length,-dx/length) if area>=0 else (-dz/length,dx/length)
+                tx,tz=dx/length,dz/length
+                along=max(1.1,min(length-1.1,(points[n][0]-a[0])*tx+(points[n][1]-a[1])*tz))
+                wx,wz=a[0]+along*tx,a[1]+along*tz
+                sx,sz=wx+nx*1.6,wz+nz*1.6
+                rows.append("DOOR\t%s\t%s\t%d\t%.3f\t%.3f\t%.6f\t%.6f\t%.3f\t%.3f" % (bid,n,i,wx,wz,nx,nz,sx,sz))
     destination.parent.mkdir(parents=True,exist_ok=True)
     tmp = destination.with_suffix(".tmp")
     tmp.write_text("\n".join(sorted(rows))+"\n",encoding="utf-8")

@@ -602,6 +602,16 @@ func _input(event: InputEvent) -> void:
                     _update_navigation()
                     get_viewport().set_input_as_handled()
                     return
+            if room.is_empty() and residents.connected:
+                var service:=_near_service(pos)
+                if not service.is_empty():
+                    if bool(service.get("accessible",false)):
+                        residents.enter_district(pos,str(service["location"]["id"]))
+                    else:
+                        residents.last_message=GeoLang.choose("No staff on duty","Nessun addetto in servizio") if str(service.get("status",""))=="NO_STAFF" else GeoLang.choose("Closed. Opening: %02d:%02d","Chiuso. Apertura: %02d:%02d") % [int(service.get("opens",0))/60,int(service.get("opens",0))%60]
+                        _update_navigation()
+                    get_viewport().set_input_as_handled()
+                    return
             if room.is_empty() and _near_parked_vehicle():
                 var nearest: Dictionary=residents.world.get("nearestDistrict",{})
                 var door: Dictionary=exterior_doors.get(str(nearest.get("id","")),{})
@@ -917,7 +927,7 @@ func _select_destination(point: Vector2) -> void:
 
 # Exterior interaction names belong in the HUD, not floating world labels.
 func _sync_city_services(pos: Vector2) -> void:
-    var services: Array=residents.world.get("phone",{}).get("services",[]) if residents.connected else []
+    var services: Array=residents.world.get("phone",{}).get("services",[])
     var marks: Array=[]
     var active: Dictionary={}
     for service in services:
@@ -926,36 +936,61 @@ func _sync_city_services(pos: Vector2) -> void:
         var id:=str(loc.get("id",""))
         var name:=GeoLang.choose(str(loc.get("label","")),str(service.get("italian","")))
         var at:=Vector2(float(loc["x"]),float(loc["z"]))
+        if str(service.get("status",""))=="NO_BUILDING":continue
         marks.append({"name":name,"point":[at.x,at.y]})
-        if not room.is_empty() or not bool(service.get("enterable",false)) or at.distance_to(pos)>90.0:continue
+        if not bool(service.get("enterable",false)):continue
+        var facade=loc.get("facade")
+        if not facade is Dictionary:continue
+        var normal:=Vector2(float(facade["normalX"]),float(facade["normalZ"]))
+        var wall:=Vector2(float(facade["wallX"]),float(facade["wallZ"]))
+        exterior_doors[id]={"door":wall,"normal":normal,"spawn":at,"synthetic":true}
+        if not room.is_empty() or at.distance_to(pos)>110:continue
         active[id]=true
-        if service_boards.has(id):continue
-        var buildings: Array=[]
-        for key in chunks:
-            buildings.append_array(city["chunks"][key].get("buildings",[]))
-        var candidates:=DoorPlacement.candidates(buildings,at)
-        if candidates.is_empty():continue
-        var door: Dictionary=candidates[0]
-        var normal: Vector2=door["normal"]
-        var front: Vector2=door["door"]+normal*0.12
-        var board:=Node3D.new()
-        add_child(board)
-        board.position=Vector3(front.x,2.42,front.y)
-        board.rotation.y=atan2(normal.x,normal.y)
-        var mesh:=BoxMesh.new()
-        mesh.size=Vector3(clampf(name.length()*0.105,1.3,3.0),0.38,0.09)
-        var plate:=MeshInstance3D.new()
-        plate.mesh=mesh
-        plate.material_override=_material(Color("#364a46"))
-        board.add_child(plate)
-        var label:=Label3D.new()
-        label.text=name
-        label.font_size=38
-        label.pixel_size=0.0035
-        label.modulate=Color("#fff0cc")
-        label.position.z=0.052
-        board.add_child(label)
-        service_boards[id]=board
+        if not service_boards.has(id):
+            var new_board:=Node3D.new()
+            add_child(new_board)
+            var front:=wall+normal*.14
+            new_board.position=Vector3(front.x,0,front.y)
+            new_board.rotation.y=atan2(normal.x,normal.y)
+            var door_mesh:=BoxMesh.new()
+            door_mesh.size=Vector3(1.3,2.16,.08)
+            var panel:=MeshInstance3D.new()
+            panel.mesh=door_mesh
+            panel.position=Vector3(0,1.08,0)
+            panel.material_override=_material(Color("#59493d"))
+            new_board.add_child(panel)
+            var mesh:=BoxMesh.new()
+            mesh.size=Vector3(clampf(name.length()*.13,1.65,3.3),.46,.09)
+            var plate:=MeshInstance3D.new()
+            plate.mesh=mesh
+            plate.position.y=2.43
+            var mat:=StandardMaterial3D.new()
+            mat.albedo_color=Color("#264e43")
+            mat.emission_enabled=true
+            mat.emission=Color("#315d50")
+            mat.emission_energy_multiplier=.5
+            plate.material_override=mat
+            new_board.add_child(plate)
+            var label:=Label3D.new()
+            label.name="ServiceName"
+            label.font_size=52
+            label.pixel_size=.004
+            label.modulate=Color("#fff0cc")
+            label.position=Vector3(0,2.43,.052)
+            new_board.add_child(label)
+            var status:=Label3D.new()
+            status.name="ServiceStatus"
+            status.font_size=34
+            status.pixel_size=.004
+            status.position=Vector3(0,1.6,.052)
+            new_board.add_child(status)
+            service_boards[id]=new_board
+        var board: Node3D=service_boards[id]
+        board.get_node("ServiceName").text=name
+        var available: bool=bool(service.get("accessible",false))
+        var status_text: String=GeoLang.choose("OPEN","APERTO") if available else (GeoLang.choose("NO STAFF","SENZA PERSONALE") if str(service.get("status",""))=="NO_STAFF" else GeoLang.choose("CLOSED","CHIUSO"))
+        board.get_node("ServiceStatus").text=status_text
+        board.get_node("ServiceStatus").modulate=Color("#a9ffc7") if available else Color("#ffb69a")
     for id in service_boards.keys():
         if not active.has(id):
             service_boards[id].queue_free()
@@ -967,6 +1002,20 @@ func _sync_city_services(pos: Vector2) -> void:
         minimap.service_landmarks=marks
         city_map.queue_redraw()
         minimap.queue_redraw()
+
+func _near_service(pos: Vector2) -> Dictionary:
+    var best: float=4.0
+    var result: Dictionary={}
+    for service in residents.world.get("phone",{}).get("services",[]):
+        if not bool(service.get("enterable",false)):continue
+        var loc: Dictionary=service.get("location",{})
+        if loc.is_empty():continue
+        var at:=Vector2(float(loc["x"]),float(loc["z"]))
+        var distance:=pos.distance_to(at)
+        if distance<best:
+            best=distance
+            result=service
+    return result
 
 func _near_intercom(entrances: Array,pos: Vector2) -> String:
     var best:=4.0
@@ -1000,7 +1049,10 @@ func _resolve_home_location(home: Dictionary) -> Dictionary:
         for y in range(cell.y-1,cell.y+2):
             for x in range(cell.x-1,cell.x+2):
                 buildings.append_array(city["chunks"].get("%s,%s" % [x,y],{}).get("buildings",[]))
-        home_door=DoorPlacement.home_door(buildings,anchor)
+        var facade=home.get("facade")
+        if facade is Dictionary:
+            home_door={"door":Vector2(float(facade["wallX"]),float(facade["wallZ"])),"normal":Vector2(float(facade["normalX"]),float(facade["normalZ"])),"spawn":anchor,"synthetic":true}
+        else:home_door=DoorPlacement.home_door(buildings,anchor)
         if is_instance_valid(home_sign):home_sign.queue_free()
         home_sign=null
     var resolved:=home.duplicate()
@@ -1120,7 +1172,11 @@ func _update_navigation() -> void:
         hint+=" · "+(GeoLang.choose("E: enter home","E: entra a casa") if pos.distance_to(home_at)<=3.5 else GeoLang.choose("H: route home","H: percorso verso casa"))
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
-    if bool(residents.world.get("canEnter",false)) and room.is_empty():
+    var nearby_service:=_near_service(pos) if room.is_empty() else {}
+    if not nearby_service.is_empty():
+        var loc: Dictionary=nearby_service["location"]
+        hint+=" · "+GeoLang.choose(str(loc["label"]),str(nearby_service.get("italian",loc["label"])))+" · "+(GeoLang.choose("E: enter","E: entra") if bool(nearby_service.get("accessible",false)) else GeoLang.choose("Closed / unavailable","Chiuso / non disponibile"))
+    elif bool(residents.world.get("canEnter",false)) and room.is_empty():
         var nearest: Dictionary=residents.world.get("nearestDistrict",{})
         var nearest_label:=str(nearest.get("label",""))
         for service in residents.world.get("phone",{}).get("services",[]):
@@ -1538,7 +1594,7 @@ func _near_occupied_car(pos: Vector2) -> String:
     var best_score: float=INF
     var facing:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
     for id in commute_models:
-        if not str(id).begins_with("npc-car-"):continue
+        if not str(id).begins_with("npc-car-") or not commute_motion.has(id):continue
         var car: Node3D=commute_models[id]
         if not car.visible:continue
         var offset:=Vector2(car.position.x,car.position.z)-pos
@@ -2405,6 +2461,9 @@ func _resolve_street_spawn() -> void:
             buildings.append_array(city["chunks"][key].get("buildings",[]))
         doors=DoorPlacement.candidates(buildings,safe_spawn_origin)
         var district: Dictionary=residents.world.get("playerDistrict",{})
+        if exterior_doors.has(str(district.get("id",""))):
+            doors.clear()
+            doors.append(exterior_doors[str(district["id"])])
         if str(district.get("id",""))==str(city_map.home_location.get("id","")) and not home_door.is_empty():
             doors.clear()
             doors.append(home_door)

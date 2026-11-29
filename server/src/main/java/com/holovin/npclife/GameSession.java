@@ -725,6 +725,7 @@ public final class GameSession implements AutoCloseable {
         var truth=new ArrayList<TownLife.Event>();
         var observations=new ArrayList<TownLife.Observation>();
         for(var car:current.values()){
+            if("parked".equals(car.trip()))continue;
             var old=previous.get(car.id());
             if(old==null||!Objects.equals(old.trip(),car.trip()))continue;
             var a=new GeoProjection.Point(old.x(),old.z());var b=new GeoProjection.Point(car.x(),car.z());
@@ -1055,7 +1056,7 @@ public final class GameSession implements AutoCloseable {
         int impact=0;
         double impactSpeed=0;
         if((traveled>0.01||next.buildingImpact||next.vehicleImpact)&&now-geoLastImpact>2_000_000_000L){
-            var parked=map.civilian(town,previousPosition);
+            var parked=next.freePosition==null?map.civilian(town,previousPosition):null;
             boolean collision=next.buildingImpact||next.vehicleImpact||next.freePosition==null&&parked!=null&&GeoResponse.contact(previousPosition,next.position(map),new GeoProjection.Point(parked.x(),parked.z()));
             if(next.freePosition==null&&next.stolen&&town.player.carPlace!=null){var own=map.point(town.player.carPlace);collision|=GeoResponse.contact(previousPosition,next.position(map),new GeoProjection.Point(own.x()+2.5,own.z()));}
             if(collision){impactSpeed=impactVelocity;impact=RoadAccidentLife.damage(impactSpeed);next.speed=0;geoLastImpact=now;}
@@ -1197,7 +1198,7 @@ public final class GameSession implements AutoCloseable {
             }
             var requested=PlayerLife.destination(destination);
             var target=map.point(requested);
-            if(target==null||Math.hypot(x-target.x(),z-target.z())>18)
+            if(target==null||!map.nearServiceEntrance(requested,new GeoProjection.Point(x,z)))
                 throw new IllegalArgumentException("Approach the entrance. / Avvicinati all'ingresso.");
             if(requested!=c.home&&(!GeoProjection.CITY_SERVICES.contains(requested)&&requested!=TownLife.Place.NORTH_RESIDENCES&&requested!=TownLife.Place.SOUTH_RESIDENCES||!GeoProjection.serviceAccessible(town,state,requested)))
                 throw new IllegalArgumentException("This destination is closed or unavailable.");
@@ -1221,8 +1222,7 @@ public final class GameSession implements AutoCloseable {
             geoInterior=null;return;
         }
         var place=PlayerLife.destination(destination);
-        var view=map.view(town,state,new GeoProjection.Point(x,z));
-        if(!view.canEnter()||!view.nearestDistrict().id().equals(place.name()))
+        if(town.player.travelRemaining>0||!map.nearServiceEntrance(place,new GeoProjection.Point(x,z))||!GeoProjection.serviceAccessible(town,state,place))
             throw new IllegalArgumentException("Approach the district marker.");
         if(IntercomLife.insideVisit(town,state.day,state.minute))
             throw new IllegalArgumentException("Finish the apartment visit.");

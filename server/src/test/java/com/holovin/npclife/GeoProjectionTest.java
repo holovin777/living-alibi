@@ -5,6 +5,18 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoProjectionTest {
     @TempDir Path folder;
+    @Test void facadeCoordinatesAreUsedForServiceEntry()throws Exception{
+        var graph=folder.resolve("facade.tsv");
+        var rows=new StringBuilder("N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\n");
+        for(int i=0;i<24;i++)rows.append("DOOR\tb").append(i).append("\t1\t0\t").append(i*3).append("\t1\t0\t-1\t").append(i*3).append("\t-0.6\n");
+        Files.writeString(graph,rows);
+        var map=new GeoProjection(graph);
+        var p=TownLife.Place.PIZZERIA;var at=map.district(p);
+        assertNotNull(at.facade());
+        assertTrue(map.nearServiceEntrance(p,new GeoProjection.Point(at.x(),at.z())));
+        assertFalse(map.nearServiceEntrance(p,new GeoProjection.Point(at.x()+5,at.z())));
+        assertNotEquals(map.district(TownLife.Place.RESTAURANT).facade().buildingId(),at.facade().buildingId());
+    }
     @Test void coreDistrictsDoNotFollowRuralMapBounds()throws Exception{
         var graph=folder.resolve("wide.tsv");
         var rows=new StringBuilder("N\tcenter\t0\t0\nN\tnorth\t-220\t-250\nN\tsouth\t-220\t250\nN\tfar\t-3700\t-2460\nE\tcenter\tnorth\nE\tcenter\tsouth\nE\tnorth\tfar\n");
