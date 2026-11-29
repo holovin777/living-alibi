@@ -16,6 +16,10 @@ final class GeoDrive {
     GeoProjection.Point freePosition;
     double freeHeading;
     double steering;
+    double lateralSpeed,yawRate;
+    double visualRoll,visualPitch;
+    double impactSpeed;
+    record Motion(double requested,double traveled){}
     long lastCheckpoint;
     void updateSteering(int turn,double elapsed){
         double target=Math.max(-1,Math.min(1,turn));
@@ -25,7 +29,7 @@ final class GeoDrive {
     boolean buildingImpact;
     double halfLength(){return bus?3.75:truck?3.6:lightKind.isEmpty()?2.0:1.05;}
     double halfWidth(){return bus||truck?1.2:lightKind.isEmpty()?0.92:0.40;}
-    void enableFree(GeoProjection.Point at,double yaw){freePosition=at;freeHeading=yaw;steering=0;lastCheckpoint=System.nanoTime();}
+    void enableFree(GeoProjection.Point at,double yaw){freePosition=at;freeHeading=yaw;steering=0;lateralSpeed=0;yawRate=0;lastCheckpoint=System.nanoTime();}
     int targetLimit(GeoProjection map){return freePosition!=null? (int)vehicleLimit(72):map.speedLimit(from,to);}
     /** Continuous heading and swept footprint collision, independent of road nodes. */
     double moveFree(GeoFreeSpace space,int turn,double budget,boolean reversing){
@@ -45,6 +49,50 @@ final class GeoDrive {
         }
         meters+=moved;return moved;
     }
+    /** Arcade vehicle dynamics integrated at a fixed small timestep. Long
+     * stalls discard input rather than teleporting. Positive steering is right. */
+    Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit){
+        buildingImpact=false;waitingForSignal=false;impactSpeed=0;
+        if(elapsed>1.5){speed=0;lateralSpeed=0;yawRate=0;return new Motion(0,0);}
+        double duration=Math.max(0,Math.min(.35,elapsed));
+        int steps=Math.max(1,(int)Math.ceil(duration*120));
+        double dt=duration/steps,requested=0,traveled=0;
+        boolean handbrake=command.equals("handbrake");
+        double wheelbase=bus||truck?4.2:lightKind.isEmpty()?2.65:1.35;
+        double engine=truck?2.2:bus?2.5:lightKind.equals("motorcycle")?7:lightKind.equals("scooter")?3.5:5.0;
+        double brake=bus||truck?5.5:9.0;
+        for(int i=0;i<steps;i++){
+            updateSteering(turn,dt);
+            double oldSpeed=speed;
+            double throttle=command.equals("step")?1:0;
+            double target=command.equals("reverse")&&speed<=.08?-4.5:throttle>0&&speed>=-.08?limit:0;
+            double rate=handbrake?4.8:command.equals("brake")||command.equals("reverse")&&speed>.08||throttle>0&&speed<-.08?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
+            speed+=Math.copySign(Math.min(Math.abs(target-speed),rate*dt),target-speed);
+            double angle=Math.toRadians(37)/(1+Math.pow(Math.abs(speed)/15,2))*steering;
+            double targetYaw=-speed*Math.tan(angle)/wheelbase;
+            double grip=handbrake?2.1:9.0;
+            double targetSlip=handbrake&&Math.abs(speed)>3?-targetYaw*Math.abs(speed)*.48:0;
+            yawRate+=(targetYaw*(handbrake?1.45:1)-yawRate)*Math.min(1,dt*(handbrake?5:12));
+            lateralSpeed+=(targetSlip-lateralSpeed)*Math.min(1,grip*dt);
+            if(Math.abs(speed)<.08&&Math.abs(lateralSpeed)<.08){yawRate=0;lateralSpeed=0;}
+            double yaw=freeHeading+yawRate*dt,mid=(freeHeading+yaw)*.5;
+            double longitudinal=(oldSpeed+speed)*.5*dt,side=lateralSpeed*dt;
+            double distance=Math.hypot(longitudinal,side);
+            requested+=distance;
+            var at=new GeoProjection.Point(freePosition.x()-Math.sin(mid)*longitudinal+Math.cos(mid)*side,freePosition.z()-Math.cos(mid)*longitudinal-Math.sin(mid)*side);
+            if(distance>1e-8&&!space.vehicleClear(at,yaw,halfLength(),halfWidth())){
+                impactSpeed=Math.hypot(oldSpeed,lateralSpeed)*3.6;
+                buildingImpact=true;speed=0;lateralSpeed=0;yawRate=0;break;
+            }
+            freePosition=at;freeHeading=Math.atan2(Math.sin(yaw),Math.cos(yaw));traveled+=distance;
+            double rollTarget=Math.max(-.12,Math.min(.12,-yawRate*speed*.025));
+            double pitchTarget=Math.max(-.08,Math.min(.08,-(speed-oldSpeed)/Math.max(dt,.001)*.009));
+            visualRoll+=(rollTarget-visualRoll)*Math.min(1,dt*7);
+            visualPitch+=(pitchTarget-visualPitch)*Math.min(1,dt*7);
+        }
+        meters+=traveled;
+        return new Motion(requested,traveled);
+    }
     static final double MAX_SPEED=10.0; // legacy default, m/s
     static final double HIGHWAY_SPEED=20.0; // prototype safety/performance cap
     long lastStep,checkUntil;
@@ -53,7 +101,7 @@ final class GeoDrive {
     GeoDrive(boolean stolen,boolean bus,boolean truck,String from){this(stolen,bus,truck,"",from);}
     GeoDrive(boolean stolen,boolean bus,boolean truck,String lightKind,String from){this.lightKind=lightKind;this.stolen=stolen;this.bus=bus;this.truck=truck;this.from=from;this.to=from;lastStep=System.nanoTime();}
     GeoDrive copy(){
-        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lastCheckpoint=lastCheckpoint;return c;
+        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lateralSpeed=lateralSpeed;c.yawRate=yawRate;c.visualRoll=visualRoll;c.visualPitch=visualPitch;c.impactSpeed=impactSpeed;c.lastCheckpoint=lastCheckpoint;return c;
     }
     GeoProjection.Point position(GeoProjection map){return freePosition!=null?freePosition:map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
     double heading(GeoProjection map){
