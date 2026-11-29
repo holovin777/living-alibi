@@ -953,7 +953,7 @@ public final class GameSession implements AutoCloseable {
         int fuel=driveResource(geoDrive,"fuel");
         int condition=driveResource(geoDrive,"condition");
         if(fuel<1||condition<3){geoDrive.speed=0;geoDrive.lastStep=now;return drivePose(map,"No fuel or service required. Exit the car.");}
-        var next=geoDrive.copy();next.lastStep=now;
+        var next=geoDrive.copy();next.lastStep=now;next.condition=condition;
         var previousPosition=geoDrive.position(map);
         double elapsed=(now-geoDrive.lastStep)/1e9;
         int oldUnits=(int)(next.meters/100);
@@ -1055,7 +1055,7 @@ public final class GameSession implements AutoCloseable {
         if(geoDrive==null){var at=map.point(town.player.place);return new GeoDrive.Pose(false,false,at.x(),at.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);}
         var p=geoDrive.position(map);
         return new GeoDrive.Pose(true,geoDrive.stolen,p.x(),p.z(),geoDrive.heading(map),
-            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)geoDrive.vehicleLimit(geoDrive.targetLimit(map)),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch);
+            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)(geoDrive.vehicleLimit(geoDrive.targetLimit(map))*GeoDrive.speedFactor(driveResource(geoDrive,"condition"))),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch);
     }
     synchronized GeoProjection.View geoNearby(GeoProjection map,double x,double z)throws SQLException{
         var target=geoDrive==null?new GeoProjection.Point(x,z):geoDrive.position(map);
