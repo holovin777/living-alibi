@@ -25,6 +25,14 @@ func _check() -> void:
                     push_error("Home fixture unreachable: "+fixture);quit(1);return
             if Room.action_fixture("rebirth-home-tap")!="tap" or Room.action_fixture("local-grocery-cook-soup")!="meal" or Room.action_fixture("rebirth-home-exit")!="exit":
                 push_error("Home action routing missing");quit(1);return
+            if room.home_lights.size()!=2:
+                push_error("Missing domestic lights");quit(1);return
+            room.toggle_home_lights()
+            if room.lights_on or room.home_lights[0].visible:
+                push_error("Switch failed to turn lights off");quit(1);return
+            room.toggle_home_lights()
+            if not room.lights_on or not room.home_lights[0].visible:
+                push_error("Switch failed to turn lights on");quit(1);return
             room.set_fridge_open(true)
             room._process(.6)
             if room.fridge_door.rotation.y<.9:

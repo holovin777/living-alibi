@@ -16,6 +16,19 @@ var stove_glow: MeshInstance3D
 var washer_drum: Node3D
 var cooking_timer: float=0.0
 var laundry_timer: float=0.0
+var home_lights: Array[OmniLight3D]=[]
+var lights_on: bool=true
+var switch_indicator: MeshInstance3D
+
+func set_home_lights(on: bool) -> void:
+    lights_on=on
+    for light in home_lights:
+        light.visible=on
+    if is_instance_valid(switch_indicator):
+        switch_indicator.material_override=_mat(Color("#8de5a7") if on else Color("#555c60"))
+
+func toggle_home_lights() -> void:
+    set_home_lights(not lights_on)
 
 func set_fridge_open(open: bool) -> void:
     fridge_open=open
@@ -34,7 +47,8 @@ const HOME_POINTS={
     "fridge":Vector2(6.0,-4.6), "rest":Vector2(-3.35,-5.2),
     "tv":Vector2(-4.5,3.4), "shower":Vector2(5.5,4.65),
     "toilet":Vector2(5.6,3.5), "laundry":Vector2(1.45,4.5),
-    "wash":Vector2(2.2,5.15), "clean":Vector2(-1.8,0.8)
+    "wash":Vector2(2.2,5.15), "clean":Vector2(-1.8,0.8),
+    "light":Vector2(-1.65,6.05), "seat":Vector2(-4.45,5.45), "chair":Vector2(-1.45,4.45)
 }
 static func action_fixture(id: String) -> String:
     match id:
@@ -513,6 +527,14 @@ func _home() -> void:
     tv_screen.position=Vector3(-3,1.22,6.46)
     add_child(tv_screen)
     tv_screen.hide()
+    # A dining chair with an open approach from the hallway.
+    _box(Vector3(-1.55,.48,4.45),Vector3(.55,.10,.55),wood,false)
+    _box(Vector3(-1.28,.82,4.45),Vector3(.08,.65,.55),wood,false)
+    for x in [-1.77,-1.33]:
+        for z in [4.23,4.67]:
+            _box(Vector3(x,.23,z),Vector3(.06,.46,.06),wood,false)
+    _box(Vector3(-1.65,1.35,6.72),Vector3(.18,.25,.07),Color("#efebe0"),false)
+    switch_indicator=_fixture_mesh(self,Vector3(-1.65,1.35,6.66),Vector3(.08,.12,.05),Color("#8de5a7"))
     # Cleaning equipment near the hallway; bathroom has a clear entry.
     _box(Vector3(-1.8,.62,.1),Vector3(.045,1.2,.045),wood,false)
     _box(Vector3(-1.8,.10,.1),Vector3(.32,.12,.15),Color("#809a9a"),false)
@@ -564,6 +586,8 @@ func _home() -> void:
         light.light_energy=1.7
         light.omni_range=13
         add_child(light)
+        home_lights.append(light)
+    set_home_lights(true)
 
 # A small closed room, with physical bars spanning the front. No exterior exit.
 func _custody_cell(prison: bool=false) -> void:

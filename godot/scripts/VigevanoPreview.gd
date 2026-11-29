@@ -139,6 +139,11 @@ const InteriorScene=preload("res://scripts/GeoInterior.gd")
 var interior_node: Node3D
 var home_hands: Node3D
 var fridge_panel_open: bool=false
+var rest_overlay: ColorRect
+var rest_visual_timer: float=0.0
+var seated: bool=false
+var seat_camera_offset:=Vector3.ZERO
+var saved_head_position:=Vector3.ZERO
 var room: Dictionary={}
 var room_exit:=Vector2.ZERO
 var safe_spawn_pending:=false
@@ -301,6 +306,11 @@ func _ready() -> void:
     impact_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     impact_overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
     impact_overlay.color=Color(0.8,0.15,0.05,0)
+    rest_overlay=ColorRect.new()
+    canvas.add_child(rest_overlay)
+    rest_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    rest_overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    rest_overlay.color=Color(0,0,0,0)
     residents.drive_pose.connect(_drive_pose)
     parked_bike=Node3D.new()
     add_child(parked_bike)
@@ -478,6 +488,10 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventKey and event.pressed and not event.echo and not city_map.visible:
         var pos:=Vector2(walker.position.x,walker.position.z)
+        if seated and event.keycode in [KEY_E,KEY_SPACE,KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+            _stand_from_seat()
+            get_viewport().set_input_as_handled()
+            return
         if not driving and residents.connected and not residents.action_pending and (event.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE] or event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE]):
             for action in residents.world.get("actions",[]):
                 if str(action.get("id",""))=="rebirth-wake" and str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
@@ -726,6 +740,10 @@ func _pedestrian_hit() -> void:
 
 func _physics_process(delta: float) -> void:
     if not ready_to_walk:return
+    if rest_visual_timer>0.0:
+        rest_visual_timer=maxf(0.0,rest_visual_timer-delta)
+        rest_overlay.color=Color(0,0,0,smoothstep(0.0,.45,rest_visual_timer)*(1.0-smoothstep(2.0,2.5,rest_visual_timer)))
+    if seated and str(room.get("id",""))!="HOME":_stand_from_seat()
     if fridge_panel_open and (not actions_panel.visible or str(room.get("id",""))!="HOME"):
         fridge_panel_open=false
         if is_instance_valid(interior_node):interior_node.set_fridge_open(false)
@@ -804,6 +822,13 @@ func _physics_process(delta: float) -> void:
             street_timer=0
             _update_navigation()
         return
+    if seated:
+        if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_SPACE):
+            _stand_from_seat()
+        else:
+            walker.velocity=Vector3.ZERO
+            head.position=walker.basis.inverse()*seat_camera_offset
+            return
     if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):direction.z-=1
     if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):direction.z+=1
     if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):direction.x-=1
@@ -1082,6 +1107,8 @@ func _update_navigation() -> void:
         var local:=pos-room_exit
         if str(residents.world.get("life",{}).get("activity",""))=="SLEEPING":
             hint=GeoLang.choose("F: wake up","F: svegliati")
+        elif seated:
+            hint=GeoLang.choose("E or Space: stand up","E o Spazio: alzati")
         elif not InteriorScene.home_fixture(local).is_empty():
             hint="E: "+_home_fixture_label(InteriorScene.home_fixture(local))
         elif local.distance_to(Vector2(0,5.6))<=3.0:
@@ -2181,13 +2208,42 @@ func _home_fixture_label(id: String) -> String:
         "clean":return GeoLang.choose("Clean home","Pulisci casa")
         "fridge":return GeoLang.choose("Open fridge","Apri frigorifero")
         "rest":return GeoLang.choose("Rest on bed","Riposa sul letto")
+        "light":return GeoLang.choose("Switch lights","Accendi o spegni la luce")
+        "seat":return GeoLang.choose("Sit on sofa","Siediti sul divano")
+        "chair":return GeoLang.choose("Sit on chair","Siediti sulla sedia")
         "tv":return GeoLang.choose("Watch TV","Guarda la TV")
         "shower":return GeoLang.choose("Take a shower","Fai la doccia")
         "toilet":return GeoLang.choose("Use toilet","Usa il WC")
         "laundry":return GeoLang.choose("Washing machine","Lavatrice")
     return id
 
+func _sit_at_fixture(id: String) -> void:
+    if seated:return
+    saved_head_position=head.position
+    var local: Vector2=Vector2(-5.35,5.45) if id=="seat" else Vector2(-1.55,4.45)
+    var eye:=Vector3(room_exit.x+local.x,151.20,room_exit.y+local.y)
+    seat_camera_offset=eye-walker.position
+    seated=true
+    walker.velocity=Vector3.ZERO
+    head.position=walker.basis.inverse()*seat_camera_offset
+    residents.last_message=GeoLang.choose("E or Space: stand up","E o Spazio: alzati")
+    _update_navigation()
+
+func _stand_from_seat() -> void:
+    if not seated:return
+    seated=false
+    head.position=saved_head_position
+    _update_navigation()
+
 func _use_home_fixture(id: String,pos: Vector2) -> void:
+    if id=="light" and is_instance_valid(interior_node):
+        interior_node.toggle_home_lights()
+        residents.last_message=GeoLang.choose("Lights on","Luci accese") if interior_node.lights_on else GeoLang.choose("Lights off","Luci spente")
+        _update_navigation()
+        return
+    if id in ["seat","chair"]:
+        _sit_at_fixture(id)
+        return
     if residents.action_pending:return
     if id=="fridge":
         _open_groceries()
@@ -2235,6 +2291,7 @@ func _open_fixture_actions(fixture: String) -> void:
 func _home_action_completed(id: String) -> void:
     if str(room.get("id",""))=="HOME" and is_instance_valid(interior_node):
         interior_node.animate_home_action(id)
+        if id=="rest":rest_visual_timer=2.5
         if is_instance_valid(home_hands):home_hands.play_action(id)
 
 func _perform_action(id: String) -> void:
@@ -2248,6 +2305,9 @@ func _perform_action(id: String) -> void:
     residents.perform(id,pos)
 
 func _change_interior(next_room: Dictionary) -> void:
+    if seated:_stand_from_seat()
+    rest_visual_timer=0.0
+    if is_instance_valid(rest_overlay):rest_overlay.color=Color(0,0,0,0)
     if is_instance_valid(town_audio):town_audio.play_effect("door")
     audio_timer=0.0
     if is_instance_valid(interior_node):
