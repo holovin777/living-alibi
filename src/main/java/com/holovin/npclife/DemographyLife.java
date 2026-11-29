@@ -124,7 +124,7 @@ final class DemographyLife {
     static TownLife.Citizen guardian(TownLife.Town t,TownLife.Citizen c){
         var a=byIndex(t,get(t,c,"parent-a"));var b=byIndex(t,get(t,c,"parent-b"));
         if(a!=null&&a.alive)return a;
-        return b!=null&&b.alive?b:null;
+        return b!=null&&b.alive?b:ChildProtectionLife.assigned(t,c);
     }
     static void support(TownLife.Town t,TownLife.Citizen c){
         if(c.money>=CHILD_DAILY_CASH)return;

@@ -42,16 +42,18 @@ final class PopulationLife {
 
     static void tick(TownLife.Town town,WorldState clock,List<TownLife.Event> events,
                      List<TownLife.Observation> observations) {
+        ChildProtectionLife.tick(town,clock);
+        var childDuty=ChildProtectionLife.dutyAdults(town,clock);
         for(var c:town.people.values()) {
             if(c.generationIndex<=0 || !c.alive)continue;
-            lifeTick(town,c,clock,events,observations);
+            lifeTick(town,c,clock,events,observations,childDuty.contains(c.id));
             EducationLife.attendance(town,c,clock);
             OpinionLife.read(town,c,clock.day,clock.minute);
         }
     }
 
     private static void lifeTick(TownLife.Town town,TownLife.Citizen c,WorldState clock,
-                                 List<TownLife.Event> events,List<TownLife.Observation> observations) {
+                                 List<TownLife.Event> events,List<TownLife.Observation> observations,boolean childDuty) {
         int minute=clock.minute;
         if(NpcJusticeLife.confined(town,c,clock)||(RebirthLife.linkedAdult(town,c)&&JusticeLife.confined(town))){
             NpcJusticeLife.custody(c);
@@ -185,7 +187,7 @@ final class PopulationLife {
             else desired=TownLife.Place.PARK;
         } else if(eveningOuting(c,clock.day,minute)!=null)desired=eveningOuting(c,clock.day,minute);
         else desired=c.home;
-        if(ChildProtectionLife.onDuty(town,c))desired=c.home;
+        if(childDuty)desired=c.home;
         NpcTransportLife.prepare(town,c,clock,events,observations);
         if(child&&FamilyDoorLife.lockedFor(town,c,clock.day,minute)&&desired!=TownLife.Place.SCHOOL)desired=c.home;
         var evacuation=FireEvacuationLife.destination(town,c,desired);
@@ -198,11 +200,11 @@ final class PopulationLife {
         }
         // During a short illness, essential supplies may be delivered to the private unit.
         boolean sharedFood=StaffingLife.enabled(town);
-        if(sharedFood&&c.place==c.home&&marketOpen&&(sick||child||RebirthLife.stayingHome(town,c)||CityExpansionLife.outer(c.home))){
+        if(sharedFood&&c.place==c.home&&marketOpen&&(sick||child||childDuty||RebirthLife.stayingHome(town,c)||CityExpansionLife.outer(c.home))){
             if(c.food<2)FoodSupplyLife.buy(town,c,"bread",3);
             if(c.water<2)FoodSupplyLife.buy(town,c,"water",3);
         }
-        if(!sharedFood&&(sick||child||RebirthLife.stayingHome(town,c)) && c.place==c.home && marketOpen) {
+        if(!sharedFood&&(sick||child||childDuty||RebirthLife.stayingHome(town,c)) && c.place==c.home && marketOpen) {
             if(c.food<2 && c.money>=12) {
                 c.money-=12;c.food+=3;
                 if(child||RebirthLife.stayingHome(town,c))town.employerFunds.merge("shop-assistant",12,Math::addExact);

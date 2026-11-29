@@ -5,6 +5,29 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void welfareCoversUnlinkedChildrenAndReusesResidentialCare(){
+        var s=new WorldState();var t=TownLife.create(s);
+        var children=PopulationGenerator.add(t,8);
+        for(var c:children){c.age=4;c.occupation="Child";c.employed=false;}
+        int before=t.people.size();
+        assertTrue(ChildProtectionLife.ensure(t,s));
+        assertEquals(before+2,t.people.size());
+        var carers=new java.util.HashMap<Integer,Integer>();
+        for(var c:children){
+            var a=ChildProtectionLife.assigned(t,c);assertNotNull(a);
+            assertEquals(a.homeUnit,c.homeUnit);
+            carers.merge(a.generationIndex,1,Integer::sum);
+        }
+        assertEquals(2,carers.size());
+        assertTrue(carers.values().stream().allMatch(n->n<=6));
+        assertFalse(ChildProtectionLife.ensure(t,s));
+        assertEquals(2,ChildProtectionLife.dutyAdults(t,s).size());
+        var child=children.getFirst();var adult=ChildProtectionLife.assigned(t,child);
+        child.food=0;adult.food=3;s.minute=960;
+        ChildProtectionLife.tick(t,s);
+        assertTrue(child.food>0);
+        assertTrue(t.industryStocks.containsKey("child-play:"+child.id));
+    }
     @Test void orphanReceivesCareAndCanReachAdulthood(){
         var s=new WorldState();var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
         var child=RebirthLife.child(t);
