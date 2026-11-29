@@ -79,14 +79,16 @@ if [[ "$TEST_ADULT" == true ]]; then
     SAVE="$ROOT/data/test-adult.db"
     echo "Adult test world: $SAVE (normal world.db untouched)."
 fi
-java -jar server/target/living-alibi-server-1.16.0.jar --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$SAVE" --living-alibi.test-adult="$TEST_ADULT" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" >data/vigevano-server.log 2>&1 &
+POPULATION="${LIVING_ALIBI_POPULATION:-1200}"
+echo "City population target: $POPULATION persistent residents (existing identities preserved)."
+java -jar server/target/living-alibi-server-1.16.0.jar --living-alibi.population="$POPULATION" --server.port=8091 --server.address=127.0.0.1 --living-alibi.database="$SAVE" --living-alibi.test-adult="$TEST_ADULT" --living-alibi.geo-graph="$ROOT/$MAP-graph.tsv" >data/vigevano-server.log 2>&1 &
 SERVER_PID=$!
 cleanup(){ kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 READY=false
-for _ in {1..60}; do
+for _ in {1..180}; do
     if curl -fsS --max-time 2 http://127.0.0.1:8091/geo/nearby >/dev/null 2>&1; then READY=true; break; fi
     kill -0 "$SERVER_PID" 2>/dev/null || break
     sleep 1
