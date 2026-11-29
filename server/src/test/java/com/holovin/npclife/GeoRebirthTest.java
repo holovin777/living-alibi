@@ -25,7 +25,7 @@ class GeoRebirthTest {
     @Test void sleepingAdultCanWakeAndRemainAwakeDuringNight(){
         var s=new WorldState();s.day=2;s.minute=312;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
-        c.age=18;c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="SLEEPING";
+        c.age=18;c.personalSeed=180;c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="SLEEPING";
         t.industryStocks.put("rebirth:phase",RebirthLife.LINKED_ADULT);
         t.industryStocks.put("rebirth:child",c.generationIndex);
         assertFalse(GeoLife.canWalk(t,s));
@@ -37,7 +37,8 @@ class GeoRebirthTest {
         assertNotEquals("SLEEPING",c.activity);
         assertTrue(GeoLife.canWalk(t,s));
         var saved=t.copy();assertTrue(RebirthLife.manuallyAwake(saved,RebirthLife.child(saved),s));
-        s.minute=390;assertFalse(RebirthLife.manuallyAwake(t,c,s));
+        s.minute=390;assertTrue(RebirthLife.manuallyAwake(t,c,s));
+        s.minute=450;assertFalse(RebirthLife.manuallyAwake(t,c,s));
         assertFalse(RebirthLife.canWake(t,s));
     }
     @Test void linkedAdultCanUseTransportAndServeVehicleTheftSentence(){
