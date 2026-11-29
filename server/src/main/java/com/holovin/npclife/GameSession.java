@@ -714,6 +714,7 @@ public final class GameSession implements AutoCloseable {
         c.place=map.nearest(at);c.destination=c.place;
         NpcTransportLife.set(copy,c,"mode",NpcTransportLife.WALK);
         NpcTransportLife.rememberDisplaced(copy,c,state,at.x(),at.z());
+        PedestrianEmergencyLife.request(copy,state,c);
         return true;
     }
     private boolean trafficInjuries(GeoProjection map,GeoProjection.View view,GeoProjection.Point player)throws SQLException{
@@ -739,8 +740,11 @@ public final class GameSession implements AutoCloseable {
             double width=heavy?1.2:.92,length=heavy?3.75:2.0;
             if(geoDrive==null&&pedestrianContact(a,b,player,yaw,width,length)){
                 if(copy==null)copy=town.copy();
-                if(PedestrianImpactLife.hitPlayer(copy,state,speed))
+                if(PedestrianImpactLife.hitPlayer(copy,state,speed)){
+                    var patient=RebirthLife.child(copy);
+                    if(patient!=null&&patient.alive){patient.place=map.nearest(player);patient.destination=patient.place;patient.travelRemaining=0;NpcTransportLife.rememberDisplaced(copy,patient,state,player.x(),player.z());PedestrianEmergencyLife.request(copy,state,patient);}
                     truth.add(new TownLife.Event(state.day,state.minute,car.id(),map.nearest(player),TownLife.publicSpace(map.nearest(player)),"A pedestrian was injured in a traffic accident."));
+                }
             }
             for(var actor:view.residents()){
                 if("FALLEN".equals(actor.pose()))continue;
