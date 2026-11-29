@@ -3,6 +3,7 @@ extends Node3D
 var steering: Node3D
 var speed_display: Label3D
 var gear_display: Label3D
+var signal_display: Label3D
 var materials: Dictionary={}
 
 func _box(at: Vector3,size: Vector3,color: Color) -> MeshInstance3D:
@@ -70,13 +71,28 @@ func _ready() -> void:
     spoke.reparent(steering,false)
     var hub:=_box(Vector3.ZERO,Vector3(0.12,0.085,0.055),trim)
     hub.reparent(steering,false)
+    signal_display=Label3D.new()
+    signal_display.position=Vector3(-0.33,1.055,-0.52)
+    signal_display.font_size=26
+    signal_display.pixel_size=0.0015
+    signal_display.outline_size=0
+    signal_display.modulate=Color("#b6e7cf")
+    add_child(signal_display)
     update_instruments(0,0,1)
+    update_signals(false,0,100)
 
 func update_instruments(speed_kmh: float,turn: float,delta: float) -> void:
     if not is_instance_valid(steering):return
     steering.rotation.z=lerpf(steering.rotation.z,-turn*0.75,minf(delta*8.0,1.0))
     speed_display.text="%02d km/h" % roundi(absf(speed_kmh))
     gear_display.text="R" if speed_kmh<-0.1 else ("N" if absf(speed_kmh)<0.1 else "D%d" % gear_for_speed(speed_kmh))
+
+func update_signals(lights: bool,indicator: int,condition: int) -> void:
+    if not is_instance_valid(signal_display):return
+    var blink: bool=int(Time.get_ticks_msec()/400.0)%2==0
+    var indicators: String=("←" if indicator==-1 or indicator==2 else "")+(" →" if indicator==1 or indicator==2 else "")
+    signal_display.text=(indicators if blink else "")+("  LIGHT" if lights else "")+("  ENGINE!" if condition<35 else "")
+    signal_display.modulate=Color("#f5b04c") if condition<35 else Color("#b6e7cf")
 
 static func gear_for_speed(speed_kmh: float) -> int:
     return 1 if speed_kmh<15 else (2 if speed_kmh<30 else (3 if speed_kmh<48 else (4 if speed_kmh<65 else 5)))
