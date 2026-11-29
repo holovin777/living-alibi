@@ -337,7 +337,7 @@ final class GeoProjection {
             double x=Math.cos(phase)*5,z=Math.sin(phase)*4;
             String activity="OUTDOOR_RECREATION",pose="STAND";
             if(routine==1){x=8+(n%3)*1.6;z=-4+(n/3)*2.0;activity="OUTDOOR_EXERCISE";pose="EXERCISE";}
-            else if(routine==2){x=-7.5;z=-5+n*1.8;activity="OUTDOOR_REST";}
+            else if(routine==2){x=-7.5-(n/8)*1.8;z=-5+(n%8)*1.8;activity="OUTDOOR_REST";}
             result.add(new Actor(prisoner.id,center.x+x,center.z+z,activity,true,pose,phase,GameSession.workVisual(prisoner),GameSession.outfitVisual(prisoner),GameSession.appearanceStage(prisoner)));n++;
         }
         return List.copyOf(result);
