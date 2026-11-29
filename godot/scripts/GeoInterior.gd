@@ -124,6 +124,17 @@ func build(record: Dictionary) -> void:
             _box(Vector3(x,0.34,z+0.05),Vector3(0.55,0.12,0.52),Color("#72887a"))
             _box(Vector3(x,0.65,z+0.29),Vector3(0.55,0.52,0.10),Color("#72887a"))
             _box(Vector3(x,0.62,z-0.65),Vector3(0.34,0.03,0.24),Color("#ebe0c7"),false)
+    if kind=="CAFE":
+        _sign("BAR CENTRALE · 07:00–21:00 · F",Vector3(0,2.45,-6.65))
+        for x in [-5.7,5.7]:
+            for z in [1.1,4.3]:
+                _box(Vector3(x,0.74,z),Vector3(0.95,0.08,0.95),Color("#967453"))
+                _box(Vector3(x,0.36,z),Vector3(0.13,0.72,0.13),Color("#555c5d"))
+                for dz in [-0.72,0.72]:
+                    _box(Vector3(x,0.43,z+dz),Vector3(0.43,0.09,0.42),Color("#835e47"))
+                    _box(Vector3(x,0.20,z+dz),Vector3(0.10,0.40,0.10),Color("#555c5d"))
+        _box(Vector3(0,1.28,-5.8),Vector3(1.0,0.48,0.65),Color("#6e7e81"))
+        _box(Vector3(0,1.08,-5.42),Vector3(0.82,0.08,0.25),Color("#b8b9b3"),false)
     if kind=="OFFICE":_office()
     if kind=="WORKSHOP":_fire_station()
     for x in [-3.5,3.5]:
