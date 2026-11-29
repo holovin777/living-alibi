@@ -1740,6 +1740,7 @@ func _sync_parked_vehicle(node: Node3D,record,pos: Vector2,offset: Vector3) -> v
     var location:=Vector2(float(record["x"]),float(record["z"]))
     node.visible=pos.distance_to(location)<=110
     node.position=Vector3(location.x,0,location.y)+offset
+    node.rotation.y=float(record.get("heading",0))
     var id:=str(record.get("id",""))
     var kind: String="BUS" if id=="municipal-reserve-bus" else ("TRUCK" if id=="freight-reserve-truck" else ("SCOOTER" if id.ends_with("scooter") else ("MOTORCYCLE" if id.ends_with("motorcycle") else "CAR")))
     _vehicle_shape(node,"BICYCLE" if node==parked_bike else kind,node.visible and room.is_empty() and not driving)

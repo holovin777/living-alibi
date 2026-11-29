@@ -565,11 +565,24 @@ final class GeoProjection {
     }
     ParkedBus parkedBus(TownLife.Town t,Point player){return reserveVehicle(t,player,TownLife.Place.STAZIONE,"municipal-reserve-bus");}
     ParkedBus parkedTruck(TownLife.Town t,Point player){return reserveVehicle(t,player,TownLife.Place.WORKSHOP,"freight-reserve-truck");}
-    ParkedBus parkedScooter(TownLife.Town t,Point player){return reserveVehicle(t,player,TownLife.Place.MARKET,"municipal-scooter");}
-    ParkedBus parkedMotorcycle(TownLife.Town t,Point player){return reserveVehicle(t,player,TownLife.Place.PARK,"municipal-motorcycle");}
+    ParkedBus parkedScooter(TownLife.Town t,Point player){return parkedReserveLight(t,player,"scooter");}
+    ParkedBus parkedMotorcycle(TownLife.Town t,Point player){return parkedReserveLight(t,player,"motorcycle");}
+    private ParkedBus parkedReserveLight(TownLife.Town t,Point player,String kind){
+        if(VehicleTheftLife.active(t))return null;
+        String id="municipal-"+kind;
+        var pose=VehicleTheftLife.reserveLightPose(t,kind);
+        if(pose==null)return reserveVehicle(t,player,VehicleTheftLife.reserveLightDistrict(t,kind),id);
+        if(new Point(pose.x(),pose.z()).distance(player)>110)return null;
+        return new ParkedBus(id,pose.x(),pose.z(),pose.heading(),VehicleRegistrationLife.reserve(id));
+    }
     ParkedBus ownedLight(TownLife.Town t,Point player,String kind){
         var district=LightMotorLife.parked(t,kind);
         if(district==null)return null;
+        var exact=LightMotorLife.pose(t,kind);
+        if(exact!=null){
+            if(new Point(exact.x(),exact.z()).distance(player)>110)return null;
+            return new ParkedBus("owned-"+kind,exact.x(),exact.z(),exact.heading(),VehicleRegistrationLife.personal(t,kind));
+        }
         var at=point(district);
         if(at.distance(player)>110)return null;
         double offset=kind.equals("scooter")?-4.0:5.0;

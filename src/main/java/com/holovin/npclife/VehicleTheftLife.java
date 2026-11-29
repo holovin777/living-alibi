@@ -14,6 +14,18 @@ final class VehicleTheftLife {
     static int capacity(String kind){return switch(kind){case "truck" -> 16;case "scooter" -> 6;case "motorcycle" -> 9;default -> 12;};}
     static String lightKind(TownLife.Town t){return !active(t)?"":switch(get(t,"light-kind")){case 1 -> "scooter";case 2 -> "motorcycle";default -> "";};}
     static boolean reserveInCustody(TownLife.Town t,String kind){return switch(kind){case "bus" -> bus(t);case "truck" -> truck(t);default -> kind.equals(lightKind(t));};}
+    static TownLife.Place reserveLightDistrict(TownLife.Town t,String kind){
+        LightMotorLife.validate(kind);
+        int n=t.industryStocks.getOrDefault("reserve:"+kind+":pose-district",0);
+        return n>0&&n<=TownLife.Place.values().length?TownLife.Place.values()[n-1]:kind.equals("scooter")?TownLife.Place.MARKET:TownLife.Place.PARK;
+    }
+    static VehicleParkingLife.Pose reserveLightPose(TownLife.Town t,String kind){
+        return LightMotorLife.pose(t,"reserve:"+kind+":pose-",reserveLightDistrict(t,kind));
+    }
+    static void parkReserveLight(TownLife.Town t,String kind,TownLife.Place district,double x,double z,double heading){
+        LightMotorLife.validate(kind);
+        LightMotorLife.writePose(t,"reserve:"+kind+":pose-",district,x,z,heading);
+    }
     static int reserveFuel(TownLife.Town t,String kind){return t.industryStocks.getOrDefault("reserve:"+kind+":fuel",capacity(kind));}
     static int reserveCondition(TownLife.Town t,String kind){return t.industryStocks.getOrDefault("reserve:"+kind+":condition",90);}
     static boolean owner(TownLife.Citizen c){
@@ -80,7 +92,7 @@ final class VehicleTheftLife {
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
         boolean scooter=kind.equals("scooter");
         if(!scooter&&!kind.equals("motorcycle"))throw new IllegalArgumentException("Unknown reserve vehicle.");
-        var depot=scooter?TownLife.Place.MARKET:TownLife.Place.PARK;
+        var depot=reserveLightDistrict(t,kind);
         if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t)))||t.player.place!=depot||reserveFuel(t,kind)<1||reserveCondition(t,kind)<3)
             throw new IllegalArgumentException("Reserve two-wheeler unavailable.");
         set(t,"active",1);set(t,"bus",0);set(t,"truck",0);set(t,"light-kind",scooter?1:2);set(t,"owner",0);

@@ -28,9 +28,10 @@ public final class GeoController {
         session.geoConversation(conversation,x,z);
         long now=System.nanoTime();int minutes=(int)Math.min(3,(now-lastTick)/5_000_000_000L);
         if(minutes>0){lastTick=now;session.geoTick(minutes);}
+        long afterTick=System.nanoTime();
         var view=session.geoNearby(map,x,z);
         long duration=(System.nanoTime()-started)/1_000_000L;
-        if(duration>1500)System.getLogger(GeoController.class.getName()).log(System.Logger.Level.WARNING,"Slow nearby update: "+duration+" ms, population="+view.population());
+        if(duration>1500)System.getLogger(GeoController.class.getName()).log(System.Logger.Level.WARNING,"Slow nearby update: "+duration+" ms, tick="+(afterTick-started)/1_000_000L+" ms, projection="+(System.nanoTime()-afterTick)/1_000_000L+" ms, population="+view.population());
         return view;
     }
     // Preserve the direct Java entry point used by older fixtures.

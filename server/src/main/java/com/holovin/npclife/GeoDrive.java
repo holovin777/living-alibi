@@ -77,8 +77,10 @@ final class GeoDrive {
     }
     Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit,List<Obstacle> obstacles){
         buildingImpact=false;vehicleImpact=false;waitingForSignal=false;impactSpeed=0;
-        if(elapsed>1.5){speed=0;lateralSpeed=0;yawRate=0;return new Motion(0,0);}
-        double duration=Math.max(0,Math.min(.35,elapsed));
+        // Ordinary server stalls must not repeatedly reset momentum. A truly
+        // abandoned input still stops the vehicle; never integrate the full delay.
+        if(elapsed>=5.0){speed=0;lateralSpeed=0;yawRate=0;return new Motion(0,0);}
+        double duration=Math.max(0,Math.min(.50,elapsed));
         int steps=Math.max(1,(int)Math.ceil(duration*120));
         double dt=duration/steps,requested=0,traveled=0;
         boolean handbrake=command.equals("handbrake");

@@ -16,7 +16,32 @@ final class LightMotorLife {
         int p=get(t,kind,"parked");
         return p>0&&p<=TownLife.Place.values().length?TownLife.Place.values()[p-1]:null;
     }
-    static void park(TownLife.Town t,String kind,TownLife.Place p){set(t,kind,"parked",p==null?0:p.ordinal()+1);}
+    static void park(TownLife.Town t,String kind,TownLife.Place p){
+        if(parked(t,kind)!=p)t.industryStocks.remove(key(t,kind,"pose-district"));
+        set(t,kind,"parked",p==null?0:p.ordinal()+1);
+    }
+    static void savePose(TownLife.Town t,String kind,TownLife.Place p,double x,double z,double heading){
+        park(t,kind,p);
+        writePose(t,key(t,kind,"pose-"),p,x,z,heading);
+    }
+    static void writePose(TownLife.Town t,String prefix,TownLife.Place p,double x,double z,double heading){
+        if(p==null||!Double.isFinite(x)||!Double.isFinite(z)||!Double.isFinite(heading)||Math.abs(x)>100000||Math.abs(z)>100000)return;
+        t.industryStocks.put(prefix+"district",p.ordinal()+1);
+        t.industryStocks.put(prefix+"x",(int)Math.round(x*1000)+1_000_000_000);
+        t.industryStocks.put(prefix+"z",(int)Math.round(z*1000)+1_000_000_000);
+        t.industryStocks.put(prefix+"heading",(int)Math.round(Math.atan2(Math.sin(heading),Math.cos(heading))*10000)+40000);
+    }
+    static VehicleParkingLife.Pose pose(TownLife.Town t,String kind){
+        var district=parked(t,kind);
+        // Existing saves use individual field keys, so keep the prefix exactly compatible.
+        return pose(t,key(t,kind,"pose-"),district);
+    }
+    static VehicleParkingLife.Pose pose(TownLife.Town t,String prefix,TownLife.Place district){
+        if(district==null||t.industryStocks.getOrDefault(prefix+"district",0)!=district.ordinal()+1)return null;
+        return new VehicleParkingLife.Pose((t.industryStocks.getOrDefault(prefix+"x",1_000_000_000)-1_000_000_000)/1000.0,
+            (t.industryStocks.getOrDefault(prefix+"z",1_000_000_000)-1_000_000_000)/1000.0,
+            (t.industryStocks.getOrDefault(prefix+"heading",40000)-40000)/10000.0);
+    }
     static void present(TownLife.Town t,String kind){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
         if(parked(t,kind)!=t.player.place)throw new IllegalArgumentException("Return to your own parked vehicle.");

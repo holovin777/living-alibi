@@ -5,6 +5,18 @@ import java.nio.file.*;
 import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoDriveTest {
+    @org.junit.jupiter.api.Test void lightParkingKeepsExactSignedCoordinates(){
+        var t=TownLife.create(new WorldState());
+        LightMotorLife.savePose(t,"scooter",TownLife.Place.PARK,-31.5,80.25,-1.2);
+        assertEquals(-31.5,LightMotorLife.pose(t,"scooter").x(),.001);
+        assertEquals(80.25,LightMotorLife.pose(t,"scooter").z(),.001);
+        assertEquals(-1.2,LightMotorLife.pose(t,"scooter").heading(),.001);
+        LightMotorLife.park(t,"scooter",TownLife.Place.WORKSHOP);
+        assertNull(LightMotorLife.pose(t,"scooter"));
+        VehicleTheftLife.parkReserveLight(t,"scooter",TownLife.Place.PARK,42,-15,.5);
+        assertEquals(TownLife.Place.PARK,VehicleTheftLife.reserveLightDistrict(t,"scooter"));
+        assertEquals(-15,VehicleTheftLife.reserveLightPose(t,"scooter").z(),.001);
+    }
     @TempDir Path dir;
     @Test void heavyVehiclesReverseMoreSlowlyAndTurnLessSharply(){
         var space=new GeoFreeSpace();
