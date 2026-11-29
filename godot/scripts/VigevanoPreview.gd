@@ -1155,14 +1155,14 @@ func _drive_frame(delta: float) -> void:
         if is_instance_valid(rider_speed):rider_speed.text="%02d km/h" % roundi(drive_speed)
     _stream()
     drive_timer+=delta
-    if drive_timer>=0.22:
+    if drive_timer>=0.20:
         drive_timer=0
         var braking:=Input.is_physical_key_pressed(KEY_SPACE)
         var reversing:=Input.is_physical_key_pressed(KEY_S)
         var handbrake:=Input.is_physical_key_pressed(KEY_SHIFT)
         var accelerating:=Input.is_physical_key_pressed(KEY_W)
         if not residents.action_pending and (accelerating or braking or reversing or handbrake or absf(server_drive_speed)>0.01 or requested_turn!=0):
-            var turn:=0
+            var turn:=requested_turn
             if Input.is_physical_key_pressed(KEY_A):turn=-1
             elif Input.is_physical_key_pressed(KEY_D):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))
@@ -1173,6 +1173,8 @@ func _drive_frame(delta: float) -> void:
 func _sync_civilian(record,pos: Vector2) -> void:
     if not record is Dictionary:
         civilian_car.hide()
+        var collider:=civilian_car.get_node_or_null("VehicleCollider") as StaticBody3D
+        if collider!=null:collider.collision_layer=0
         return
     var id:=str(record.get("id",""))
     if id!=civilian_id:
@@ -1240,7 +1242,7 @@ func _vehicle_shape(car: Node3D,kind: String,active: bool=true) -> void:
         var shape_node:=CollisionShape3D.new()
         var shape:=BoxShape3D.new()
         var large:=kind in ["BUS","TRUCK","FIRE"]
-        var light:=kind in ["SCOOTER","MOTORCYCLE"]
+        var light:=kind in ["SCOOTER","MOTORCYCLE","BICYCLE"]
         shape.size=Vector3(2.35,2.5,7.2) if large else (Vector3(0.75,1.1,1.8) if light else Vector3(1.7,1.35,3.7))
         shape_node.shape=shape
         shape_node.position.y=shape.size.y*0.5+0.08
@@ -1353,7 +1355,7 @@ func _sync_parked_vehicle(node: Node3D,record,pos: Vector2,offset: Vector3) -> v
     node.position=Vector3(location.x,0,location.y)+offset
     var id:=str(record.get("id",""))
     var kind: String="BUS" if id=="municipal-reserve-bus" else ("TRUCK" if id=="freight-reserve-truck" else ("SCOOTER" if id.ends_with("scooter") else ("MOTORCYCLE" if id.ends_with("motorcycle") else "CAR")))
-    _vehicle_shape(node,kind,node.visible and room.is_empty() and not driving)
+    _vehicle_shape(node,"BICYCLE" if node==parked_bike else kind,node.visible and room.is_empty() and not driving)
     if node.visible:traffic.set_plate(node,str(record.get("plate","")),kind)
 
 func _close_phone() -> void:
