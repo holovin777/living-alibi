@@ -15,6 +15,16 @@ func _check() -> void:
     hud.refresh({"thirst":0},"Police custody / Custodia","","",true)
     if hud.names["thirst"].text!="Idratazione" or hud.title_label.text!="Custodia" or lang.custody_action("custody-water","")!="Bevi · 2 min":
         push_error("Italian HUD and custody localization failed");quit(1);return
+    if not lang.yard_hint("PRISON",[{"id":"custody-yard-enter"}],540).contains("E: esci"):
+        push_error("Open yard hint missing");quit(1);return
+    if not lang.yard_hint("PRISON",[{"id":"custody-yard-wait"}],720).contains("15:00"):
+        push_error("Afternoon recreation hint missing");quit(1);return
+    if not lang.yard_hint("PRISON",[{"id":"custody-yard-wait"}],1020).contains("09:00"):
+        push_error("Next morning recreation hint missing");quit(1);return
+    if not lang.yard_hint("DETAINED",[],540).contains("non disponibile"):
+        push_error("Detention must not advertise yard access");quit(1);return
+    if not lang.yard_hint("PRISON",[{"id":"custody-yard-return"}],540).contains("torna in cella"):
+        push_error("Yard exit hint missing");quit(1);return
     lang.Settings.select_locale("en",false)
     var chat=preload("res://scripts/GeoDialogue.gd").new()
     root.add_child(chat)
