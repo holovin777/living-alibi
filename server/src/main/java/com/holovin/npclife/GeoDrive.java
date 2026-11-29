@@ -4,7 +4,11 @@ import java.util.*;
 
 /** Server-authoritative free driving with a legacy road-graph mode for route tests. */
 final class GeoDrive {
-    record Pose(boolean active,boolean stolen,double x,double z,double heading,int fuel,int condition,double speedKmh,int speedLimitKmh,String vehicleKind,String message){}
+    record Pose(boolean active,boolean stolen,double x,double z,double heading,int fuel,int condition,double speedKmh,int speedLimitKmh,String vehicleKind,String message,double steering,double roll,double pitch){
+        Pose(boolean active,boolean stolen,double x,double z,double heading,int fuel,int condition,double speedKmh,int speedLimitKmh,String vehicleKind,String message){
+            this(active,stolen,x,z,heading,fuel,condition,speedKmh,speedLimitKmh,vehicleKind,message,0,0,0);
+        }
+    }
     final boolean stolen;
     final boolean bus;
     final boolean truck;
@@ -65,8 +69,8 @@ final class GeoDrive {
             updateSteering(turn,dt);
             double oldSpeed=speed;
             double throttle=command.equals("step")?1:0;
-            double target=command.equals("reverse")&&speed<=.08?-4.5:throttle>0&&speed>=-.08?limit:0;
-            double rate=handbrake?4.8:command.equals("brake")||command.equals("reverse")&&speed>.08||throttle>0&&speed<-.08?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
+            double target=command.equals("reverse")&&speed<=0?-4.5:throttle>0&&speed>=0?limit:0;
+            double rate=handbrake?4.8:command.equals("brake")||command.equals("reverse")&&speed>0||throttle>0&&speed<0?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
             speed+=Math.copySign(Math.min(Math.abs(target-speed),rate*dt),target-speed);
             double angle=Math.toRadians(37)/(1+Math.pow(Math.abs(speed)/15,2))*steering;
             double targetYaw=-speed*Math.tan(angle)/wheelbase;
