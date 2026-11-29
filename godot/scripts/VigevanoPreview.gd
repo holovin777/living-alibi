@@ -56,6 +56,7 @@ var route_status := ""
 var street_timer := 0.0
 var street_name := ""
 var movement_notice := ""
+var movement_block_logged := ""
 var blocked_seconds:=0.0
 const Movement=preload("res://scripts/GeoMovement.gd")
 var route_destination := Vector2.ZERO
@@ -855,6 +856,11 @@ func _physics_process(delta: float) -> void:
             head.rotation.z=0.0
         return
     movement_notice="Menu open / Menu aperto · Esc" if game_menu.visible else Movement.block_reason(city_map.visible,chat.visible,actions_panel.visible,phone_panel.visible,shared_mode,residents.has_snapshot,residents.world,str(room.get("id","")))
+    if movement_notice!=movement_block_logged:
+        if not movement_notice.is_empty():
+            print("Walk blocked: ",movement_notice," phase=",life.get("phase","")," activity=",life.get("activity","")," canWalk=",life.get("canWalk",false)," health=",residents.world.get("health","?")," emergency=",residents.world.get("pedestrianEmergencyStatus","NONE"))
+        elif not movement_block_logged.is_empty():print("Walk unblocked")
+        movement_block_logged=movement_notice
     if not movement_notice.is_empty():
         walker.velocity.x=0
         walker.velocity.z=0
@@ -881,6 +887,9 @@ func _physics_process(delta: float) -> void:
     var speed := 2.0 if in_cell else (7.0 if cycling else (5.8 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.0))
     if linked:
         speed*=0.72 if age<13 else (0.88 if age<18 else 1.0)
+        # Injured but conscious players retain control; health reduces speed.
+        var health:=float(residents.world.get("health",100.0))
+        speed*=lerpf(0.5,1.0,clampf(health/60.0,0.0,1.0))
         if room.is_empty():
             var district: Dictionary=residents.world.get("playerDistrict",{})
             if not district.is_empty():
