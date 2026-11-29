@@ -83,6 +83,7 @@ public final class GameSession implements AutoCloseable {
             changed=true;
         }
         changed=PoliceLife.establish(town,state,population)||changed;
+        changed=VenueLife.migrate(town,state)||changed;
         changed=StaffingLife.establish(town,state,population,firstNew)||changed;
         changed=FactoryNetworkLife.ensure(town)||changed;
         if(population>=24&&!NpcTransportLife.enabled(town)){town.industryStocks.put(NpcTransportLife.ENABLED,1);changed=true;}
@@ -147,6 +148,7 @@ public final class GameSession implements AutoCloseable {
         if(PoliceLife.officer(c)||PoliceLife.detective(c))return "";
         if(PostalLife.postalWorker(c))return "MAIL_BAG";
         return switch(c.place){
+            case PIZZERIA -> "PIZZA";case GELATERIA -> "GELATO";case BARBERSHOP -> "BARBER";case PHARMACY -> "PHARMACY";case RESTAURANT -> "COFFEE";case SUPERMARKET -> "CRATE";case HOTEL -> "PAPERS";
             case CENTRO -> role.equals("Pizzaiolo")?"PIZZA":role.equals("Gelataio")?"GELATO":role.equals("Barber")?"BARBER":"";
             case BAKERY -> role.equals("Baker")?"BREAD":"";
             case CAFE -> role.equals("Barista")?"COFFEE":"";
@@ -186,6 +188,7 @@ public final class GameSession implements AutoCloseable {
         if(PoliceLife.detective(c))return "DETECTIVE";
         if(PostalLife.postalWorker(c))return "POSTAL";
         return switch(c.place){
+            case PIZZERIA,RESTAURANT -> "BAKER_APRON";case GELATERIA -> "CAFE_APRON";case PHARMACY -> "DOCTOR_COAT";
             case CENTRO -> role.equals("Pizzaiolo")?"BAKER_APRON":role.equals("Gelataio")?"CAFE_APRON":"";
             case BAKERY -> role.equals("Baker")?"BAKER_APRON":"";
             case CAFE -> role.equals("Barista")?"CAFE_APRON":"";
@@ -1022,6 +1025,9 @@ public final class GameSession implements AutoCloseable {
             boolean encounter=interior==null&&GeoLocalActions.encounter(copy,state,view.residents(),new GeoProjection.Point(x,z));
             String message=GeoLocalActions.perform(copy,state,action,room,home,close,encounter);
             int duration=0;
+            if(action.startsWith("local-venue-")&&!persistentWorld){
+                duration=VenueLife.offers(room).stream().filter(o->action.equals("local-venue-"+o.id())).mapToInt(VenueLife.Offer::minutes).findFirst().orElse(0);
+            }
             if(action.startsWith("local-tattoo-")&&!persistentWorld){
                 duration=JusticeLife.confined(copy)?JusticeLife.waitDuration(copy,state,20):30;
             }
