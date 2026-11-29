@@ -16,6 +16,20 @@ final class PopulationLife {
         int duration=c.age>=65?480:450;
         return Math.floorMod(minute-start,1440)<duration;
     }
+    static TownLife.Place daytimeOuting(TownLife.Citizen c,int day,int minute){
+        if(c.age<18||c.health<50||c.fatigue>=75||c.sociability<30)return null;
+        int slot=Math.floorMod(c.personalSeed+day*31L,6);
+        int start=540+slot*60;
+        if(minute<start||minute>=start+90)return null;
+        int choice=Math.floorMod(c.personalSeed/13+day,5);
+        return switch(choice){
+            case 0->TownLife.Place.CAFE;
+            case 1->TownLife.Place.CENTRO;
+            case 2->TownLife.Place.PARK;
+            case 3->TownLife.Place.GIARDINI;
+            default->CityExpansionLife.leisure(c,day);
+        };
+    }
     static TownLife.Place eveningOuting(TownLife.Citizen c,int day,int minute){
         if(c.age<18||c.age>=75||sleepWindow(c,minute)||c.fatigue>=75||c.health<50)return null;
         int preference=Math.floorMod(c.personalSeed+day*37L,10);
@@ -149,6 +163,7 @@ final class PopulationLife {
             int choice=Math.floorMod(c.personalSeed,3);
             desired=choice==0?TownLife.Place.PARK:choice==1?TownLife.Place.LIBRARY:TownLife.Place.CAFE;
         }
+        else if(!RebirthLife.linkedAdult(town,c)&&daytimeOuting(c,clock.day,minute)!=null)desired=daytimeOuting(c,clock.day,minute);
         else if(minute>=960 && minute<1200) {
             // The same resident favors a location consistently for a given day.
             // Unlit parks lose visitors at dusk; they choose a covered cafe.
