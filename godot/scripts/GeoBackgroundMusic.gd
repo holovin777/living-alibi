@@ -15,7 +15,7 @@ func _ready() -> void:
         var t: float=float(i)/rate
         var b: int=int(t/beat)
         var f: float=fmod(t,beat)/beat
-        var chord: Array=chords[mini(3,b/8)]
+        var chord: Array=chords[mini(3,int(b/8.0))]
         var env: float=sin(PI*f)*exp(-f*1.8)
         var tone: float=sin(TAU*float(frequencies[int(melody[b])])*t)*env*0.10
         var chord_env: float=sin(PI*fmod(t,beat*8.0)/(beat*8.0))
