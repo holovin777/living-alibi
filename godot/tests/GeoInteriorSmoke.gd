@@ -25,6 +25,20 @@ func _check() -> void:
                     push_error("Home fixture unreachable: "+fixture);quit(1);return
             if Room.action_fixture("rebirth-home-tap")!="tap" or Room.action_fixture("local-grocery-cook-soup")!="meal" or Room.action_fixture("rebirth-home-exit")!="exit":
                 push_error("Home action routing missing");quit(1);return
+            room.set_fridge_open(true)
+            room._process(.6)
+            if room.fridge_door.rotation.y<.9:
+                push_error("Fridge did not open");quit(1);return
+            room.set_fridge_open(false)
+            room._process(.6)
+            if absf(room.fridge_door.rotation.y)>.01:
+                push_error("Fridge did not close");quit(1);return
+            room.animate_home_action("meal")
+            if not room.stove_glow.visible:
+                push_error("Stove did not activate");quit(1);return
+            room._process(7.0)
+            if room.stove_glow.visible:
+                push_error("Stove stayed active");quit(1);return
             room.animate_home_action("tap")
             if not room.tap_stream.visible:
                 push_error("Tap effect missing");quit(1);return

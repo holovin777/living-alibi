@@ -10,6 +10,25 @@ var tap_stream: MeshInstance3D
 var shower_stream: CPUParticles3D
 var tv_screen: MeshInstance3D
 var appliance_timer: float=0.0
+var fridge_door: Node3D
+var fridge_open: bool=false
+var stove_glow: MeshInstance3D
+var washer_drum: Node3D
+var cooking_timer: float=0.0
+var laundry_timer: float=0.0
+
+func set_fridge_open(open: bool) -> void:
+    fridge_open=open
+
+func _fixture_mesh(parent: Node3D,at: Vector3,dimensions: Vector3,color: Color) -> MeshInstance3D:
+    var node:=MeshInstance3D.new()
+    var mesh:=BoxMesh.new()
+    mesh.size=dimensions
+    node.mesh=mesh
+    node.material_override=_mat(color)
+    node.position=at
+    parent.add_child(node)
+    return node
 const HOME_POINTS={
     "tap":Vector2(2.2,-4.9), "meal":Vector2(4.4,-4.9),
     "fridge":Vector2(6.0,-4.6), "rest":Vector2(-3.35,-5.2),
@@ -55,9 +74,22 @@ func animate_home_action(id: String) -> void:
     elif id=="tv":
         tv_screen.show()
         appliance_timer=8.0
+    elif id in ["meal","microwave"] or id.begins_with("local-grocery-cook-"):
+        stove_glow.show()
+        cooking_timer=6.0
+    elif id=="laundry":
+        laundry_timer=8.0
 
 func _process(delta: float) -> void:
     if is_instance_valid(water_label):water_label.text=Lang.choose("WATER","ACQUA")
+    if is_instance_valid(fridge_door):
+        fridge_door.rotation.y=move_toward(fridge_door.rotation.y,1.45 if fridge_open else 0.0,delta*3.0)
+    if cooking_timer>0.0:
+        cooking_timer=maxf(0.0,cooking_timer-delta)
+        if cooking_timer<=0.0:stove_glow.hide()
+    if laundry_timer>0.0:
+        laundry_timer=maxf(0.0,laundry_timer-delta)
+        washer_drum.rotation.x+=delta*8.0
     if appliance_timer<=0.0:return
     appliance_timer=maxf(0.0,appliance_timer-delta)
     if appliance_timer<=0.0:
@@ -428,11 +460,41 @@ func _home() -> void:
     kitchen_tap.add_child(tap_stream)
     tap_stream.hide()
     _box(Vector3(4.4,1.11,-6.1),Vector3(0.85,0.05,0.55),Color("#343739"),false)
-    _box(Vector3(6.15,1.0,-5.9),Vector3(0.9,2.0,0.95),linen)
-    _box(Vector3(6.15,1.44,-5.39),Vector3(0.85,1.08,0.08),Color("#e7e8e5"),false)
-    _box(Vector3(6.15,0.46,-5.39),Vector3(0.85,0.83,0.08),Color("#d7dbdc"),false)
-    for y in [0.70,1.22]:
-        _box(Vector3(5.85,y,-5.29),Vector3(0.06,0.23,0.12),Color("#666e73"),false)
+    stove_glow=MeshInstance3D.new()
+    var burner:=CylinderMesh.new()
+    burner.top_radius=.12
+    burner.bottom_radius=.12
+    burner.height=.015
+    stove_glow.mesh=burner
+    var hot:=StandardMaterial3D.new()
+    hot.albedo_color=Color("#ff682e")
+    hot.emission_enabled=true
+    hot.emission=Color("#ff682e")
+    stove_glow.material_override=hot
+    stove_glow.position=Vector3(4.4,1.15,-6.1)
+    add_child(stove_glow)
+    stove_glow.hide()
+    # Hollow cabinet with shelves, a stationary collision envelope and hinged doors.
+    _box(Vector3(6.15,1.0,-6.32),Vector3(.9,2,.11),linen)
+    for x in [5.75,6.55]:
+        _box(Vector3(x,1.0,-5.9),Vector3(.1,2,.84),linen)
+    for y in [.08,.55,1.05,1.53,1.96]:
+        _box(Vector3(6.15,y,-5.9),Vector3(.8,.075,.84),Color("#e7e8e5"),false)
+    var fridge_body:=StaticBody3D.new()
+    var fridge_shape:=CollisionShape3D.new()
+    var fridge_bounds:=BoxShape3D.new()
+    fridge_bounds.size=Vector3(.9,2,.95)
+    fridge_shape.shape=fridge_bounds
+    fridge_body.position=Vector3(6.15,1,-5.9)
+    fridge_body.add_child(fridge_shape)
+    add_child(fridge_body)
+    fridge_door=Node3D.new()
+    fridge_door.position=Vector3(6.57,0,-5.39)
+    add_child(fridge_door)
+    _fixture_mesh(fridge_door,Vector3(-.42,1.44,0),Vector3(.85,1.08,.08),Color("#e7e8e5"))
+    _fixture_mesh(fridge_door,Vector3(-.42,.46,0),Vector3(.85,.83,.08),Color("#d7dbdc"))
+    for y in [.70,1.22]:
+        _fixture_mesh(fridge_door,Vector3(-.72,y,.1),Vector3(.06,.23,.12),Color("#666e73"))
     # Living room and dining table.
     _box(Vector3(-5.6,0.40,4.8),Vector3(1.5,0.8,2.6),Color("#788a7c"))
     _box(Vector3(-6.12,1.03,4.8),Vector3(0.38,0.85,2.6),Color("#788a7c"))
@@ -489,6 +551,13 @@ func _home() -> void:
     washer_window.position=Vector3(1.85,.43,4.5)
     washer_window.material_override=_mat(Color("#445b69"))
     add_child(washer_window)
+    washer_drum=Node3D.new()
+    washer_drum.position=Vector3(1.81,.43,4.5)
+    add_child(washer_drum)
+    for i in range(3):
+        var angle:=TAU*float(i)/3.0
+        var spoke:=_fixture_mesh(washer_drum,Vector3(0,sin(angle)*.10,cos(angle)*.10),Vector3(.025,.055,.085),Color("#a6bdc6"))
+        spoke.rotation.x=-angle
     for x in [-3.5,3.5]:
         var light:=OmniLight3D.new()
         light.position=Vector3(x,2.95,0)

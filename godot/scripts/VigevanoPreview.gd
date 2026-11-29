@@ -137,6 +137,8 @@ var background_music
 var impact_overlay: ColorRect
 const InteriorScene=preload("res://scripts/GeoInterior.gd")
 var interior_node: Node3D
+var home_hands: Node3D
+var fridge_panel_open: bool=false
 var room: Dictionary={}
 var room_exit:=Vector2.ZERO
 var safe_spawn_pending:=false
@@ -413,6 +415,8 @@ func _ready() -> void:
     var camera := Camera3D.new()
     camera.far=500
     head.add_child(camera)
+    home_hands=preload("res://scripts/GeoHomeHands.gd").new()
+    camera.add_child(home_hands)
     body_view=preload("res://scripts/GeoBodyView.gd").new()
     camera.add_child(body_view)
     body_view.hide()
@@ -722,6 +726,11 @@ func _pedestrian_hit() -> void:
 
 func _physics_process(delta: float) -> void:
     if not ready_to_walk:return
+    if fridge_panel_open and (not actions_panel.visible or str(room.get("id",""))!="HOME"):
+        fridge_panel_open=false
+        if is_instance_valid(interior_node):interior_node.set_fridge_open(false)
+    if is_instance_valid(home_hands) and (str(room.get("id",""))!="HOME" or driving or game_menu.visible or chat.visible or phone_panel.visible or city_map.visible):
+        home_hands.cancel()
     if safe_spawn_pending:
         safe_spawn_pending=false
         _resolve_street_spawn()
@@ -1752,10 +1761,14 @@ func _open_groceries() -> void:
     heading.add_theme_font_size_override("font_size",20)
     action_list.add_child(heading)
     var home: bool=str(room.get("id",""))=="HOME" and InteriorScene.home_fixture(Vector2(walker.position.x,walker.position.z)-room_exit)=="fridge"
+    if home and is_instance_valid(interior_node):
+        heading.text=GeoLang.choose("Fridge","Frigorifero")
+        fridge_panel_open=true
+        interior_node.set_fridge_open(true)
     _grocery_contents(home)
     for action in residents.world.get("actions",[]):
         var id:=str(action.get("id",""))
-        if home and InteriorScene.action_fixture(id)=="fridge":
+        if home and InteriorScene.action_fixture(id)=="fridge" and id!="rebirth-home-drink":
             _add_custody_button(id,str(action.get("label",id)))
         if home and id=="rebirth-home-drink":
             _add_custody_button(id,GeoLang.choose("Drink stored water","Bevi acqua dalle scorte"))
@@ -2222,6 +2235,7 @@ func _open_fixture_actions(fixture: String) -> void:
 func _home_action_completed(id: String) -> void:
     if str(room.get("id",""))=="HOME" and is_instance_valid(interior_node):
         interior_node.animate_home_action(id)
+        if is_instance_valid(home_hands):home_hands.play_action(id)
 
 func _perform_action(id: String) -> void:
     actions_panel.hide()
@@ -2240,6 +2254,8 @@ func _change_interior(next_room: Dictionary) -> void:
         remove_child(interior_node)
         interior_node.queue_free()
         interior_node=null
+    fridge_panel_open=false
+    if is_instance_valid(home_hands):home_hands.cancel()
     var was_inside:=not room.is_empty()
     var was_confined:=str(room.get("id","")) in ["CUSTODY","PRISON_CELL","PRISON_YARD"]
     room=next_room

@@ -503,6 +503,8 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         push_warning("Geographic HTTP action %s: result=%d status=%d body_bytes=%d reason=%s" % [pending_action_label,result,code,body.size(),reason])
     if result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty() and pending_action_label.begins_with("action:rebirth-home-"):
         home_action_completed.emit(pending_action_label.trim_prefix("action:rebirth-home-"))
+    elif result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty() and pending_action_label.begins_with("action:local-grocery-cook-"):
+        home_action_completed.emit(pending_action_label.trim_prefix("action:"))
     awaiting_home_snapshot=pending_action_label.begins_with("action:rebirth-home-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
     pending_action_label=""
     if was_speech:
