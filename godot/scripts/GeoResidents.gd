@@ -70,6 +70,12 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var node: Node3D=record["node"]
         var goal: Vector3=record["goal"]
         var direction:=goal-node.position
+        if room.is_empty():
+            var offset:=Vector2(node.position.x,node.position.z)-pos
+            if offset.length()<0.85 and offset.length()>0.01:
+                var step:=offset.normalized()*(0.85-offset.length())*2.0
+                direction+=Vector3(step.x,0,step.y)
+                goal=node.position+direction
         var pose:=str(record.get("pose","STAND"))
         var left: Node3D=node.get_node("ArmL")
         var right: Node3D=node.get_node("ArmR")
@@ -187,6 +193,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         else:
             people[id]["goal"]=goal
             people[id]["talkable"]=bool(person.get("talkable",false))
+        people[id]["activity"]=str(person.get("activity",""))
         people[id]["pose"]=pose
         people[id]["heading"]=float(person.get("heading",0))
         _appearance(people[id],person)
@@ -265,16 +272,21 @@ func enter_district(pos: Vector2) -> void:
     var destination: Dictionary=world.get("nearestDistrict",{})
     _action("enter",{"destination":destination.get("id",""),"x":pos.x,"z":pos.y})
 
-func nearby_talker(pos: Vector2,available_only: bool=true) -> String:
-    var best:=TALK_RANGE
+func nearby_talker(pos: Vector2,available_only: bool=true,facing: Vector2=Vector2.ZERO) -> String:
+    var best:=INF
     var id:=""
     for key in people:
         var record: Dictionary=people[key]
         if available_only and not bool(record.get("talkable",false)):continue
         var node: Node3D=record["node"]
-        var distance:=pos.distance_to(Vector2(node.position.x,node.position.z))
-        if distance<=best:
-            best=distance
+        var offset:=Vector2(node.position.x,node.position.z)-pos
+        var distance:=offset.length()
+        if distance>TALK_RANGE:continue
+        var alignment:=facing.dot(offset.normalized()) if not facing.is_zero_approx() and distance>0.1 else 1.0
+        if alignment<0.25:continue
+        var score:=distance+(1.0-alignment)*3.0
+        if score<=best:
+            best=score
             id=str(key)
     return id
 
