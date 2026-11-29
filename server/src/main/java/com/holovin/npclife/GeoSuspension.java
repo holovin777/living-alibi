@@ -11,7 +11,7 @@ final class GeoSuspension {
             double side=i%2==0?-1:1,axle=i<2?1:-1;
             double rough=Math.sin(meters*3.4+i*1.7)*Math.min(.008,Math.abs(speed)*.00045);
             double flat=(tires&(1<<i))==0?0:-.035+Math.sin(meters*8)*Math.min(.025,Math.abs(speed)*.002);
-            double target=Math.max(-.11,Math.min(.11,axle*acceleration*.004-side*lateral*.006+rough+flat));
+            double target=Math.max(-.11,Math.min(.11,axle*acceleration*.004+side*lateral*.006+rough+flat));
             velocity[i]+=(spring*(target-displacement[i])-damping*velocity[i])*dt;
             displacement[i]=Math.max(-.14,Math.min(.14,displacement[i]+velocity[i]*dt));
         }
@@ -23,7 +23,7 @@ final class GeoSuspension {
     View view(){
         double left=(displacement[0]+displacement[2])*.5,right=(displacement[1]+displacement[3])*.5;
         double front=(displacement[0]+displacement[1])*.5,rear=(displacement[2]+displacement[3])*.5;
-        return new View((left+right)*.5,(right-left)/1.55,(rear-front)/2.65,displacement[0],displacement[1],displacement[2],displacement[3]);
+        return new View((left+right)*.5,(right-left)/1.55,(front-rear)/2.65,displacement[0],displacement[1],displacement[2],displacement[3]);
     }
     GeoSuspension copy(){
         var next=new GeoSuspension();
