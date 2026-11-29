@@ -26,6 +26,15 @@ func _check() -> void:
     cockpit.update_signals(false,0,100)
     if cockpit.windshield_cracks.visible:
         push_error("Repaired windshield still cracked");quit(1);return
+    fx.update_parts({"front":40,"tires":2})
+    if not fx.damage_meshes["front"].visible or fx.damage_meshes["rear"].visible or not fx.tire_meshes[1].visible:
+        push_error("Independent damage markers missing");quit(1);return
+    cockpit.update_parts({"tires":2,"glass":20})
+    if not cockpit.tire_display.text.contains("FR") or not cockpit.windshield_cracks.visible:
+        push_error("Component warning missing");quit(1);return
+    fx.update_parts({})
+    if fx.damage_meshes["front"].visible or fx.tire_meshes[1].visible:
+        push_error("Repair did not clear component markers");quit(1);return
     var sound: AudioStreamWAV=fx._horn_sound()
     if sound.data.size()!=11200:
         push_error("Horn audio missing");quit(1);return
