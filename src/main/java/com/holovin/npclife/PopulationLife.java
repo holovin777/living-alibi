@@ -163,6 +163,7 @@ final class PopulationLife {
             int choice=Math.floorMod(c.personalSeed,3);
             desired=choice==0?TownLife.Place.PARK:choice==1?TownLife.Place.LIBRARY:TownLife.Place.CAFE;
         }
+        else if(!RebirthLife.linkedAdult(town,c)&&VenueLife.outing(c,clock.day,minute)!=null)desired=VenueLife.outing(c,clock.day,minute);
         else if(!RebirthLife.linkedAdult(town,c)&&daytimeOuting(c,clock.day,minute)!=null)desired=daytimeOuting(c,clock.day,minute);
         else if(minute>=960 && minute<1200) {
             // The same resident favors a location consistently for a given day.
@@ -280,6 +281,7 @@ final class PopulationLife {
                 }
             }
         } else c.activity=c.place==TownLife.Place.MARKET?"SHOPPING":"FREE_TIME";
+        VenueLife.customer(town,clock,c);
         if(minute%60==0 && (c.hunger>93||c.thirst>93))c.health=clamp(c.health-2);
         if(minute%180==0 && c.hunger<65 && c.thirst<60 && c.fatigue<85)c.health=clamp(c.health+1);
         if(c.health==0){
