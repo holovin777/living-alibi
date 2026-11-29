@@ -41,7 +41,7 @@ final class MotorLife {
     static String buy(TownLife.Town t,int minute) {
         var p=t.player;workshop(p,minute);
         if(p.carPlace!=null)throw new IllegalArgumentException("You already own a car.");
-        pay(t,PRICE);VehicleDamageLife.repair(t,VehicleDamageLife.own(t));p.carPlace=WORKSHOP;p.carFuel=6;p.carCondition=80;
+        pay(t,PRICE);VehicleParkingLife.clear(t);VehicleDamageLife.repair(t,VehicleDamageLife.own(t));p.carPlace=WORKSHOP;p.carFuel=6;p.carCondition=80;
         return "Bought a used compact car for 180 EUR.";
     }
     static String refuel(TownLife.Town t,int minute) {
