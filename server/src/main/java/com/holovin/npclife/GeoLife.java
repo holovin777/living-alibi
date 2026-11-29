@@ -95,6 +95,7 @@ final class GeoLife {
             var school=life.schoolLife();
             if(school.canGo())add(result,"rebirth-school-go","Go to school / Vai a scuola");
             if(school.canStudy())add(result,"rebirth-school-lesson","Attend a lesson / Segui una lezione");
+            if(school.studies().canAnswer())for(int i=0;i<school.studies().options().size();i++)add(result,"rebirth-homework-answer-"+i,school.studies().options().get(i));
             if(school.canSocialize())add(result,"rebirth-school-friends","Talk to classmates / Parla con i compagni");
             if(school.canPlay())add(result,"rebirth-park-play","Play with other children / Gioca con gli altri bambini");
             var child=RebirthLife.childOptions(t,s.day,s.minute);

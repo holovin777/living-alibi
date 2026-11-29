@@ -49,16 +49,7 @@ final class EducationLife {
         int day=clock.day;
         if(DemographyLife.child(c)&&c.age>=6&&c.place==TownLife.Place.SCHOOL&&"STUDYING".equals(c.activity)
                 &&clock.minute==600&&SchoolCommunityLife.classHours(clock)&&get(t,c,"last-school")<day){
-            int funds=t.employerFunds.getOrDefault("school",0);
-            if(funds<1)return;
-            t.employerFunds.put("school",funds-1);
-            t.employerFunds.merge(SCHOOL_SERVICE,1,Math::addExact);
-            set(t,c,"last-school",day);
-            set(t,c,"school-days",Math.addExact(get(t,c,"school-days"),1));
-            set(t,LESSONS,Math.addExact(get(t,LESSONS),1));
-            String f=RebirthLife.focus(t,c);
-            if(f==null)f=SUBJECTS.get(Math.floorMod(day+c.generationIndex,SUBJECTS.size()));
-            learn(t,c,f,aptitude(c,f)>=4?2:1);
+            SchoolCommunityLife.lesson(t,clock,c);
         }
         if(DemographyLife.workingAge(c)&&c.employed&&"WORKING".equals(c.activity)&&clock.minute%60==0
                 &&c.place==c.workplace&&get(t,c,"last-work")<day){

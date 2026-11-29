@@ -5,6 +5,21 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void homeworkGradesPersistAndCannotBeRepeated(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var pupil=RebirthLife.child(t);pupil.age=10;pupil.place=TownLife.Place.SCHOOL;pupil.destination=pupil.place;pupil.activity="STUDYING";
+        t.employerFunds.put("school",20);
+        assertTrue(SchoolCommunityLife.lesson(t,s,pupil));
+        RebirthLife.childEnterHome(t);s.minute=1020;
+        var v=SchoolStudyLife.view(t,s,pupil);assertTrue(v.canAnswer());
+        assertEquals(3,v.options().size());
+        SchoolStudyLife.answer(t,s,SchoolStudyLife.question(t,pupil).correct());
+        assertEquals(1,SchoolStudyLife.view(t,s,pupil).completed());
+        assertEquals(10.0,SchoolStudyLife.view(t,s,pupil).average());
+        assertThrows(IllegalArgumentException.class,()->SchoolStudyLife.answer(t,s,0));
+        assertEquals(10.0,SchoolStudyLife.view(t.copy(),s,RebirthLife.child(t.copy())).average());
+    }
     @Test void schoolFriendsArePersistentAndLessonsAreNotDuplicated(){
         var s=new WorldState();s.day=2;s.minute=660;
         var t=TownLife.create(s);

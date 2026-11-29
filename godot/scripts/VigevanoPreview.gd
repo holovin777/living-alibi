@@ -2101,13 +2101,23 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             info.text+="\n"+GeoLang.choose("You can skip the early years to begin walking.","Puoi saltare i primi anni per iniziare a camminare.")
         for action in residents.world.get("actions",[]):
             var id:=str(action.get("id",""))
-            if id=="rebirth-prologue-step":continue
+            if id=="rebirth-prologue-step" or id.begins_with("rebirth-homework-answer-"):continue
             if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday","rebirth-school-go","rebirth-school-lesson","rebirth-school-friends","rebirth-park-play"] or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
                 _add_custody_button(id,str(action.get("label",id)))
         var school: Dictionary=childhood.get("schoolLife",{})
         if years>=6 and not school.is_empty():
             WorkPanel.label(action_list,GeoLang.choose("School days: ","Giorni di scuola: ")+str(childhood.get("schoolDays",0)))
             if bool(school.get("vacation",false)):WorkPanel.label(action_list,GeoLang.choose("School holidays","Vacanze scolastiche"))
+            var studies: Dictionary=school.get("studies",{})
+            WorkPanel.label(action_list,GeoLang.choose("Average grade: ","Media voti: ")+("%.1f / 10" % float(studies.get("average",0)) if int(studies.get("completed",0))>0 else "—"))
+            if bool(studies.get("canAnswer",false)):
+                WorkPanel.label(action_list,GeoLang.choose("Homework","Compiti a casa")+" · "+GeoLang.pair(str(studies.get("subject",""))))
+                WorkPanel.label(action_list,GeoLang.pair(str(studies.get("question",""))))
+                for option in residents.world.get("actions",[]):
+                    var homework_id:=str(option.get("id",""))
+                    if homework_id.begins_with("rebirth-homework-answer-"):_add_custody_button(homework_id,str(option.get("label","")))
+            elif bool(studies.get("pending",false)):
+                WorkPanel.label(action_list,GeoLang.choose("Homework waiting at home","Compiti da fare a casa"))
             for friend in school.get("friends",[]):
                 WorkPanel.label(action_list,str(friend.get("name",""))+" · "+GeoLang.choose("Friendship","Amicizia")+" "+str(friend.get("affinity",0))+"%")
         for member in residents.world.get("household",[]):

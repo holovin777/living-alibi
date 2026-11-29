@@ -2022,6 +2022,10 @@ public final class GameSession implements AutoCloseable {
                 int duration=RebirthLife.childTravel(copy,TownLife.Place.SCHOOL,state.day,state.minute);
                 return applyInternal(copy,duration,"Going to school / Vai a scuola.",true);
             }
+            if(action.startsWith("rebirth-homework-answer-")){
+                int answer=Integer.parseInt(action.substring("rebirth-homework-answer-".length()));
+                return applyInternal(copy,0,SchoolStudyLife.answer(copy,state,answer),true);
+            }
             if(action.equals("rebirth-school-lesson")||action.equals("rebirth-school-friends")||action.equals("rebirth-park-play")){
                 String message=SchoolCommunityLife.playerActivity(copy,state,action);
                 return applyInternal(copy,0,message,true);

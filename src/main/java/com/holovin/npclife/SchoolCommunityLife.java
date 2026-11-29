@@ -5,7 +5,7 @@ import java.util.*;
 final class SchoolCommunityLife {
     private SchoolCommunityLife(){}
     record Friend(String name,int affinity){}
-    record View(boolean vacation,boolean canGo,boolean canStudy,boolean canSocialize,boolean canPlay,List<Friend> friends){}
+    record View(boolean vacation,boolean canGo,boolean canStudy,boolean canSocialize,boolean canPlay,List<Friend> friends,SchoolStudyLife.View studies){}
     static boolean vacation(int day){
         int d=CalendarLife.dayOfYear(day);
         return d>=95&&d<=190||d>=295&&d<=312;
@@ -31,6 +31,7 @@ final class SchoolCommunityLife {
         t.industryStocks.put(key(a),stamp(s));t.industryStocks.put(key(b),stamp(s));return true;
     }
     static void tick(TownLife.Town t,WorldState s){
+        SchoolStudyLife.tick(t,s);
         if(s.minute!=660&&s.minute!=960)return;
         var groups=new HashMap<String,List<TownLife.Citizen>>();
         for(var c:t.people.values())if(meeting(c,s)&&!RebirthLife.linkedChild(t,c))
@@ -48,12 +49,11 @@ final class SchoolCommunityLife {
         EducationLife.set(t,c,"last-school",s.day);
         EducationLife.set(t,c,"school-days",EducationLife.get(t,c,"school-days")+1);
         EducationLife.set(t,EducationLife.LESSONS,EducationLife.get(t,EducationLife.LESSONS)+1);
-        String subject=RebirthLife.focus(t,c);
-        EducationLife.learn(t,c,subject==null?"academic":subject,1);
+        SchoolStudyLife.assign(t,s,c);
         return true;
     }
     static View view(TownLife.Town t,WorldState s,TownLife.Citizen c){
-        if(c==null||c.age<6||c.age>=18)return new View(vacation(s.day),false,false,false,false,List.of());
+        if(c==null||c.age<6||c.age>=18)return new View(vacation(s.day),false,false,false,false,List.of(),SchoolStudyLife.view(t,s,c));
         var friends=new ArrayList<Friend>();
         boolean available=false;
         for(var b:t.people.values()){
@@ -68,7 +68,7 @@ final class SchoolCommunityLife {
         return new View(vacation(s.day),free&&classHours(s)&&c.place!=TownLife.Place.SCHOOL,
             free&&classHours(s)&&c.place==TownLife.Place.SCHOOL&&EducationLife.get(t,c,"last-school")<s.day&&t.employerFunds.getOrDefault("school",0)>0,
             socialize&&c.place==TownLife.Place.SCHOOL,socialize&&c.place==TownLife.Place.PARK,
-            List.copyOf(friends.subList(0,Math.min(8,friends.size()))));
+            List.copyOf(friends.subList(0,Math.min(8,friends.size()))),SchoolStudyLife.view(t,s,c));
     }
     static String playerActivity(TownLife.Town t,WorldState s,String action){
         var c=RebirthLife.child(t);var v=view(t,s,c);
