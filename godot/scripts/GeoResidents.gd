@@ -42,7 +42,7 @@ var speech_request:=false
 var speaking_id:=""
 var speaking_remaining:=0.0
 var pedestrian_shape:=SphereShape3D.new()
-var navigation_graph: RefCounted
+var navigation_graph
 signal pedestrian_hit
 var impact_serial: int=-1
 
