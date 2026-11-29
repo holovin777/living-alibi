@@ -1000,7 +1000,11 @@ public final class GameSession implements AutoCloseable {
             boolean close=room!=null&&map.point(room).distance(new GeoProjection.Point(x,z))<=12;
             boolean encounter=interior==null&&GeoLocalActions.encounter(copy,state,view.residents(),new GeoProjection.Point(x,z));
             String message=GeoLocalActions.perform(copy,state,action,room,home,close,encounter);
-            return new GeoProjection.ActionResult(applyInternal(copy,0,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy)).message(),null);
+            int duration=0;
+            if(action.startsWith("local-tattoo-")&&!persistentWorld){
+                duration=JusticeLife.confined(copy)?JusticeLife.waitDuration(copy,state,20):30;
+            }
+            return new GeoProjection.ActionResult(applyInternal(copy,duration,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy)).message(),null);
         }
         if(JusticeLife.confined(town)){
             geoDrive=null;
