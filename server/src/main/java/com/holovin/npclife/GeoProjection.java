@@ -665,7 +665,7 @@ final class GeoProjection {
         var result=new ArrayList<CivilianCar>();
         var grouped=new EnumMap<TownLife.Place,List<TownLife.Citizen>>(TownLife.Place.class);
         for(var c:t.people.values()){
-            if(!NpcTransportLife.owns(t,c)||NpcTransportLife.mode(t,c)==NpcTransportLife.CAR||VehicleTheftLife.missing(t,c))continue;
+            if(c==RebirthLife.child(t)||!NpcTransportLife.owns(t,c)||NpcTransportLife.mode(t,c)==NpcTransportLife.CAR||VehicleTheftLife.missing(t,c))continue;
             var district=NpcTransportLife.parked(t,c);
             if(district==null)continue;
             var exact=NpcTransportLife.parkingPose(t,c);
