@@ -29,6 +29,12 @@ class GeoDriveTest {
         assertEquals(-22,NpcTransportLife.parkingPose(t,owner).x(),.001);
         assertEquals(91,NpcTransportLife.parkingPose(t,owner).z(),.001);
     }
+    @Test void lateInputDoesNotAccumulateSteeringTime(){
+        assertTrue(GeoDrive.staleControl(0,800_000_000L));
+        assertFalse(GeoDrive.staleControl(0,100_000_000L));
+        assertEquals(.20,GeoDrive.controlDuration(.85),.00001);
+        assertEquals(.10,GeoDrive.controlDuration(.10),.00001);
+    }
     @TempDir Path dir;
     @Test void heavyVehiclesReverseMoreSlowlyAndTurnLessSharply(){
         var space=new GeoFreeSpace();

@@ -880,7 +880,10 @@ public final class GameSession implements AutoCloseable {
             geoResponse=null;geoDrive=null;
         }
     }
-    synchronized GeoDrive.Pose geoDriveControl(GeoProjection map,String command,double x,double z,int turn)throws SQLException{
+    GeoDrive.Pose geoDriveControl(GeoProjection map,String command,double x,double z,int turn)throws SQLException{
+        return geoDriveControl(map,command,x,z,turn,System.nanoTime());
+    }
+    synchronized GeoDrive.Pose geoDriveControl(GeoProjection map,String command,double x,double z,int turn,long received)throws SQLException{
         if(JusticeLife.confined(town)){geoDrive=null;return drivePose(map,"Police detained you. / Sei in custodia.");}
         if(command.equals("status")&&geoDrive==null)return drivePose(map,"");
         if(command.equals("exit")&&geoDrive==null)return drivePose(map,"Already outside / Sei già fuori.");
@@ -1027,8 +1030,12 @@ public final class GameSession implements AutoCloseable {
             return new GeoDrive.Pose(false,false,park.x(),park.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR","Parked at "+destination.label+".");
         }
         if(!Set.of("step","coast","brake","reverse","handbrake").contains(command)||turn<-1||turn>1)throw new IllegalArgumentException("Unknown driving control.");
-        geoDrive.queueTurn(turn);
         long now=System.nanoTime();
+        if(GeoDrive.staleControl(received,now)&&!command.equals("brake")&&!command.equals("handbrake")){
+            geoDrive.pendingTurn=0;geoDrive.lastStep=now;
+            return drivePose(map,"");
+        }
+        geoDrive.queueTurn(turn);
         if(now<geoDrive.checkUntil){geoDrive.lastStep=now;return drivePose(map,"Police document check / Controllo documenti.");}
         if(now-geoDrive.lastStep<65_000_000L)return drivePose(map,"");
         int fuel=driveResource(geoDrive,"fuel");
@@ -2175,8 +2182,8 @@ public final class GameSession implements AutoCloseable {
         long beforeSave=System.nanoTime();
         db.save(candidateState,events,List.of(),candidateTown,truth,observations,interactions);
         long saved=System.nanoTime();
-        if(minutes>0&&saved-simulationStarted>700_000_000L)
-            System.getLogger(GameSession.class.getName()).log(System.Logger.Level.INFO,"World step: minutes="+minutes+", compute="+(beforeSave-simulationStarted)/1_000_000L+" ms, sqlite="+(saved-beforeSave)/1_000_000L+" ms");
+        if(minutes>0)
+            System.getLogger(GameSession.class.getName()).log(System.Logger.Level.INFO,"World step: minutes="+minutes+", compute="+(beforeSave-simulationStarted)/1_000_000L+" ms, sqlite="+(saved-beforeSave)/1_000_000L+" ms, "+db.writeStats());
         state=candidateState;
         town=candidateTown;
         recentPeerEvents.addAll(interactions);

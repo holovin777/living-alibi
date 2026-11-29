@@ -513,8 +513,6 @@ func _input(event: InputEvent) -> void:
                     drive_exit_pending=true
                     drive_door_wait=0.0 if not driving_light.is_empty() else 0.38
                     residents.last_message=GeoLang.choose("Stopping to exit…","Arresto per scendere…")
-            elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
-            elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
             return
         if event.keycode==KEY_H and residents.connected and room.is_empty() and not city_map.home_location.is_empty() and not bool(residents.world.get("confined",false)):
             _select_destination(city_map.home_point())
@@ -887,7 +885,9 @@ func _stream() -> void:
     var cell := Vector2i(floori(walker.position.x/chunk_size),floori(walker.position.z/chunk_size))
     if cell==loaded_cell:return
     loaded_cell=cell
+    var stream_started:=Time.get_ticks_msec()
     var wanted: Dictionary={}
+    var built_count:=0
     for y in range(cell.y-1,cell.y+2):
         for x in range(cell.x-1,cell.x+2):
             var key := "%s,%s" % [x,y]
@@ -899,7 +899,11 @@ func _stream() -> void:
             old.queue_free()
             chunks.erase(key)
     for key in wanted:
-        if not chunks.has(key):_build_chunk(key,city["chunks"][key])
+        if not chunks.has(key):
+            _build_chunk(key,city["chunks"][key])
+            built_count+=1
+    var stream_ms:=Time.get_ticks_msec()-stream_started
+    if stream_ms>50:print("City streaming: ",stream_ms," ms, built=",built_count,", cell=",cell)
     _update_navigation()
 
 func _show_city_map() -> void:
@@ -1563,7 +1567,7 @@ func _drive_frame(delta: float) -> void:
         var handbrake:=Input.is_physical_key_pressed(KEY_SHIFT)
         var accelerating:=Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
         if not residents.action_pending:
-            var turn:=requested_turn
+            var turn:=0
             if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):turn=-1
             elif Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))

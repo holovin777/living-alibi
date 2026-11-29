@@ -56,7 +56,7 @@ public final class GeoController {
     public GeoDrive.Pose drive(@RequestBody Driving r)throws SQLException{
         validate(r.x,r.z);
         if(r.command==null)throw new IllegalArgumentException("Choose driving command.");
-        return session.geoDriveControl(map,r.command,r.x,r.z,r.turn);
+        return session.geoDriveControl(map,r.command,r.x,r.z,r.turn,System.nanoTime());
     }
     public record Action(String id,double x,double z){}
     @PostMapping("/action")

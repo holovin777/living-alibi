@@ -72,6 +72,8 @@ final class GeoDrive {
     }
     /** Arcade vehicle dynamics integrated at a fixed small timestep. Long
      * stalls discard input rather than teleporting. Positive steering is right. */
+    static boolean staleControl(long received,long now){return now-received>250_000_000L;}
+    static double controlDuration(double elapsed){return Math.max(0,Math.min(elapsed>.30?.20:.30,elapsed));}
     Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit){
         return arcadeStep(space,command,turn,elapsed,limit,List.of());
     }
@@ -80,7 +82,7 @@ final class GeoDrive {
         // Ordinary server stalls must not repeatedly reset momentum. A truly
         // abandoned input still stops the vehicle; never integrate the full delay.
         if(elapsed>=5.0){speed=0;lateralSpeed=0;yawRate=0;return new Motion(0,0);}
-        double duration=Math.max(0,Math.min(.50,elapsed));
+        double duration=controlDuration(elapsed);
         int steps=Math.max(1,(int)Math.ceil(duration*120));
         double dt=duration/steps,requested=0,traveled=0;
         boolean handbrake=command.equals("handbrake");

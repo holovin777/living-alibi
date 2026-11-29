@@ -11,6 +11,21 @@ final class WorldDatabase implements AutoCloseable {
     record Memory(String speaker, String text, int day, int minute) { }
     private static final String NPC = "marco";
     private final Connection db;
+    // Exact snapshots of persisted values, never hashes or mutable entity references.
+    // The cache is connection-local; on rollback invalidate it entirely.
+    private final Map<String,List<Object>> savedPeople=new HashMap<>();
+    private record Pair(String first,String second){}
+    private final Map<Pair,List<Object>> savedRelationships=new HashMap<>();
+    private final Map<Pair,KnowledgeLife.Belief> savedBeliefs=new HashMap<>();
+    private final Set<Pair> savedSecrets=new HashSet<>();
+    private int peopleWrites,relationshipWrites,beliefWrites,secretWrites;
+    String writeStats(){return "people="+peopleWrites+", relationships="+relationshipWrites+", beliefs="+beliefWrites+", secrets="+secretWrites;}
+    private static <K,V> boolean changed(Map<K,V> cache,K key,V value){
+        return !Objects.equals(cache.put(key,value),value);
+    }
+    private void invalidateWriteCache(){
+        savedPeople.clear();savedRelationships.clear();savedBeliefs.clear();savedSecrets.clear();committedIndustry.clear();
+    }
 
     WorldDatabase(Path file) throws Exception {
         Files.createDirectories(file.toAbsolutePath().getParent());
@@ -581,6 +596,7 @@ final class WorldDatabase implements AutoCloseable {
             List<TownLife.Observation> observations,List<SocialLife.Interaction> socialEvents) throws SQLException {
         // Marco, the other residents, world events, and their knowledge commit atomically.
         s.lastSavedEpoch=Instant.now().getEpochSecond();
+        peopleWrites=relationshipWrites=beliefWrites=secretWrites=0;
         db.setAutoCommit(false);
         try {
             String sql="""
@@ -660,7 +676,7 @@ final class WorldDatabase implements AutoCloseable {
                 town.pendingLifeEvents.clear();
                 town.pendingProperty.clear();
             }
-        } catch(SQLException ex) {db.rollback();throw ex;}
+        } catch(SQLException|RuntimeException ex) {invalidateWriteCache();db.rollback();throw ex;}
         finally{db.setAutoCommit(true);}
     }
 
@@ -1385,6 +1401,9 @@ final class WorldDatabase implements AutoCloseable {
                     job_changes=excluded.job_changes
                         """)) {
                             for(var c:town.people.values()) {
+                                var value=Arrays.<Object>asList(c.place,c.destination,c.travelRemaining,c.activity,c.hunger,c.thirst,c.fatigue,c.health,c.money,c.food,c.water,c.age,c.alive,c.name,c.occupation,c.home,c.workplace,c.sociability,c.carefulness,c.curiosity,c.goal,c.scheduleOffset,c.generationIndex,c.personalSeed,c.homeUnit,c.unpaidBills,c.employed,c.unemploymentDays,c.sickUntilDay,c.lastHiredDay,c.jobChanges);
+                                if(!changed(savedPeople,c.id,value))continue;
+                                peopleWrites++;
                                 p.setString(1,c.id);p.setString(2,c.place.name());p.setString(3,c.destination.name());
                                 p.setInt(4,c.travelRemaining);p.setString(5,c.activity);
                                 p.setInt(6,c.hunger);p.setInt(7,c.thirst);p.setInt(8,c.fatigue);
@@ -1476,6 +1495,9 @@ final class WorldDatabase implements AutoCloseable {
                         all.add(town.relationship);
                         all.addAll(town.peerRelationships.values());
                         for(var r:all) {
+                            var value=Arrays.<Object>asList(r.affinity,r.trust,r.tension,r.encounters,r.conversations,r.arguments,r.lastInteractionTick,r.rng,r.lastSeenTick,r.meetingSinceTick,r.lastAttemptDay);
+                            if(!changed(savedRelationships,new Pair(r.firstId,r.secondId),value))continue;
+                            relationshipWrites++;
                             p.setString(1,r.firstId);p.setString(2,r.secondId);p.setInt(3,r.affinity);
                             p.setInt(4,r.trust);p.setInt(5,r.tension);p.setInt(6,r.encounters);
                             p.setInt(7,r.conversations);p.setInt(8,r.arguments);p.setLong(9,r.lastInteractionTick);
@@ -1528,6 +1550,8 @@ final class WorldDatabase implements AutoCloseable {
                     hops=excluded.hops,confidence=excluded.confidence
                     """)) {
                         for(var entries:town.beliefs.values())for(var b:entries.values()) {
+                            if(!changed(savedBeliefs,new Pair(b.residentId(),b.eventKey()),b))continue;
+                            beliefWrites++;
                             p.setString(1,b.residentId());p.setString(2,b.eventKey());
                             p.setInt(3,b.eventDay());p.setInt(4,b.eventMinute());
                             p.setString(5,b.actorId());p.setString(6,b.sceneId());
@@ -1558,6 +1582,8 @@ final class WorldDatabase implements AutoCloseable {
                     VALUES(?,?,?,?,?)
                     """)) {
                         for(var secrets:town.secrets.values())for(var s:secrets.values()) {
+                            if(!savedSecrets.add(new Pair(s.keeperId(),s.eventKey())))continue;
+                            secretWrites++;
                             p.setString(1,s.keeperId());p.setString(2,s.eventKey());
                             p.setInt(3,s.day());p.setInt(4,s.minute());p.setString(5,s.reason());
                             p.addBatch();

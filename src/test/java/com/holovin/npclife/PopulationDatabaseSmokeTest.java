@@ -18,6 +18,11 @@ public final class PopulationDatabaseSmokeTest {
                 var generated=PopulationGenerator.add(town,8);
                 for(var c:generated)names.add(c.name);
                 db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
+                db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
+                check(db.writeStats().equals("people=0, relationships=0, beliefs=0, secrets=0"),"unchanged rows not rewritten");
+                town.relationship.trust=77;
+                db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
+                check(db.writeStats().contains("relationships=1,"),"relationship mutation persisted");
                 var truth=new ArrayList<TownLife.Event>();
                 var observations=new ArrayList<TownLife.Observation>();
                 var social=new ArrayList<SocialLife.Interaction>();
