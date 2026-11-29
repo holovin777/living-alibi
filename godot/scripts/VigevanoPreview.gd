@@ -122,6 +122,8 @@ var drive_pitch:=0.0
 var drive_steering:=0.0
 var requested_turn:=0
 var impact_flash:=0.0
+var pedestrian_fall: float=0.0
+var background_music: AudioStreamPlayer
 var impact_overlay: ColorRect
 const InteriorScene=preload("res://scripts/GeoInterior.gd")
 var interior_node: Node3D
@@ -179,6 +181,8 @@ func _ready() -> void:
     add_child(residents)
     shared_mode="--geo-world" in OS.get_cmdline_user_args()
     residents.configure(traffic,shared_mode)
+    residents.navigation_graph=roads
+    residents.pedestrian_hit.connect(_pedestrian_hit)
     traffic.set_java_population(shared_mode)
     residents.first_snapshot.connect(_sync_spawn)
     residents.interior_changed.connect(_change_interior)
@@ -255,6 +259,8 @@ func _ready() -> void:
     add_child(drive_audio)
     town_audio=TownSound.new()
     add_child(town_audio)
+    background_music=preload("res://scripts/GeoBackgroundMusic.gd").new()
+    add_child(background_music)
     driving_body=Cockpit.new()
     add_child(driving_body)
     driving_body.hide()
@@ -411,6 +417,11 @@ func _material(color: Color) -> StandardMaterial3D:
 
 func _input(event: InputEvent) -> void:
     if not ready_to_walk:return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F8:
+        background_music.toggle()
+        residents.last_message=GeoLang.choose("Music toggled","Musica attivata/disattivata")
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F3:
         hud.visible=not hud.visible
         status_hud.visible=not hud.visible
@@ -642,6 +653,12 @@ func _update_ambience(delta: float) -> void:
     town_audio.update_scene(delta,at,not outside,residents.world,null,audio_car,audio_crowd,nature,Vector3.ZERO)
     town_audio.update_local(0.0,false,not outside,at,residents.world,null,nature)
 
+func _pedestrian_hit() -> void:
+    if driving:return
+    pedestrian_fall=3.0
+    impact_flash=1.0
+    residents.last_message=GeoLang.choose("Traffic accident · recovering","Incidente stradale · ripresa")
+
 func _physics_process(delta: float) -> void:
     if not ready_to_walk:return
     if safe_spawn_pending:
@@ -696,6 +713,16 @@ func _physics_process(delta: float) -> void:
     if driving:
         head.position=Vector3(0,0.55,0.32) if not driving_light.is_empty() else (Vector3(-0.48,1.05,0.28) if driving_bus or driving_truck else Vector3(-0.33,0.30,0.20))
         _drive_frame(delta)
+        return
+    if pedestrian_fall>0.0:
+        pedestrian_fall=maxf(0.0,pedestrian_fall-delta)
+        var fall: float=minf(1.0,pedestrian_fall*1.7)
+        head.position.y=lerpf(0.65,-0.7,fall)
+        head.rotation.z=lerpf(0.0,0.75,fall)
+        walker.velocity=Vector3.ZERO
+        if pedestrian_fall<=0.0:
+            head.position.y=0.65
+            head.rotation.z=0.0
         return
     movement_notice="Menu open / Menu aperto · Esc" if game_menu.visible else Movement.block_reason(city_map.visible,chat.visible,actions_panel.visible,phone_panel.visible,shared_mode,residents.has_snapshot,residents.world,str(room.get("id","")))
     if not movement_notice.is_empty():
