@@ -521,18 +521,19 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         elif event.keycode==KEY_T or event.physical_keycode==KEY_T:
-            chat_target=residents.nearby_talker(pos)
+            var facing:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
+            chat_target=residents.nearby_talker(pos,false,facing)
             if not residents.connected:
                 residents.last_message="Reconnecting / Riconnessione..."
             elif residents.action_pending:
                 residents.last_message="Wait for the current reply / Attendi la risposta."
-            elif not chat_target.is_empty():
+            elif not chat_target.is_empty() and bool(residents.people[chat_target].get("talkable",false)):
                 residents.begin_conversation(chat_target)
                 chat.open_for(chat_target)
                 Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
                 residents.last_message="Speak now / Parla ora · Enter to send · Esc to leave"
-            elif not residents.nearby_talker(pos,false).is_empty():
-                residents.last_message="This person is busy or traveling / Persona occupata o in viaggio. Try another person."
+            elif not chat_target.is_empty():
+                residents.last_message=GeoLang.choose("This person cannot talk right now.","Questa persona non può parlare ora.")
             else:
                 residents.last_message="Approach a person within 6 m / Avvicinati a una persona."
             _update_navigation()
@@ -857,8 +858,10 @@ func _update_navigation() -> void:
     district_sign.hide()
     _sync_city_services(pos)
     var talk_hint: String=""
-    if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
-    elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
+    var facing:=Vector2(-walker.basis.z.x,-walker.basis.z.z).normalized()
+    var focused:=residents.nearby_talker(pos,false,facing) if residents.connected else ""
+    if not focused.is_empty():
+        talk_hint=GeoLang.choose("T: speak","T: parla") if bool(residents.people[focused].get("talkable",false)) else GeoLang.choose("Person unavailable","Persona non disponibile")
     var hint: String=talk_hint if not talk_hint.is_empty() else (GeoLang.choose("F: activities","F: attività") if not room.is_empty() else GeoLang.choose("Explore","Esplora"))
     if not room.is_empty() and not bool(residents.world.get("confined",false)):
         hint+=" · "+(GeoLang.choose("E: exit","E: esci") if pos.distance_to(room_exit+Vector2(0,5.6))<=3.0 else GeoLang.choose("Exit at the door","Uscita vicino alla porta"))
