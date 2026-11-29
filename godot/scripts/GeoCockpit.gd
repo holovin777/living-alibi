@@ -4,6 +4,7 @@ var steering: Node3D
 var speed_display: Label3D
 var gear_display: Label3D
 var signal_display: Label3D
+var windshield_cracks: MeshInstance3D
 var materials: Dictionary={}
 
 func _box(at: Vector3,size: Vector3,color: Color) -> MeshInstance3D:
@@ -78,6 +79,7 @@ func _ready() -> void:
     signal_display.outline_size=0
     signal_display.modulate=Color("#b6e7cf")
     add_child(signal_display)
+    _build_cracks()
     update_instruments(0,0,1)
     update_signals(false,0,100)
 
@@ -87,8 +89,35 @@ func update_instruments(speed_kmh: float,turn: float,delta: float) -> void:
     speed_display.text="%02d km/h" % roundi(absf(speed_kmh))
     gear_display.text="R" if speed_kmh<-0.1 else ("N" if absf(speed_kmh)<0.1 else "D%d" % gear_for_speed(speed_kmh))
 
+func _build_cracks() -> void:
+    windshield_cracks=MeshInstance3D.new()
+    windshield_cracks.name="WindshieldCracks"
+    var mesh:=ImmediateMesh.new()
+    var material:=StandardMaterial3D.new()
+    material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.albedo_color=Color(.83,.91,.94,.7)
+    material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    mesh.surface_begin(Mesh.PRIMITIVE_LINES,material)
+    var center:=Vector3(.46,1.21,-.77)
+    var ends: Array[Vector3]=[Vector3(.73,1.56,-.66),Vector3(.04,1.53,-.67),Vector3(-.12,1.24,-.76),Vector3(.31,.99,-.83),Vector3(.73,1.02,-.83),Vector3(.76,1.30,-.74)]
+    for i in range(ends.size()):
+        var tip: Vector3=ends[i]
+        var middle:=center.lerp(tip,.48)+Vector3(.025 if i%2==0 else -.025,.015,0)
+        mesh.surface_add_vertex(center)
+        mesh.surface_add_vertex(middle)
+        mesh.surface_add_vertex(middle)
+        mesh.surface_add_vertex(tip)
+        var next: Vector3=ends[(i+1)%ends.size()]
+        mesh.surface_add_vertex(center.lerp(tip,.28))
+        mesh.surface_add_vertex(center.lerp(next,.31))
+    mesh.surface_end()
+    windshield_cracks.mesh=mesh
+    add_child(windshield_cracks)
+    windshield_cracks.hide()
+
 func update_signals(lights: bool,indicator: int,condition: int) -> void:
     if not is_instance_valid(signal_display):return
+    if is_instance_valid(windshield_cracks):windshield_cracks.visible=condition<35
     var blink: bool=int(Time.get_ticks_msec()/400.0)%2==0
     var indicators: String=("←" if indicator==-1 or indicator==2 else "")+(" →" if indicator==1 or indicator==2 else "")
     signal_display.text=(indicators if blink else "")+("  LIGHT" if lights else "")+("  ENGINE!" if condition<35 else "")
