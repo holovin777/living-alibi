@@ -201,7 +201,16 @@ func _render_places() -> void:
         var info:=Lang.choose("Public space","Spazio pubblico")
         if bool(service.get("enterable",false)):
             info=Lang.choose("Interior · people inside: ","Interno · persone presenti: ")+str(service.get("occupants",0))
-        if not bool(service.get("accessible",true)):info=Lang.choose("Temporarily inaccessible","Temporaneamente inaccessibile")
+        match str(service.get("status","OPEN")):
+            "NO_STAFF":info=Lang.choose("Waiting for staff","In attesa del personale")
+            "CLOSED":info=Lang.choose("Closed","Chiuso")
+            "UNAVAILABLE":info=Lang.choose("Temporarily inaccessible","Temporaneamente inaccessibile")
+        if int(service.get("closes",1440))<1440:
+            var start:=int(service.get("opens",0))
+            var end:=int(service.get("closes",1440))
+            info+="\n%02d:%02d – %02d:%02d" % [int(start/60),start%60,int(end/60),end%60]
+            if int(service.get("staff",0))>0 or str(service.get("status",""))=="NO_STAFF":
+                info+=" · "+Lang.choose("Staff on duty","Personale in servizio")+": "+str(service.get("onDuty",0))+"/"+str(service.get("staff",0))
         _label("%s · ~%d m\n%s" % [name,distance,info])
         _button(Lang.choose("Directions","Indicazioni"),_route.bind(location))
         content.add_child(HSeparator.new())
