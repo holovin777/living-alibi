@@ -76,7 +76,7 @@ final class StaffingLife {
         if(!enabled(t)||s.minute!=390)return;
         int budget=4;
         for(var r:ROLES){
-            if(budget==0)return;
+            if(budget==0)break;
             if(!funded(t,r)||EnterpriseGovernanceLife.delegated(t,BusinessSolvencyLife.account(r.name()))||count(t,r)>=BusinessManagementLife.target(t,r))continue;
             var c=t.people.values().stream().filter(x->!x.employed&&eligible(t,x,s)
                 &&EducationLife.get(t,x,EducationLife.subject(r.name()))>=r.skill()
@@ -84,6 +84,7 @@ final class StaffingLife {
                 &&(!r.name().equals("Doctor")||EducationLife.get(t,x,"social")>=35)).findFirst().orElse(null);
             if(c!=null){assign(t,s,c,r,false);budget--;}
         }
+        VenueLife.balanceShifts(t);
     }
     record Coverage(String role,String workplace,int target,long employed,long onDuty){}
     record View(boolean active,long population,List<Coverage> roles){}
