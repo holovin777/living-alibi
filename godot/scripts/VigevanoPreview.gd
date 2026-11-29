@@ -1925,6 +1925,29 @@ func _build_chunk(key: String,data: Dictionary) -> void:
                     flat_roofs.append(_point(points[i],h))
                 else:
                     roofs.append(_point(points[i],h))
+    # Upper storeys bridge the carved pedestrian corridor without sealing it.
+    var passage_walls:=PackedVector3Array()
+    var passage_ceiling:=PackedVector3Array()
+    for passage in data.get("passage_roofs",[]):
+        var outline:=Landscape.polygon(passage.get("points",[]))
+        var bottom:=float(passage.get("clearance",3.2))
+        var top:=float(passage.get("height",5.0))
+        var tris:=Geometry2D.triangulate_polygon(outline)
+        for i in range(outline.size()):
+            var p:=outline[i]
+            var q:=outline[(i+1)%outline.size()]
+            var a:=Vector3(p.x,bottom,p.y)
+            var b:=Vector3(q.x,bottom,q.y)
+            var c:=Vector3(q.x,top,q.y)
+            var d:=Vector3(p.x,top,p.y)
+            _quad(passage_walls,a,b,c,d)
+            _quad(passage_walls,b,a,d,c)
+        for i in tris:
+            passage_ceiling.append(Vector3(outline[i].x,bottom,outline[i].y))
+            flat_roofs.append(Vector3(outline[i].x,top,outline[i].y))
+    _surface(node,passage_walls,_material(Color("#c4b29b")),true)
+    if not detail_materials.has("stone"):detail_materials["stone"]=_detail_material("stone")
+    _surface(node,passage_ceiling,detail_materials["stone"],true)
     for record in data.get("roads",[]):
         var surface:=str(record.get("surface",""))
         var kind:=str(record.get("kind",""))
