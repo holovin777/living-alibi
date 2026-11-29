@@ -29,7 +29,10 @@ class JusticeLifeTest {
         clock.day=2;JusticeLife.tick(town,clock,truth,observations);
         assertEquals("RELEASED",JusticeLife.view(town,clock).status());
         assertFalse(JusticeLife.confined(town));
+        assertEquals(JusticeLife.PRISON_DISTRICT,town.player.place);
         town.player.money=15;
+        assertThrows(IllegalArgumentException.class,()->JusticeLife.payFine(town));
+        town.player.place=TownLife.Place.OFFICE;
         JusticeLife.payFine(town);
         assertEquals(5,town.player.money);
         assertEquals(0,JusticeLife.view(town,clock).fineOutstanding());
