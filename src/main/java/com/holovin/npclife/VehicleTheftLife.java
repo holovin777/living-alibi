@@ -46,6 +46,7 @@ final class VehicleTheftLife {
         set(t,"light-kind",0);set(t,"bus",0);set(t,"truck",0);set(t,"active",1);set(t,"fuel",owner!=null&&NpcTransportLife.enabled(t)&&NpcTransportLife.get(t,owner,"initialized")==1?NpcTransportLife.get(t,owner,"fuel"):6);
         set(t,"condition",owner!=null&&NpcTransportLife.enabled(t)&&NpcTransportLife.get(t,owner,"initialized")==1?NpcTransportLife.get(t,owner,"condition"):75);
         set(t,"owner",owner==null?0:owner.generationIndex);
+        set(t,"stolen-remainder",owner==null?0:NpcTransportLife.get(t,owner,"drive-remainder"));
         set(t,"origin",t.player.place.ordinal()+1);
         incident(t,s,t.player.place,"A civilian vehicle was taken.",events,observations,sceneWitnesses);
         if(owner!=null)events.add(new TownLife.Event(s.day,s.minute,owner.id,owner.place,owner.currentSpace(),"The resident vehicle is missing."));
@@ -60,7 +61,7 @@ final class VehicleTheftLife {
         int fuel=NpcTransportLife.get(t,driver,"fuel"),condition=NpcTransportLife.get(t,driver,"condition");
         if(fuel<1||condition<3)throw new IllegalArgumentException("Vehicle needs fuel or service.");
         set(t,"light-kind",0);set(t,"bus",0);set(t,"truck",0);set(t,"active",1);
-        set(t,"fuel",fuel);set(t,"condition",condition);set(t,"owner",driver.generationIndex);set(t,"origin",scene.ordinal()+1);
+        set(t,"fuel",fuel);set(t,"condition",condition);set(t,"owner",driver.generationIndex);set(t,"stolen-remainder",NpcTransportLife.get(t,driver,"drive-remainder"));set(t,"origin",scene.ordinal()+1);
         driver.place=scene;driver.destination=scene;driver.travelRemaining=0;driver.activity="OUTSIDE_HOME";
         NpcTransportLife.set(t,driver,"mode",NpcTransportLife.WALK);
         NpcTransportLife.set(t,driver,"parked",scene.ordinal()+1);
@@ -115,6 +116,18 @@ final class VehicleTheftLife {
         boolean officer=observations.subList(start,observations.size()).stream().map(o->t.people.get(o.witnessId()))
             .anyMatch(c->c!=null&&c!=RebirthLife.child(t)&&PoliceLife.officer(c)&&PoliceLife.scheduled(c,s.day,s.minute)&&!"SLEEPING".equals(c.activity));
         JusticeLife.reportTheft(t,s,officer,events,observations);
+    }
+    static void abandonCar(TownLife.Town t,TownLife.Place district,double x,double z,double heading){
+        int owner=get(t,"owner");
+        int remainder=get(t,"stolen-remainder");
+        recover(t);
+        if(owner<=0)return;
+        var c=DemographyLife.byIndex(t,owner);
+        if(c==null)return;
+        NpcTransportLife.set(t,c,"initialized",1);
+        NpcTransportLife.set(t,c,"owned",1);
+        NpcTransportLife.set(t,c,"drive-remainder",remainder);
+        NpcTransportLife.parkExact(t,c,district,x,z,heading);
     }
     static void recover(TownLife.Town t){
         if(bus(t)||truck(t)||!lightKind(t).isEmpty()){

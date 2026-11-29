@@ -602,6 +602,16 @@ final class GeoProjection {
     }
     CivilianCar civilian(TownLife.Town t,Point player){
         if(VehicleTheftLife.active(t))return null;
+        // An explicitly parked resident vehicle takes priority over a generic district bay.
+        TownLife.Citizen nearestCar=null;VehicleParkingLife.Pose exact=null;double best=80;
+        for(var c:t.people.values()){
+            if(!NpcTransportLife.owns(t,c)||NpcTransportLife.mode(t,c)==NpcTransportLife.CAR||VehicleTheftLife.missing(t,c))continue;
+            var pose=NpcTransportLife.parkingPose(t,c);
+            if(pose==null)continue;
+            double distance=player.distance(new Point(pose.x(),pose.z()));
+            if(distance<best){best=distance;nearestCar=c;exact=pose;}
+        }
+        if(nearestCar!=null)return new CivilianCar("npc-car-"+nearestCar.generationIndex,NpcTransportLife.parked(t,nearestCar).name(),nearestCar.generationIndex,exact.x(),exact.z(),exact.heading(),VehicleRegistrationLife.resident(nearestCar.generationIndex));
         var district=t.player.place;
         var at=point(district);
         if(at.distance(player)>40)return null;

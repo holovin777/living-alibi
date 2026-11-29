@@ -134,6 +134,15 @@ final class GeoDrive {
         meters+=traveled;
         return new Motion(requested,traveled);
     }
+    // Abstract fuel units are intentionally generous on a compact city map.
+    static double metersPerFuel(String lightKind){return lightKind.isEmpty()?1200:2000;}
+    static int fuelUsed(double before,double after,String lightKind){
+        double interval=metersPerFuel(lightKind);
+        return Math.max(0,(int)(after/interval)-(int)(before/interval));
+    }
+    static int fuelRemainder(double meters,String lightKind){
+        return (int)Math.min(metersPerFuel(lightKind)*1000-1,Math.round((meters%metersPerFuel(lightKind))*1000));
+    }
     static final double MAX_SPEED=10.0; // legacy default, m/s
     static final double HIGHWAY_SPEED=20.0; // prototype safety/performance cap
     long lastStep,checkUntil;

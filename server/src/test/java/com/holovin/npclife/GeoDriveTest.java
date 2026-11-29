@@ -17,6 +17,18 @@ class GeoDriveTest {
         assertEquals(TownLife.Place.PARK,VehicleTheftLife.reserveLightDistrict(t,"scooter"));
         assertEquals(-15,VehicleTheftLife.reserveLightPose(t,"scooter").z(),.001);
     }
+    @Test void fuelIsDistanceBasedAndParkingRemainderIsPreserved(){
+        assertEquals(0,GeoDrive.fuelUsed(0,100,""));
+        assertEquals(1,GeoDrive.fuelUsed(1199,1201,""));
+        assertEquals(0,GeoDrive.fuelUsed(0,1200,"scooter"));
+        assertEquals(1,GeoDrive.fuelUsed(1999,2001,"scooter"));
+        assertEquals(500,GeoDrive.fuelRemainder(1200.5,""));
+        var t=TownLife.create(new WorldState());
+        var owner=PopulationGenerator.add(t,3).getLast();
+        NpcTransportLife.parkExact(t,owner,TownLife.Place.PARK,-22,91,.4);
+        assertEquals(-22,NpcTransportLife.parkingPose(t,owner).x(),.001);
+        assertEquals(91,NpcTransportLife.parkingPose(t,owner).z(),.001);
+    }
     @TempDir Path dir;
     @Test void heavyVehiclesReverseMoreSlowlyAndTurnLessSharply(){
         var space=new GeoFreeSpace();

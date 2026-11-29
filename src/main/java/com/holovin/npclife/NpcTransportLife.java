@@ -19,6 +19,13 @@ final class NpcTransportLife {
         int code=get(t,c,"parked");
         return code>0&&code<=TownLife.Place.values().length?TownLife.Place.values()[code-1]:get(t,c,"initialized")==0?c.place:null;
     }
+    static VehicleParkingLife.Pose parkingPose(TownLife.Town t,TownLife.Citizen c){
+        return LightMotorLife.pose(t,key(c,"pose-"),parked(t,c));
+    }
+    static void parkExact(TownLife.Town t,TownLife.Citizen c,TownLife.Place district,double x,double z,double heading){
+        set(t,c,"parked",district.ordinal()+1);
+        LightMotorLife.writePose(t,key(c,"pose-"),district,x,z,heading);
+    }
     static int mode(TownLife.Town t,TownLife.Citizen c){return c.travelRemaining>0?get(t,c,"mode"):WALK;}
     static void prepare(TownLife.Town t,TownLife.Citizen c,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){
         if(!enabled(t)||!eligible(c)||c.travelRemaining>0)return;
@@ -58,7 +65,7 @@ final class NpcTransportLife {
         if(owns(t,c)&&!VehicleTheftLife.missing(t,c)&&parked(t,c)==c.place&&distance>=2&&
                 get(t,c,"fuel")>=units&&get(t,c,"condition")>=units*3){
             set(t,c,"mode",CAR);set(t,c,"fuel",get(t,c,"fuel")-units);
-            set(t,c,"condition",get(t,c,"condition")-units*3);set(t,c,"parked",desired.ordinal()+1);
+            set(t,c,"condition",get(t,c,"condition")-units*3);set(t,c,"parked",desired.ordinal()+1);set(t,c,"pose-district",0);
         }else if(BusLife.route(t,c.place,desired)&&BusLife.open(s.minute)&&c.money>=BusLife.FARE+10){
             int id=MunicipalBusFleetLife.boarding(t,s,c.place,desired);
             int minutes=BusLife.duration(t,s,c.place,desired);

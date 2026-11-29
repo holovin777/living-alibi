@@ -1220,6 +1220,7 @@ func _update_navigation() -> void:
             owned_car.get_node("RoadEffects").update_effects(false,false,false,0,100,false)
         if driving:owned_car.hide()
         _sync_civilian(world.get("civilianCar"),pos)
+        if driving:civilian_car.hide()
         _sync_parked_vehicle(reserve_bus,world.get("parkedBus"),pos,Vector3(0,0.05,0))
         if reserve_bus.visible:reserve_bus.rotation.y=float(world["parkedBus"].get("heading",0))
         _sync_parked_vehicle(reserve_truck,world.get("parkedTruck"),pos,Vector3(0,0.05,0))

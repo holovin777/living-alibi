@@ -651,6 +651,8 @@ final class WorldDatabase implements AutoCloseable {
             }
             db.commit();
             if(town!=null) {
+                // Cache only successfully committed values; a rollback must never mark dirty data clean.
+                committedIndustry.putAll(town.industryStocks);
                 town.pendingArchive.clear();
                 town.pendingTransfers.clear();
                 town.pendingDecisions.clear();
@@ -1170,12 +1172,14 @@ final class WorldDatabase implements AutoCloseable {
             if(k.startsWith(prefix))return true;
         return false;
     }
+    private final java.util.Map<String,Integer> committedIndustry=new java.util.HashMap<>();
     private void persistIndustry(TownLife.Town town) throws SQLException {
         try(PreparedStatement p=db.prepareStatement("""
                 INSERT INTO industry_stocks(stock_id,quantity) VALUES(?,?)
                 ON CONFLICT(stock_id) DO UPDATE SET quantity=excluded.quantity
                 """)) {
             for(var entry:town.industryStocks.entrySet()) {
+                if(java.util.Objects.equals(committedIndustry.get(entry.getKey()),entry.getValue()))continue;
                 p.setString(1,entry.getKey());
                 p.setInt(2,entry.getValue());
                 p.addBatch();

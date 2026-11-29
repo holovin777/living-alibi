@@ -932,7 +932,7 @@ public final class GameSession implements AutoCloseable {
                 if(parked==null||Math.hypot(parked.x()-x,parked.z()-z)>5)throw new IllegalArgumentException("Approach the municipal reserve bus at the station.");
                 parkedAt=new GeoProjection.Point(parked.x(),parked.z());parkedHeading=parked.heading();
             }else if(stolen){
-                if(civilian==null||!civilian.district().equals(p.place.name())||Math.hypot(civilian.x()-x,civilian.z()-z)>5)
+                if(civilian==null||Math.hypot(civilian.x()-x,civilian.z()-z)>5)
                     throw new IllegalArgumentException("Approach a civilian car in your current district.");
                 parkedAt=new GeoProjection.Point(civilian.x(),civilian.z());parkedHeading=civilian.heading();
             }else{
@@ -982,6 +982,7 @@ public final class GameSession implements AutoCloseable {
                 else if(bus)VehicleTheftLife.takeBus(copy,clock,truth,observations,witnesses);
                 else{
                     var owner=copy.people.values().stream().filter(c->c.generationIndex==civilian.ownerIndex()).findFirst().orElseThrow();
+                    copy.player.place=TownLife.Place.valueOf(civilian.district());copy.player.destination=copy.player.place;
                     VehicleTheftLife.take(copy,clock,owner,truth,observations,witnesses);
                 }
                 closeGeoMotor(copy,linked,copy.player.place);
@@ -1007,9 +1008,12 @@ public final class GameSession implements AutoCloseable {
             else if(!geoDrive.stolen){copy.player.carPlace=destination;VehicleParkingLife.save(copy,pointAt.x(),pointAt.z(),geoDrive.heading(map));}
             else{
                 if(!geoDrive.lightKind.isEmpty())VehicleTheftLife.parkReserveLight(copy,geoDrive.lightKind,destination,pointAt.x(),pointAt.z(),geoDrive.heading(map));
-                VehicleTheftLife.recover(copy);
+                if(!geoDrive.bus&&!geoDrive.truck&&geoDrive.lightKind.isEmpty()){
+                    VehicleTheftLife.set(copy,"stolen-remainder",GeoDrive.fuelRemainder(geoDrive.meters,geoDrive.lightKind));
+                    VehicleTheftLife.abandonCar(copy,destination,pointAt.x(),pointAt.z(),geoDrive.heading(map));
+                }else VehicleTheftLife.recover(copy);
             }
-            int remainder=(int)Math.round((geoDrive.meters%100)*1000);
+            int remainder=GeoDrive.fuelRemainder(geoDrive.meters,geoDrive.lightKind);
             if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.set(copy,geoDrive.lightKind,"remainder",remainder);
             else if(!geoDrive.stolen)VehicleTheftLife.set(copy,"owned-remainder",remainder);
             closeGeoMotor(copy,linked,destination);
@@ -1032,7 +1036,7 @@ public final class GameSession implements AutoCloseable {
         var next=geoDrive.copy();next.lastStep=now;next.condition=condition;next.tireMask=driveParts(geoDrive).tires();
         var previousPosition=geoDrive.position(map);
         double elapsed=(now-geoDrive.lastStep)/1e9;
-        int oldUnits=(int)(next.meters/100);
+        double previousMeters=next.meters;
         double budget,traveled;
         double impactVelocity=Math.abs(geoDrive.speed)*3.6;
         if(next.freePosition!=null){
@@ -1047,7 +1051,7 @@ public final class GameSession implements AutoCloseable {
         }
         if(budget<0.000001&&!next.buildingImpact&&!next.vehicleImpact){geoDrive=next;return drivePose(map,"");}
         if(next.waitingForSignal&&traveled<0.001){geoDrive=next;return drivePose(map,"Waiting for green light.");}
-        int units=(int)(next.meters/100)-oldUnits;
+        int units=GeoDrive.fuelUsed(previousMeters,next.meters,next.lightKind);
         int impact=0;
         double impactSpeed=0;
         if((traveled>0.01||next.buildingImpact||next.vehicleImpact)&&now-geoLastImpact>2_000_000_000L){
@@ -1074,15 +1078,15 @@ public final class GameSession implements AutoCloseable {
         var copy=town.copy();var linked=openGeoMotor(copy,state.day);
         copy.player.place=destination;copy.player.destination=destination;copy.player.cycling=false;
         if(next.stolen){
-            VehicleTheftLife.set(copy,"fuel",fuel-units);VehicleTheftLife.set(copy,"condition",condition-3*units-impact);
+            VehicleTheftLife.set(copy,"fuel",fuel-units);VehicleTheftLife.set(copy,"condition",condition-units-impact);
         }else if(!next.lightKind.isEmpty()){
             LightMotorLife.savePose(copy,next.lightKind,destination,next.position(map).x(),next.position(map).z(),next.heading(map));
             LightMotorLife.set(copy,next.lightKind,"fuel",fuel-units);
-            LightMotorLife.set(copy,next.lightKind,"condition",condition-3*units-impact);
+            LightMotorLife.set(copy,next.lightKind,"condition",condition-units-impact);
         }else{
-            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-3*units-impact);
+            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-units-impact);
         }
-        int remainder=(int)Math.round((next.meters%100)*1000);
+        int remainder=GeoDrive.fuelRemainder(next.meters,next.lightKind);
         if(!next.stolen&&!next.lightKind.isEmpty())LightMotorLife.set(copy,next.lightKind,"remainder",remainder);
         else VehicleTheftLife.set(copy,next.stolen?"stolen-remainder":"owned-remainder",remainder);
         var pedestrianTruth=new ArrayList<TownLife.Event>();
@@ -1103,7 +1107,7 @@ public final class GameSession implements AutoCloseable {
         if(!pedestrianTruth.isEmpty())next.speed*=.45;
         if(impact>0){
             String kind=next.truck?"truck":next.bus?"bus":next.lightKind.isEmpty()?"car":next.lightKind;
-            int actualDamage=Math.min(impact,Math.max(0,condition-3*units));
+            int actualDamage=Math.min(impact,Math.max(0,condition-units));
             if(next.lightKind.isEmpty())VehicleDamageLife.collision(copy,next.stolen?VehicleDamageLife.stolen(copy):VehicleDamageLife.own(copy),actualDamage,geoDrive.speed<0,next.steering);
             accidentMessage=RoadAccidentLife.record(copy,state,kind,next.stolen,actualDamage,impactSpeed).message();
         }
@@ -2142,6 +2146,7 @@ public final class GameSession implements AutoCloseable {
         int initialMaxDays=RebirthLife.maxWaitDays(candidateTown);
         boolean background="Persistent world routine.".equals(message)||"Routine while away.".equals(message);
         final boolean conversationalClock=background||"Time passed.".equals(message)||message.startsWith("Waited ");
+        long simulationStarted=System.nanoTime();
         events.addAll(LifeSimulation.advance(candidateState,minutes,
                 current->{
                     if(conversationalClock)holdGeoConversation(candidateTown,current);
@@ -2167,7 +2172,11 @@ public final class GameSession implements AutoCloseable {
             message+=" Born as "+RebirthLife.child(candidateTown).name+".";
         RebirthLife.synchronize(candidateTown);
         PassportLife.ensure(candidateTown,candidateState);
+        long beforeSave=System.nanoTime();
         db.save(candidateState,events,List.of(),candidateTown,truth,observations,interactions);
+        long saved=System.nanoTime();
+        if(minutes>0&&saved-simulationStarted>700_000_000L)
+            System.getLogger(GameSession.class.getName()).log(System.Logger.Level.INFO,"World step: minutes="+minutes+", compute="+(beforeSave-simulationStarted)/1_000_000L+" ms, sqlite="+(saved-beforeSave)/1_000_000L+" ms");
         state=candidateState;
         town=candidateTown;
         recentPeerEvents.addAll(interactions);
