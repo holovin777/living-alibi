@@ -25,7 +25,8 @@ final class VehicleTheftLife {
     static void take(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){
         take(t,s,null,events,observations);
     }
-    static void take(TownLife.Town t,WorldState s,TownLife.Citizen owner,List<TownLife.Event> events,List<TownLife.Observation> observations){
+    static void take(TownLife.Town t,WorldState s,TownLife.Citizen owner,List<TownLife.Event> events,List<TownLife.Observation> observations){take(t,s,owner,events,observations,null);}
+    static void take(TownLife.Town t,WorldState s,TownLife.Citizen owner,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
         if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t))))throw new IllegalArgumentException("A stolen vehicle is already in your custody.");
         if(owner!=null&&(owner==RebirthLife.child(t)||missing(t,owner)||!(NpcTransportLife.enabled(t)?NpcTransportLife.owns(t,owner):owner(owner))||(NpcTransportLife.enabled(t)?NpcTransportLife.mode(t,owner)==NpcTransportLife.CAR||NpcTransportLife.parked(t,owner)!=t.player.place:owner.travelRemaining>0||owner.place!=t.player.place)))
@@ -34,32 +35,30 @@ final class VehicleTheftLife {
         set(t,"condition",owner!=null&&NpcTransportLife.enabled(t)&&NpcTransportLife.get(t,owner,"initialized")==1?NpcTransportLife.get(t,owner,"condition"):75);
         set(t,"owner",owner==null?0:owner.generationIndex);
         set(t,"origin",t.player.place.ordinal()+1);
-        boolean officer=PlayerLife.visible(t).stream().anyMatch(c->PoliceLife.officer(c)&&PoliceLife.scheduled(c,s.day,s.minute)&&!"SLEEPING".equals(c.activity));
-        TownLife.publish(t,s,"visitor:"+t.player.incarnation,t.player.place,"A civilian vehicle was reported stolen.",events,observations);
-        if(owner!=null)events.add(new TownLife.Event(s.day,s.minute,owner.id,owner.place,owner.currentSpace(),"The resident vehicle was reported missing."));
-        JusticeLife.reportTheft(t,s,officer,events,observations);
+        incident(t,s,t.player.place,"A civilian vehicle was taken.",events,observations,sceneWitnesses);
+        if(owner!=null)events.add(new TownLife.Event(s.day,s.minute,owner.id,owner.place,owner.currentSpace(),"The resident vehicle is missing."));
     }
-    static void takeBus(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){
+    static void takeBus(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){takeBus(t,s,events,observations,null);}
+    static void takeBus(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
         if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t)))||t.player.place!=TownLife.Place.STAZIONE)throw new IllegalArgumentException("Municipal reserve bus unavailable.");
         if(reserveFuel(t,"bus")<1||reserveCondition(t,"bus")<3)throw new IllegalArgumentException("Reserve bus needs service.");
         set(t,"light-kind",0);set(t,"active",1);set(t,"bus",1);set(t,"truck",0);set(t,"owner",0);set(t,"fuel",reserveFuel(t,"bus"));set(t,"condition",reserveCondition(t,"bus"));
         set(t,"origin",t.player.place.ordinal()+1);
-        boolean officer=PlayerLife.visible(t).stream().anyMatch(c->PoliceLife.officer(c)&&PoliceLife.scheduled(c,s.day,s.minute)&&!"SLEEPING".equals(c.activity));
-        TownLife.publish(t,s,"visitor:"+t.player.incarnation,t.player.place,"A municipal reserve bus was reported stolen.",events,observations);
-        JusticeLife.reportTheft(t,s,officer,events,observations);
+        incident(t,s,t.player.place,"A municipal reserve bus was taken.",events,observations,sceneWitnesses);
     }
-    static void takeTruck(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){
+    static void takeTruck(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations){takeTruck(t,s,events,observations,null);}
+    static void takeTruck(TownLife.Town t,WorldState s,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
         if(active(t)||(RebirthLife.active(t)&&!RebirthLife.linkedAdult(t,RebirthLife.child(t)))||t.player.place!=TownLife.Place.WORKSHOP)throw new IllegalArgumentException("Reserve truck unavailable.");
         if(reserveFuel(t,"truck")<1||reserveCondition(t,"truck")<3)throw new IllegalArgumentException("Reserve truck needs service.");
         set(t,"light-kind",0);set(t,"active",1);set(t,"bus",0);set(t,"truck",1);set(t,"owner",0);
         set(t,"fuel",reserveFuel(t,"truck"));set(t,"condition",reserveCondition(t,"truck"));
         set(t,"origin",t.player.place.ordinal()+1);
-        TownLife.publish(t,s,"visitor:"+t.player.incarnation,t.player.place,"A freight reserve truck was reported stolen.",events,observations);
-        JusticeLife.reportTheft(t,s,PlayerLife.visible(t).stream().anyMatch(c->PoliceLife.officer(c)&&PoliceLife.scheduled(c,s.day,s.minute)&&!"SLEEPING".equals(c.activity)),events,observations);
+        incident(t,s,t.player.place,"A freight reserve truck was taken.",events,observations,sceneWitnesses);
     }
-    static void takeLight(TownLife.Town t,WorldState s,String kind,List<TownLife.Event> events,List<TownLife.Observation> observations){
+    static void takeLight(TownLife.Town t,WorldState s,String kind,List<TownLife.Event> events,List<TownLife.Observation> observations){takeLight(t,s,kind,events,observations,null);}
+    static void takeLight(TownLife.Town t,WorldState s,String kind,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
         TransportLife.ready(t.player);JusticeLife.requireFree(t);
         boolean scooter=kind.equals("scooter");
         if(!scooter&&!kind.equals("motorcycle"))throw new IllegalArgumentException("Unknown reserve vehicle.");
@@ -68,8 +67,24 @@ final class VehicleTheftLife {
             throw new IllegalArgumentException("Reserve two-wheeler unavailable.");
         set(t,"active",1);set(t,"bus",0);set(t,"truck",0);set(t,"light-kind",scooter?1:2);set(t,"owner",0);
         set(t,"fuel",reserveFuel(t,kind));set(t,"condition",reserveCondition(t,kind));set(t,"origin",depot.ordinal()+1);
-        TownLife.publish(t,s,"visitor:"+t.player.incarnation,depot,"A municipal "+kind+" was reported stolen.",events,observations);
-        JusticeLife.reportTheft(t,s,PlayerLife.visible(t).stream().anyMatch(c->PoliceLife.officer(c)&&PoliceLife.scheduled(c,s.day,s.minute)&&!"SLEEPING".equals(c.activity)),events,observations);
+        incident(t,s,depot,"A municipal "+kind+" was taken.",events,observations,sceneWitnesses);
+    }
+    private static void incident(TownLife.Town t,WorldState s,TownLife.Place place,String text,List<TownLife.Event> events,List<TownLife.Observation> observations,java.util.Set<String> sceneWitnesses){
+        int start=observations.size();
+        if(sceneWitnesses==null)TownLife.publish(t,s,"visitor:"+t.player.incarnation,place,text,events,observations);
+        else{
+            var event=new TownLife.Event(s.day,s.minute,"visitor:"+t.player.incarnation,place,TownLife.publicSpace(place),text);
+            events.add(event);
+            for(String id:sceneWitnesses){
+                var witness=t.people.get(id);
+                if(witness==null||!witness.alive||witness==RebirthLife.child(t)||"SLEEPING".equals(witness.activity))continue;
+                observations.add(new TownLife.Observation(id,s.day,s.minute,place,event.spaceId(),text));
+                KnowledgeLife.witnessed(t,event,id);
+            }
+        }
+        boolean officer=observations.subList(start,observations.size()).stream().map(o->t.people.get(o.witnessId()))
+            .anyMatch(c->c!=null&&c!=RebirthLife.child(t)&&PoliceLife.officer(c)&&PoliceLife.scheduled(c,s.day,s.minute)&&!"SLEEPING".equals(c.activity));
+        JusticeLife.reportTheft(t,s,officer,events,observations);
     }
     static void recover(TownLife.Town t){
         if(bus(t)||truck(t)||!lightKind(t).isEmpty()){
