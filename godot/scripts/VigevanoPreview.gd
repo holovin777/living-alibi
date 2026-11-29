@@ -110,6 +110,12 @@ var drive_heading:=0.0
 var drive_goal:=Vector3.ZERO
 var driving:=false
 var drive_timer:=0.0
+var drive_blend:=1.0
+var drive_blend_seconds:=0.12
+var drive_blend_start:=Vector3.ZERO
+var drive_blend_yaw:=0.0
+var drive_last_pose_msec:=0
+var drive_exit_pending:=false
 var requested_turn:=0
 var impact_flash:=0.0
 var impact_overlay: ColorRect
@@ -438,7 +444,7 @@ func _input(event: InputEvent) -> void:
                     return
         if driving:
             if event.keycode==KEY_G:
-                residents.drive_command("exit",pos)
+                drive_exit_pending=true
             elif event.physical_keycode==KEY_A or event.keycode==KEY_LEFT:requested_turn=-1
             elif event.physical_keycode==KEY_D or event.keycode==KEY_RIGHT:requested_turn=1
             return
@@ -1079,6 +1085,12 @@ func _drive_pose(pose: Dictionary) -> void:
         if not was_driving and rider_body.visible:_build_rider(kind=="SCOOTER")
         driving_body.scale=Vector3(1.40,1.55,1.30) if driving_bus or driving_truck else Vector3.ONE
         server_drive_speed=float(pose.get("speedKmh",0))
+        var now:=Time.get_ticks_msec()
+        drive_blend_seconds=clampf(float(now-drive_last_pose_msec)/1000.0,0.08,0.30) if drive_last_pose_msec>0 else 0.12
+        drive_last_pose_msec=now
+        drive_blend_start=walker.position
+        drive_blend_yaw=walker.rotation.y
+        drive_blend=0.0
         drive_goal=Vector3(float(pose["x"]),1.05,float(pose["z"]))
         drive_heading=float(pose.get("heading",0))
         if not was_driving:
@@ -1087,6 +1099,10 @@ func _drive_pose(pose: Dictionary) -> void:
             head.rotation=Vector3.ZERO
             drive_speed=0.0
             walker.position=drive_goal
+            drive_blend=1.0
+            drive_blend_start=drive_goal
+            drive_blend_yaw=drive_heading
+            drive_exit_pending=false
             driving_body.position=walker.position-Vector3(0,1.0,0)
             driving_body.rotation.y=drive_heading
             owned_car.hide()
@@ -1127,6 +1143,8 @@ func _reset_driving_view() -> void:
     linked_age=-999 # next walking frame restores the age-specific camera
     drive_speed=0.0
     server_drive_speed=0.0
+    drive_exit_pending=false
+    drive_last_pose_msec=0
     drive_audio.update_drive(false,0,false,0)
 
 func _drive_frame(delta: float) -> void:
@@ -1140,13 +1158,14 @@ func _drive_frame(delta: float) -> void:
         var location: Dictionary=residents.world.get("playerDistrict",{})
         if not location.is_empty():_sync_spawn(Vector2(float(location["x"]),float(location["z"])))
         return
-    walker.position=walker.position.move_toward(drive_goal,delta*maxf(12.0,absf(server_drive_speed)/3.6*1.2))
-    walker.rotation.y=lerp_angle(walker.rotation.y,drive_heading,minf(delta*5.0,1.0))
+    drive_blend=minf(1.0,drive_blend+delta/drive_blend_seconds)
+    walker.position=drive_blend_start.lerp(drive_goal,drive_blend)
+    walker.rotation.y=lerp_angle(drive_blend_yaw,drive_heading,drive_blend)
     driving_body.position=walker.position-Vector3(0,1.0,0)
     driving_body.rotation.y=walker.rotation.y
     drive_speed=lerpf(drive_speed,server_drive_speed,minf(delta*5.0,1.0))
     drive_audio.update_drive(true,absf(drive_speed),Input.is_physical_key_pressed(KEY_W),delta)
-    var steering_input:=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
+    var steering_input:=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
     driving_body.update_instruments(drive_speed,steering_input,delta)
     if not driving_light.is_empty():
         rider_body.position=walker.position-Vector3(0,1.0,0)
@@ -1155,16 +1174,20 @@ func _drive_frame(delta: float) -> void:
         if is_instance_valid(rider_speed):rider_speed.text="%02d km/h" % roundi(drive_speed)
     _stream()
     drive_timer+=delta
-    if drive_timer>=0.20:
+    if drive_timer>=0.10 and not residents.action_pending:
         drive_timer=0
+        if drive_exit_pending:
+            drive_exit_pending=false
+            residents.drive_command("exit",Vector2(walker.position.x,walker.position.z))
+            return
         var braking:=Input.is_physical_key_pressed(KEY_SPACE)
-        var reversing:=Input.is_physical_key_pressed(KEY_S)
+        var reversing:=Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
         var handbrake:=Input.is_physical_key_pressed(KEY_SHIFT)
-        var accelerating:=Input.is_physical_key_pressed(KEY_W)
+        var accelerating:=Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
         if not residents.action_pending and (accelerating or braking or reversing or handbrake or absf(server_drive_speed)>0.01 or requested_turn!=0):
             var turn:=requested_turn
-            if Input.is_physical_key_pressed(KEY_A):turn=-1
-            elif Input.is_physical_key_pressed(KEY_D):turn=1
+            if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):turn=-1
+            elif Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))
             residents.drive_command(command,Vector2(walker.position.x,walker.position.z),turn)
             if residents.action_pending:requested_turn=0
