@@ -132,7 +132,7 @@ final class PlayerLife {
             TownLife.Place.NORTH_RESIDENCES, TownLife.Place.SOUTH_RESIDENCES,
             TownLife.Place.RIVER, TownLife.Place.WOODS,
             TownLife.Place.QUARRY, TownLife.Place.FACTORY, TownLife.Place.CENTRO, TownLife.Place.PORTICI, TownLife.Place.FARM, TownLife.Place.FUEL_STATION, TownLife.Place.LOGISTICS_DEPOT,
-             TownLife.Place.BORGO_SUD, TownLife.Place.PIAZZA_FONTANA, TownLife.Place.GIARDINI, TownLife.Place.STAZIONE, TownLife.Place.VIA_TIGLI).stream(),CityExpansionLife.outerPlaces().stream()).toList();
+             TownLife.Place.BORGO_SUD, TownLife.Place.PIAZZA_FONTANA, TownLife.Place.GIARDINI, TownLife.Place.STAZIONE, TownLife.Place.VIA_TIGLI).stream(),java.util.stream.Stream.concat(CityExpansionLife.outerPlaces().stream(),VenueLife.PLACES.stream())).toList();
 
     static List<TownLife.Place> publicPlaces() {return PUBLIC_PLACES;}
     static TownLife.Place destination(String input) {
