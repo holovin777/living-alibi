@@ -13,10 +13,11 @@ final class PedestrianImpactLife {
     }
     static boolean strike(TownLife.Town t,WorldState s,TownLife.Citizen c,double speed){
         if(c==null||!c.alive||fallen(t,s,c)||speed<5)return false;
-        int loss=Math.min(Math.max(0,c.health-1),injury(speed));
+        int loss=Math.min(c.health,injury(speed));
         c.health-=loss;
         t.industryStocks.put(key(c),now(s)+Math.max(2,Math.min(12,injury(speed)/3)));
-        c.travelRemaining=0;c.destination=c.place;c.activity="OUTSIDE_HOME";
+        c.travelRemaining=0;c.destination=c.place;c.activity=c.health==0?"DECEASED":"OUTSIDE_HOME";
+        if(c.health==0)c.alive=false;
         return true;
     }
     static String playerKey(TownLife.Town t,String field){
@@ -29,8 +30,13 @@ final class PedestrianImpactLife {
         var c=RebirthLife.child(t);
         if(RebirthLife.active(t)){
             if(!RebirthLife.linkedAdult(t,c)||!c.alive)return false;
-            c.health=Math.max(1,c.health-injury(speed));RebirthLife.synchronize(t);
-        }else t.player.health=Math.max(1,t.player.health-injury(speed));
+            c.health=Math.max(0,c.health-injury(speed));
+            if(c.health==0){c.alive=false;c.activity="DECEASED";}
+            else RebirthLife.synchronize(t);
+        }else {
+            t.player.health=Math.max(0,t.player.health-injury(speed));
+            if(t.player.health==0)t.player.alive=false;
+        }
         t.industryStocks.put(playerKey(t,"until"),now(s)+2);
         t.industryStocks.merge(playerKey(t,"serial"),1,Integer::sum);
         return true;
