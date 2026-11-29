@@ -5,6 +5,8 @@ import java.util.List;
 /** Lightweight independent physiology, jobs and travel for generated residents. */
 final class PopulationLife {
     private PopulationLife() { }
+    // Session-only flag, removed before saving by GameSession.
+    static final String GEO_CONTROL="session:geo-control";
     // Stable chronotypes; children retain their original protected routine.
     static int sleepStart(TownLife.Citizen c){
         if(c.age<18)return 1320;
@@ -78,6 +80,8 @@ final class PopulationLife {
             EducationLife.set(town,c,"dirt",Math.min(100,EducationLife.get(town,c,"dirt")+2));
         }
         boolean child=DemographyLife.child(c),retired="Retired".equals(c.occupation);
+        boolean manualControl=RebirthLife.linkedAdult(town,c)&&town.industryStocks.getOrDefault(GEO_CONTROL,0)==c.generationIndex;
+        boolean outside=manualControl&&("OUTSIDE_HOME".equals(c.activity)||"TRAVELING".equals(c.activity));
         // Keep each resident's need cycles independent of everyone else's.
         int hungerPhase=Math.floorMod(c.generationIndex*7,12);
         int thirstPhase=Math.floorMod(c.generationIndex*3,10);
@@ -85,7 +89,7 @@ final class PopulationLife {
         if((minute+thirstPhase)%10==0)c.thirst=clamp(c.thirst+1);
         boolean venueCommute=c.employed&&c.age>=18&&c.age<67&&!RebirthLife.linkedAdult(town,c)&&!EmploymentLife.sick(c,clock.day)&&VenueLife.preparing(town,c,minute);
         boolean venueShift=c.employed&&c.age>=18&&c.age<67&&!RebirthLife.linkedAdult(town,c)&&!EmploymentLife.sick(c,clock.day)&&VenueLife.scheduled(town,c,clock.day,minute);
-        boolean sleeping=sleepWindow(c,minute)&&!RebirthLife.manuallyAwake(town,c,clock)&&!venueCommute&&!venueShift;
+        boolean sleeping=manualControl?"SLEEPING".equals(c.activity):sleepWindow(c,minute)&&!RebirthLife.manuallyAwake(town,c,clock)&&!venueCommute&&!venueShift;
         if(minute%15==0)c.fatigue=clamp(c.fatigue+(sleeping?-3:1));
         if(RegionalRailLife.away(town,c,clock)){c.activity="REGIONAL_TRIP";return;}
         if("REGIONAL_TRIP".equals(c.activity))c.activity="OUTSIDE_HOME";
@@ -129,7 +133,7 @@ final class PopulationLife {
         TownLife.Place youthVisit=child?YouthClubLife.visitDestination(town,c,clock):null;
         TownLife.Place coding=child?YouthClubLife.destination(town,c,clock):null;
         TownLife.Place teenWork=child?TeenLife.destination(town,c,clock):null;
-        if(RebirthLife.outsideHome(town,c)&&(sleeping||sick)){
+        if(!manualControl&&RebirthLife.outsideHome(town,c)&&(sleeping||sick)){
             RebirthLife.resumeRoutine(town);manual=null;
         }
         // A missing-child assignment takes priority over ordinary work and
@@ -202,6 +206,10 @@ final class PopulationLife {
         var evacuation=FireEvacuationLife.destination(town,c,desired);
         if(evacuation!=null)desired=evacuation;
         else if(FireRecoveryLife.closed(town,desired)&&!FireServiceLife.assigned(town,c))desired=TownLife.Place.PARK;
+        if(manualControl){
+            // The geographic client owns ordinary locomotion while connected.
+            desired=c.place;c.destination=c.place;c.travelRemaining=0;
+        }
         if(c.travelRemaining>0 || c.place!=desired) {
             NpcTransportLife.depart(town,c,desired,clock);
             TownLife.move(town,c,desired,clock,events,observations);
@@ -254,7 +262,8 @@ final class PopulationLife {
             c.water--;c.thirst=clamp(c.thirst-52);
             TownLife.publish(town,clock,c.id,c.place,c.name+" drank water.",events,observations);
         }
-        if(evacuation!=null)c.activity=FireHousingLife.accommodated(town,c)&&c.place==FireHousingLife.PLACE?"TEMPORARY_HOUSING":"EVACUATED";
+        if(outside)c.activity="OUTSIDE_HOME";
+        else if(evacuation!=null)c.activity=FireHousingLife.accommodated(town,c)&&c.place==FireHousingLife.PLACE?"TEMPORARY_HOUSING":"EVACUATED";
         else if(FireServiceLife.assigned(town,c)&&c.place==FireServiceLife.site(town))c.activity="FIREFIGHTING";
         else if(search!=null&&manual==null)c.activity="SEARCHING_FOR_CHILD";
         else if(RebirthLife.childOutsideHome(town,c))c.activity="OUTSIDE_HOME";
