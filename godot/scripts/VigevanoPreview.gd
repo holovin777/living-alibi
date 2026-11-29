@@ -416,7 +416,7 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
         return
     if actions_panel.visible:
-        if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_ESCAPE or (event.keycode in [KEY_F,KEY_I] and not get_viewport().gui_get_focus_owner() is TextEdit and not get_viewport().gui_get_focus_owner() is LineEdit)):
+        if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_ESCAPE or (event.keycode in [KEY_F,KEY_I,KEY_K] and not get_viewport().gui_get_focus_owner() is TextEdit and not get_viewport().gui_get_focus_owner() is LineEdit)):
             actions_panel.hide()
             var focus:=get_viewport().gui_get_focus_owner()
             if focus!=null:focus.release_focus()
@@ -477,6 +477,10 @@ func _input(event: InputEvent) -> void:
             phone_panel.set_viewer(Vector2(walker.position.x,walker.position.z))
             phone_panel.open_phone(residents.world)
             Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+            get_viewport().set_input_as_handled()
+            return
+        if event.keycode==KEY_K and residents.connected:
+            _open_groceries()
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_I and residents.connected:
@@ -1332,6 +1336,44 @@ func _near_office_computer() -> bool:
     var at:=Vector2(walker.position.x,walker.position.z)-room_exit
     return minf(at.distance_to(Vector2(-4,4.1)),at.distance_to(Vector2(4,4.1)))<=2.0
 
+func _grocery_contents(show_home: bool) -> void:
+    var groceries=residents.world.get("groceries")
+    if not groceries is Dictionary:
+        WorkPanel.label(action_list,GeoLang.choose("Bag unavailable","Borsa non disponibile"))
+        return
+    WorkPanel.label(action_list,GeoLang.choose("Bag","Borsa")+" · %s/%s" % [groceries.get("used",0),groceries.get("capacity",12)])
+    for item in groceries.get("bag",[]):
+        WorkPanel.label(action_list,GeoLang.pair(str(item.get("name","")))+" ×"+str(item.get("count",0)))
+    if groceries.get("bag",[]).is_empty():WorkPanel.label(action_list,GeoLang.choose("Empty","Vuota"))
+    if show_home:
+        WorkPanel.label(action_list,GeoLang.choose("Fridge and pantry","Frigo e dispensa"))
+        for item in groceries.get("fridge",[]):
+            WorkPanel.label(action_list,GeoLang.pair(str(item.get("name","")))+" ×"+str(item.get("count",0)))
+        if groceries.get("fridge",[]).is_empty():WorkPanel.label(action_list,GeoLang.choose("Empty","Vuoti"))
+
+func _open_groceries() -> void:
+    for child in action_list.get_children():
+        action_list.remove_child(child)
+        child.queue_free()
+    var heading:=Label.new()
+    heading.text=GeoLang.choose("My grocery bag · K","La mia borsa · K")
+    heading.add_theme_font_size_override("font_size",20)
+    action_list.add_child(heading)
+    var home:=str(room.get("id",""))=="HOME"
+    _grocery_contents(home)
+    for action in residents.world.get("actions",[]):
+        var id:=str(action.get("id",""))
+        if id.begins_with("local-grocery-") and not id.begins_with("local-grocery-buy-"):
+            _add_custody_button(id,str(action.get("label",id)))
+    var close_bag:=Button.new()
+    close_bag.text=GeoLang.choose("Close","Chiudi")
+    close_bag.pressed.connect(func():
+        actions_panel.hide()
+        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+    action_list.add_child(close_bag)
+    actions_panel.show()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
 func _open_identity() -> void:
     for child in action_list.get_children():
         action_list.remove_child(child)
@@ -1339,6 +1381,10 @@ func _open_identity() -> void:
     var heading:=Label.new()
     heading.text="CARTA D'IDENTITÀ / IDENTITY"
     action_list.add_child(heading)
+    var bag_button:=Button.new()
+    bag_button.text=GeoLang.choose("Grocery bag · K","Borsa della spesa · K")
+    bag_button.pressed.connect(_open_groceries)
+    action_list.add_child(bag_button)
     var inspect:=Button.new()
     inspect.text=GeoLang.choose("Inspect my arms · B","Guarda le mie braccia · B")
     inspect.pressed.connect(func():
@@ -1472,6 +1518,12 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             if available.has(id):_add_custody_button(str(id),str(labels[id]))
         if not available.has("rebirth-home-meal") and not available.has("rebirth-wake"):
             WorkPanel.label(action_list,GeoLang.choose("No meal currently available: check food supplies and hunger.","Pasto non disponibile: controlla le scorte e la fame."))
+        var fridge_button:=Button.new()
+        fridge_button.text=GeoLang.choose("Bag and fridge · K","Borsa e frigorifero · K")
+        fridge_button.pressed.connect(_open_groceries)
+        action_list.add_child(fridge_button)
+        if available.has("local-grocery-unload"):
+            _add_custody_button("local-grocery-unload",GeoLang.choose("Unload all groceries","Svuota borsa nel frigo"))
         var more_home:=Button.new()
         more_home.text=GeoLang.choose("Other activities","Altre attività")
         more_home.pressed.connect(func():_open_actions(false,true))
@@ -1493,10 +1545,11 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
                 title.text=GeoLang.choose(str(service.get("location",{}).get("label",venue_id)),str(service.get("italian",venue_id)))
                 break
         info.text=GeoLang.choose("Available services","Servizi disponibili")
+        if venue_id=="SUPERMARKET":_grocery_contents(false)
         var available:=0
         for action in residents.world.get("actions",[]):
             var id:=str(action.get("id",""))
-            if id.begins_with("local-venue-"):
+            if id.begins_with("local-venue-") or id.begins_with("local-grocery-buy-"):
                 _add_custody_button(id,str(action.get("label","")))
                 available+=1
         if available==0:
