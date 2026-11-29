@@ -178,7 +178,7 @@ func _commercial_venue(kind: String) -> void:
                 for y in [0.42,0.95,1.48,1.94]:
                     _box(Vector3(x,y,-5.65),Vector3(3.4,0.07,0.6),cream)
                     for j in range(8):
-                        var tint:=Color("#91b5a0") if kind=="PHARMACY" else [Color("#a75448"),Color("#c9ad67"),Color("#729963")][j%3]
+                        var tint: Color=Color("#91b5a0") if kind=="PHARMACY" else [Color("#a75448"),Color("#c9ad67"),Color("#729963")][j%3]
                         _box(Vector3(x-1.4+j*0.4,y+0.14,-5.4),Vector3(0.23,0.24,0.25),tint,false)
             if kind=="SUPERMARKET":
                 for x in [-5.7,5.7]:
