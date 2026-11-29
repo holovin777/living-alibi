@@ -846,15 +846,20 @@ public final class GameSession implements AutoCloseable {
         var next=geoDrive.copy();next.lastStep=now;
         var previousPosition=geoDrive.position(map);
         double elapsed=(now-geoDrive.lastStep)/1e9;
-        next.updateSteering(turn,elapsed);
-        double budget=next.controlBudget(command,elapsed,next.targetLimit(map)/3.6);
-        if(budget<0.001){geoDrive=next;return drivePose(map,"");}
         int oldUnits=(int)(next.meters/100);
-        boolean reversing=geoDrive.speed<0||next.speed<0;
-        double impactVelocity=Math.max(Math.abs(geoDrive.speed),Math.abs(next.speed))*3.6;
-        double traveled=next.freePosition!=null?next.moveFree(map.freeSpace,turn,budget,reversing):reversing?next.reverse(map,budget):next.advance(map,turn,budget);
-        if(traveled+0.001<budget)next.speed=0;
-        else next.speed=Math.min(next.speed,next.vehicleLimit(next.targetLimit(map))/3.6);
+        double budget,traveled;
+        double impactVelocity=Math.abs(geoDrive.speed)*3.6;
+        if(next.freePosition!=null){
+            var motion=next.arcadeStep(map.freeSpace,command,turn,elapsed,next.targetLimit(map)/3.6);
+            budget=motion.requested();traveled=motion.traveled();
+            impactVelocity=Math.max(impactVelocity,next.impactSpeed);
+        }else{
+            budget=next.controlBudget(command,elapsed,next.targetLimit(map)/3.6);
+            boolean reversing=geoDrive.speed<0||next.speed<0;
+            traveled=reversing?next.reverse(map,budget):next.advance(map,turn,budget);
+            if(traveled+0.001<budget)next.speed=0;
+        }
+        if(budget<0.000001&&!next.buildingImpact){geoDrive=next;return drivePose(map,"");}
         if(next.waitingForSignal&&traveled<0.001){geoDrive=next;return drivePose(map,"Waiting for green light.");}
         int units=(int)(next.meters/100)-oldUnits;
         int impact=0;
@@ -918,7 +923,7 @@ public final class GameSession implements AutoCloseable {
         if(geoDrive==null){var at=map.point(town.player.place);return new GeoDrive.Pose(false,false,at.x(),at.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);}
         var p=geoDrive.position(map);
         return new GeoDrive.Pose(true,geoDrive.stolen,p.x(),p.z(),geoDrive.heading(map),
-            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)geoDrive.vehicleLimit(geoDrive.targetLimit(map)),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message);
+            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)geoDrive.vehicleLimit(geoDrive.targetLimit(map)),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch);
     }
     synchronized GeoProjection.View geoNearby(GeoProjection map,double x,double z)throws SQLException{
         var target=geoDrive==null?new GeoProjection.Point(x,z):geoDrive.position(map);
