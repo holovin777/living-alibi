@@ -688,6 +688,70 @@ public final class GameSession implements AutoCloseable {
     private GeoDrive geoDrive;
     private List<GeoDrive.Obstacle> driveObstacles=List.of();
     private long driveObstaclesAt;
+    private List<GeoProjection.Actor> impactActors=List.of();
+    private Map<String,GeoProjection.TrafficCar> previousTraffic=Map.of();
+    private long previousTrafficAt;
+    // Swept contact against the geographic scene, independent of render FPS.
+    static boolean pedestrianContact(GeoProjection.Point from,GeoProjection.Point to,GeoProjection.Point person,double yaw,double width,double length){
+        double distance=from.distance(to);
+        if(distance<.01)return false;
+        int steps=Math.max(1,(int)Math.ceil(distance/.20));
+        for(int i=0;i<=steps;i++){
+            var at=from.lerp(to,i/(double)steps);
+            double dx=person.x()-at.x(),dz=person.z()-at.z();
+            if(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<=width+.30
+                &&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<=length+.30)return true;
+        }
+        return false;
+    }
+    private boolean strikeResident(TownLife.Town copy,GeoProjection map,GeoProjection.Actor actor,double speed){
+        var c=copy.people.get(actor.id());
+        if(c==RebirthLife.child(copy)||!PedestrianImpactLife.strike(copy,state,c,speed))return false;
+        var at=new GeoProjection.Point(actor.x(),actor.z());
+        c.place=map.nearest(at);c.destination=c.place;
+        NpcTransportLife.set(copy,c,"mode",NpcTransportLife.WALK);
+        NpcTransportLife.rememberDisplaced(copy,c,state,at.x(),at.z());
+        return true;
+    }
+    private boolean trafficInjuries(GeoProjection map,GeoProjection.View view,GeoProjection.Point player)throws SQLException{
+        long now=System.nanoTime();
+        double elapsed=(now-previousTrafficAt)/1e9;
+        var current=new HashMap<String,GeoProjection.TrafficCar>();
+        for(var car:view.traffic())current.put(car.id(),car);
+        var previous=previousTraffic;
+        previousTraffic=Map.copyOf(current);previousTrafficAt=now;
+        if(view.interior()!=null||view.confined()||!view.alive()||elapsed<.15||elapsed>2.5)return false;
+        TownLife.Town copy=null;
+        var truth=new ArrayList<TownLife.Event>();
+        var observations=new ArrayList<TownLife.Observation>();
+        for(var car:current.values()){
+            var old=previous.get(car.id());
+            if(old==null||!Objects.equals(old.trip(),car.trip()))continue;
+            var a=new GeoProjection.Point(old.x(),old.z());var b=new GeoProjection.Point(car.x(),car.z());
+            double distance=a.distance(b),speed=distance/elapsed*3.6;
+            // Ignore coarse simulation jumps, not real rendered movement.
+            if(distance>20||speed<5||speed>85)continue;
+            double yaw=Math.atan2(-(b.x()-a.x()),-(b.z()-a.z()));
+            boolean heavy=Set.of("BUS","TRUCK","FIRE","AMBULANCE").contains(car.kind());
+            double width=heavy?1.2:.92,length=heavy?3.75:2.0;
+            if(geoDrive==null&&pedestrianContact(a,b,player,yaw,width,length)){
+                if(copy==null)copy=town.copy();
+                if(PedestrianImpactLife.hitPlayer(copy,state,speed))
+                    truth.add(new TownLife.Event(state.day,state.minute,car.id(),map.nearest(player),TownLife.publicSpace(map.nearest(player)),"A pedestrian was injured in a traffic accident."));
+            }
+            for(var actor:view.residents()){
+                if("FALLEN".equals(actor.pose()))continue;
+                var at=new GeoProjection.Point(actor.x(),actor.z());
+                if(at.distance(b)>25||!pedestrianContact(a,b,at,yaw,width,length))continue;
+                if(copy==null)copy=town.copy();
+                if(strikeResident(copy,map,actor,speed))
+                    truth.add(new TownLife.Event(state.day,state.minute,car.id(),map.nearest(at),TownLife.publicSpace(map.nearest(at)),"A resident was injured in a traffic accident."));
+            }
+        }
+        if(truth.isEmpty())return false;
+        applyInternal(copy,0,"Traffic accident / Incidente stradale.",RebirthLife.active(copy),state.copy(),truth,observations);
+        return true;
+    }
     private void captureDriveObstacles(GeoProjection.View view){
         var obstacles=new ArrayList<GeoDrive.Obstacle>();
         for(var car:view.traffic()){
@@ -910,9 +974,16 @@ public final class GameSession implements AutoCloseable {
             if(collision){impactSpeed=impactVelocity;impact=RoadAccidentLife.damage(impactSpeed);next.speed=0;geoLastImpact=now;}
         }
         var destination=map.nearest(next.position(map));
+        var struck=new ArrayList<GeoProjection.Actor>();
+        if(traveled>.01&&impactVelocity>=5&&now-driveObstaclesAt<1_600_000_000L)
+            for(var actor:impactActors){
+                if("FALLEN".equals(actor.pose()))continue;
+                var at=new GeoProjection.Point(actor.x(),actor.z());
+                if(at.distance(previousPosition)<25&&pedestrianContact(previousPosition,next.position(map),at,next.heading(map),next.halfWidth(),next.halfLength()))struck.add(actor);
+            }
         // Keep transient motion in GeoDrive; persist on district changes, resource
         // consumption, damage, and periodic checkpoints rather than every input.
-        if(units==0&&impact==0&&destination==town.player.place&&now-next.lastCheckpoint<2_000_000_000L){
+        if(struck.isEmpty()&&units==0&&impact==0&&destination==town.player.place&&now-next.lastCheckpoint<2_000_000_000L){
             geoDrive=next;
             return drivePose(map,next.vehicleImpact?"Vehicle obstructed by traffic.":next.buildingImpact?"Vehicle blocked. Reverse to clear.":"");
         }
@@ -931,7 +1002,22 @@ public final class GameSession implements AutoCloseable {
         int remainder=(int)Math.round((next.meters%100)*1000);
         if(!next.stolen&&!next.lightKind.isEmpty())LightMotorLife.set(copy,next.lightKind,"remainder",remainder);
         else VehicleTheftLife.set(copy,next.stolen?"stolen-remainder":"owned-remainder",remainder);
-        String accidentMessage="";
+        var pedestrianTruth=new ArrayList<TownLife.Event>();
+        var pedestrianObservations=new ArrayList<TownLife.Observation>();
+        for(var actor:struck)if(strikeResident(copy,map,actor,impactVelocity)){
+            var at=new GeoProjection.Point(actor.x(),actor.z());
+            var place=map.nearest(at);
+            var event=new TownLife.Event(state.day,state.minute,"visitor:"+copy.player.incarnation,place,TownLife.publicSpace(place),"A pedestrian was injured in a traffic accident.");
+            pedestrianTruth.add(event);
+            for(var witness:impactActors){
+                if(witness.id().equals(actor.id())||"FALLEN".equals(witness.pose()))continue;
+                if(new GeoProjection.Point(witness.x(),witness.z()).distance(at)>12)continue;
+                pedestrianObservations.add(new TownLife.Observation(witness.id(),state.day,state.minute,place,event.spaceId(),event.text()));
+                KnowledgeLife.witnessed(copy,event,witness.id());
+            }
+        }
+        String accidentMessage=pedestrianTruth.isEmpty()?"":"Pedestrian injured / Pedone ferito.";
+        if(!pedestrianTruth.isEmpty())next.speed*=.45;
         if(impact>0){
             String kind=next.truck?"truck":next.bus?"bus":next.lightKind.isEmpty()?"car":next.lightKind;
             int actualDamage=Math.min(impact,Math.max(0,condition-3*units));
@@ -950,8 +1036,8 @@ public final class GameSession implements AutoCloseable {
             }
         }
         closeGeoMotor(copy,linked,destination);
-        applyInternal(copy,0,!accidentMessage.isEmpty()?accidentMessage:checkMessage.isEmpty()?"Driving.":checkMessage,RebirthLife.active(copy));geoDrive=next;
-        return drivePose(map,!checkMessage.isEmpty()?checkMessage:impact>0?accidentMessage:next.waitingForSignal?"Waiting for green light.":next.vehicleImpact?"Vehicle obstructed by traffic.":next.buildingImpact?"Vehicle blocked by building or map boundary. Reverse to clear.":traveled<0.001?"Vehicle stopped.":"");
+        applyInternal(copy,0,!accidentMessage.isEmpty()?accidentMessage:checkMessage.isEmpty()?"Driving.":checkMessage,RebirthLife.active(copy),state.copy(),pedestrianTruth,pedestrianObservations);geoDrive=next;
+        return drivePose(map,!checkMessage.isEmpty()?checkMessage:!accidentMessage.isEmpty()?accidentMessage:next.waitingForSignal?"Waiting for green light.":next.vehicleImpact?"Vehicle obstructed by traffic.":next.buildingImpact?"Vehicle blocked by building or map boundary. Reverse to clear.":traveled<0.001?"Vehicle stopped.":"");
     }
     private int driveResource(GeoDrive drive,String field){
         if(drive.stolen)return VehicleTheftLife.get(town,field);
@@ -973,6 +1059,8 @@ public final class GameSession implements AutoCloseable {
         }else if(JusticeLife.confined(town)||!town.player.alive||geoInterior!=null&&town.player.place!=geoInterior)geoInterior=null;
         if(geoInterior!=null&&GeoProjection.residential(geoInterior)&&!GeoProjection.ownHome(town,state)&&!IntercomLife.insideVisit(town,state.day,state.minute))geoInterior=null;
         var view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior);
+        if(trafficInjuries(map,view,target))view=map.view(town,state,target,geoResponse==null?null:geoResponse.view(map),geoInterior);
+        impactActors=view.interior()==null?view.residents():List.of();
         if(geoDrive!=null)captureDriveObstacles(view);
         return view;
     }
