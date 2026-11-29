@@ -74,6 +74,9 @@ func build(record: Dictionary) -> void:
         _box(Vector3(0,0.35,-3.0),Vector3(0.4,0.7,0.5),Color("#5c6871"))
         _box(Vector3(-4,0.9,-4),Vector3(2,1.8,0.6),Color("#65574f"))
         return
+    if kind in ["PIZZERIA","GELATERIA","RESTAURANT","PHARMACY","BARBERSHOP","SUPERMARKET","HOTEL"]:
+        _commercial_venue(kind)
+        return
     # Back-wall furnishings leave the resident grid and central aisle clear.
     match kind:
         "MARKET","BAKERY","LIBRARY":
@@ -145,6 +148,73 @@ func build(record: Dictionary) -> void:
         add_child(lamp)
         _box(Vector3(x,3.12,0),Vector3(1.7,0.12,0.65),Color("#f5ecd5"),false)
     _sign(str(record.get("label","")),Vector3(0,2.9,-6.72))
+
+func _commercial_venue(kind: String) -> void:
+    var wood:=Color("#967353")
+    var steel:=Color("#75828a")
+    var cream:=Color("#e8e2cf")
+    var names: Dictionary={"PIZZERIA":"PIZZERIA","GELATERIA":"GELATERIA","RESTAURANT":"RISTORANTE","PHARMACY":"FARMACIA","BARBERSHOP":"BARBIERE","SUPERMARKET":"SUPERMERCATO","HOTEL":"ALBERGO"}
+    _sign(str(names[kind])+" · F",Vector3(0,2.65,-6.65))
+    # Match the shared Java staff positions at z=-4.7; keep the central aisle clear.
+    for i in range(6):
+        var x: float=-5.0+i*2.0
+        _box(Vector3(x,0.45,-3.65),Vector3(1.7,0.9,0.65),cream if kind=="PHARMACY" else wood)
+    match kind:
+        "PIZZERIA","RESTAURANT":
+            _box(Vector3(0,0.8,-6.05),Vector3(2.2,1.6,1.35),Color("#a67153"))
+            _box(Vector3(0,0.92,-5.34),Vector3(1.25,0.55,0.06),Color("#353030"),false)
+            _box(Vector3(0,1.95,-6.05),Vector3(1.25,0.7,1.0),steel)
+            _dining_tables(wood)
+        "GELATERIA":
+            for i in range(6):
+                var x: float=-5.0+i*2.0
+                _box(Vector3(x,1.10,-3.65),Vector3(1.65,0.35,0.72),steel)
+                for j in range(3):
+                    _box(Vector3(x-0.45+j*0.45,1.3,-3.62),Vector3(0.32,0.07,0.38),[Color("#e7b6b0"),Color("#a1ba83"),cream][j],false)
+            _dining_tables(wood)
+        "PHARMACY","SUPERMARKET":
+            for x in [-5.0,0.0,5.0]:
+                _box(Vector3(x,1.05,-6.0),Vector3(3.4,2.1,0.55),cream if kind=="PHARMACY" else steel)
+                for y in [0.42,0.95,1.48,1.94]:
+                    _box(Vector3(x,y,-5.65),Vector3(3.4,0.07,0.6),cream)
+                    for j in range(8):
+                        var tint:=Color("#91b5a0") if kind=="PHARMACY" else [Color("#a75448"),Color("#c9ad67"),Color("#729963")][j%3]
+                        _box(Vector3(x-1.4+j*0.4,y+0.14,-5.4),Vector3(0.23,0.24,0.25),tint,false)
+            if kind=="SUPERMARKET":
+                for x in [-5.7,5.7]:
+                    _box(Vector3(x,0.55,1.0),Vector3(0.8,1.1,3.8),steel)
+                    for j in range(8):
+                        _box(Vector3(x,1.16,-0.6+j*0.45),Vector3(0.38,0.15,0.28),Color("#c9ad67"),false)
+        "BARBERSHOP":
+            for x in [-4.6,4.6]:
+                _box(Vector3(x,1.65,-6.77),Vector3(1.7,1.6,0.07),Color("#aebfc8"),false)
+                _box(Vector3(x,0.58,1.0),Vector3(0.68,0.22,0.70),Color("#303e48"))
+                _box(Vector3(x,0.94,1.29),Vector3(0.68,0.75,0.19),Color("#303e48"))
+                _box(Vector3(x,0.24,1.0),Vector3(0.22,0.48,0.22),steel)
+                _box(Vector3(x,0.43,1.0),Vector3(0.95,0.09,0.55),steel)
+        "HOTEL":
+            _sign("RECEPTION",Vector3(0,2.15,-6.64))
+            for x in [-5.5,5.5]:
+                _box(Vector3(x,0.38,2.6),Vector3(0.9,0.76,2.6),wood)
+                _box(Vector3(x,0.70,2.6),Vector3(1.05,0.18,2.4),cream)
+            _box(Vector3(0,1.8,-6.72),Vector3(2.6,0.65,0.1),wood,false)
+            for i in range(8):
+                _box(Vector3(-1.1+i*0.31,1.8,-6.62),Vector3(0.13,0.2,0.08),steel,false)
+    for x in [-3.5,3.5]:
+        var lamp:=OmniLight3D.new()
+        lamp.position=Vector3(x,2.9,0)
+        lamp.light_energy=0.85
+        lamp.omni_range=12
+        add_child(lamp)
+
+func _dining_tables(wood: Color) -> void:
+    for x in [-5.7,5.7]:
+        for z in [1.4,4.1]:
+            _box(Vector3(x,0.74,z),Vector3(0.95,0.08,0.95),wood)
+            _box(Vector3(x,0.36,z),Vector3(0.13,0.72,0.13),Color("#555c5d"))
+            for dz in [-0.72,0.72]:
+                _box(Vector3(x,0.43,z+dz),Vector3(0.43,0.09,0.42),wood)
+                _box(Vector3(x,0.20,z+dz),Vector3(0.10,0.40,0.10),Color("#555c5d"))
 
 func _fire_station() -> void:
     # Shared workshop wing; keep the existing exit and resident grid clear.
