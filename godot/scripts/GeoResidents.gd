@@ -24,6 +24,7 @@ var remark_seen:=""
 var remark_time:=0.0
 var remark_label: Label3D
 var action_pending:=false
+var pending_action_label:=""
 const WALK_SPEED=1.55
 const TALK_RANGE=6.0
 const SPEECH_TIMEOUT=145.0
@@ -134,6 +135,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     has_snapshot=true
     traffic.set_java_population(true)
     var newly_confined:=bool(parsed.get("confined",false)) and not bool(world.get("confined",false))
+    var newly_released:=bool(world.get("confined",false)) and not bool(parsed.get("confined",false)) and str(parsed.get("justice",{}).get("status",""))=="RELEASED"
     world=parsed
     if bool(parsed.get("confined",false)):
         if bool(driving.get("active",false)):
@@ -154,6 +156,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         for record in people.values():record["node"].queue_free()
         people.clear()
         interior_changed.emit(room)
+    if newly_released:last_message=preload("res://scripts/GeoLanguage.gd").choose("Sentence completed. You are free.","Pena scontata. Sei libero.")
     if parsed.get("playerDistrict") is Dictionary:
         var place: Dictionary=parsed["playerDistrict"]
         var life: Dictionary=parsed.get("life",{})
@@ -310,6 +313,8 @@ func _action(endpoint: String,data: Dictionary) -> void:
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
     action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait-extended","custody-wait","custody-yard-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
+    if action_pending:
+        pending_action_label=endpoint if endpoint=="speak" else endpoint+":"+str(data.get("id",data.get("command","")))
     if action_pending and str(data.get("id",""))=="rebirth-wait-extended":
         last_message="Simulating childhood / Simulazione infanzia..."
 
@@ -331,7 +336,9 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     var response_message:=HttpReply.describe(result,code,parsed)
     if not response_message.is_empty():last_message=response_message
     if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty():
-        push_warning("Geographic HTTP action: result=%d status=%d body_bytes=%d" % [result,code,body.size()])
+        var reason:=response_message.replace("\n"," ").replace("\r"," ").left(240)
+        push_warning("Geographic HTTP action %s: result=%d status=%d body_bytes=%d reason=%s" % [pending_action_label,result,code,body.size(),reason])
+    pending_action_label=""
     if was_speech:
         var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200 and not str(parsed.get("message","")).is_empty()
         if ok and not conversation_id.is_empty():
