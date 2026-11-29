@@ -116,6 +116,19 @@ func _blood(node: Node3D,record: Dictionary) -> void:
     stain.scale=Vector3(1.25,1,0.7)
     record["blood"]=stain
 
+# Short local reaction only: the Java schedule and identity remain unchanged.
+func alert_near(origin: Vector2,radius: float,urgent: bool=false) -> void:
+    if not room.is_empty():return
+    for id in people:
+        var record: Dictionary=people[id]
+        if str(record.get("pose","STAND"))=="FALLEN":continue
+        var node: Node3D=record["node"]
+        var offset:=Vector2(node.position.x,node.position.z)-origin
+        if offset.length()>radius:continue
+        record["alert_time"]=2.0 if urgent else 0.85
+        record["alert_origin"]=origin
+        record["alert_urgent"]=urgent
+
 func update_residents(pos: Vector2,delta: float) -> void:
     if not enabled:return
     elapsed+=delta
@@ -173,7 +186,18 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var leg_r: Node3D=node.get_node("LegR")
         record["phase"]=float(record["phase"])+delta*3.0
         var wave:=sin(float(record["phase"]))
-        if id==conversation_id and bool(record.get("talkable",false)):
+        var alert: float=maxf(0.0,float(record.get("alert_time",0.0))-delta)
+        record["alert_time"]=alert
+        if alert>0.0 and id!=conversation_id and room.is_empty():
+            var origin: Vector2=record.get("alert_origin",pos)
+            var toward:=origin-Vector2(node.position.x,node.position.z)
+            if toward.length()>0.1:node.rotation.y=lerp_angle(node.rotation.y,atan2(-toward.x,-toward.y),minf(1.0,delta*9.0))
+            var urgent: bool=bool(record.get("alert_urgent",false))
+            leg_l.rotation.x=0.0
+            leg_r.rotation.x=0.0
+            left.rotation.x=lerpf(left.rotation.x,-0.6 if urgent else -0.15,minf(delta*8.0,1.0))
+            right.rotation.x=lerpf(right.rotation.x,-0.9 if urgent else -0.25,minf(delta*8.0,1.0))
+        elif id==conversation_id and bool(record.get("talkable",false)):
             var toward:=pos-Vector2(node.position.x,node.position.z)
             var thinking:=speech_request
             var phase:=float(record["phase"])
@@ -277,6 +301,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     day=int(parsed.get("day",1))
     minute=int(parsed.get("minute",0))
     var seen: Dictionary={}
+    var accidents: Array[Vector2]=[]
     for person in parsed["residents"]:
         var id:=str(person["id"])
         var pose:=str(person.get("pose","STAND"))
@@ -291,6 +316,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         else:
             people[id]["goal"]=goal
             people[id]["talkable"]=bool(person.get("talkable",false))
+        if pose=="FALLEN" and str(people[id].get("pose","STAND"))!="FALLEN":accidents.append(Vector2(goal.x,goal.z))
         people[id]["activity"]=str(person.get("activity",""))
         people[id]["pose"]=pose
         people[id]["heading"]=float(person.get("heading",0))
@@ -299,6 +325,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         if not seen.has(id):
             people[id]["node"].queue_free()
             people.erase(id)
+    for accident in accidents:alert_near(accident,12.0,true)
 
 func _update_remark(pos: Vector2,delta: float) -> void:
     remark_time=maxf(0.0,remark_time-delta)
