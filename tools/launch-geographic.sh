@@ -59,6 +59,13 @@ if ! bash "$ROOT/tools/install-realistic-vehicles.sh" --auto; then
     echo "Some realistic vehicle assets are unavailable; using bundled models where needed." >&2
 fi
 "$GODOT" --headless --path "$ROOT/godot" --import
+# Import can succeed despite a script parse error. Refuse to start a broken client.
+for script in GeoArchitecture.gd GeoInterior.gd VigevanoPreview.gd; do
+    if ! "$GODOT" --headless --path "$ROOT/godot" --check-only --script "res://scripts/$script"; then
+        echo "Godot script check failed: $script. SQLite save untouched." >&2
+        exit 1
+    fi
+done
 if [[ "$PREVIEW" == true ]]; then
     exec "${GODOT_COMMAND[@]}" --path "$ROOT/godot" res://scenes/vigevano.tscn -- "--city-map=$ROOT/$MAP.json"
 fi
