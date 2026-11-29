@@ -4,6 +4,12 @@ var lamps: Dictionary={}
 var horn: AudioStreamPlayer3D
 var smoke: CPUParticles3D
 var last_condition: int=100
+var flames: CPUParticles3D
+var blast: CPUParticles3D
+var fire_light: OmniLight3D
+var observed_condition: int=-1
+var blast_count: int=0
+var flash_remaining: float=0.0
 var damage_meshes: Dictionary={}
 var tire_meshes: Array[MeshInstance3D]=[]
 
@@ -53,6 +59,75 @@ func configure(kind: String,player: bool=false) -> void:
     smoke.mesh=mesh
     smoke.emitting=false
     add_child(smoke)
+    # Separate visual state from Java's authoritative mechanical condition.
+    flames=_hot_particles(Vector3(0,1.0,-length*.70),24,.7,false)
+    blast=_hot_particles(Vector3(0,1.0,-length*.70),48,.65,true)
+    fire_light=OmniLight3D.new()
+    fire_light.position=flames.position
+    fire_light.light_color=Color("#ff8a35")
+    fire_light.omni_range=5.0
+    fire_light.shadow_enabled=false
+    fire_light.visible=false
+    add_child(fire_light)
+
+func _hot_particles(at: Vector3,count: int,lifetime_seconds: float,burst: bool) -> CPUParticles3D:
+    var particles:=CPUParticles3D.new()
+    particles.position=at
+    particles.amount=count
+    particles.lifetime=lifetime_seconds
+    particles.one_shot=burst
+    particles.explosiveness=1.0 if burst else 0.0
+    particles.direction=Vector3.UP
+    particles.spread=180.0 if burst else 26.0
+    particles.gravity=Vector3(0,-2.0,0) if burst else Vector3(0,.8,0)
+    particles.initial_velocity_min=2.0 if burst else .7
+    particles.initial_velocity_max=6.0 if burst else 1.7
+    particles.scale_amount_min=.5
+    particles.scale_amount_max=1.6
+    var shape:=SphereMesh.new()
+    shape.radius=.17 if burst else .10
+    shape.height=shape.radius*2.0
+    shape.radial_segments=6
+    shape.rings=3
+    var material:=StandardMaterial3D.new()
+    material.albedo_color=Color("#ff9c36")
+    material.emission_enabled=true
+    material.emission=Color("#ff5920")
+    material.emission_energy_multiplier=2.2
+    shape.material=material
+    particles.mesh=shape
+    particles.emitting=false
+    add_child(particles)
+    return particles
+
+func _process(delta: float) -> void:
+    if not is_instance_valid(fire_light):return
+    flash_remaining=maxf(0.0,flash_remaining-delta)
+    var burning: bool=flames.emitting
+    fire_light.visible=burning or flash_remaining>0.0
+    fire_light.light_energy=(1.25+.35*sin(Time.get_ticks_msec()*.024) if burning else 0.0)+flash_remaining*12.0
+
+func update_fire(condition: int,active: bool) -> void:
+    if not is_instance_valid(flames):return
+    if not active:
+        flames.emitting=false
+        blast.emitting=false
+        flash_remaining=0.0
+        fire_light.visible=false
+        observed_condition=-1
+        return
+    flames.emitting=condition<=10
+    # An already wrecked car entering view must not explode again.
+    if observed_condition>0 and condition<=0:
+        blast.restart()
+        blast.emitting=true
+        flash_remaining=.55
+        blast_count+=1
+    elif condition>10:
+        blast.emitting=false
+        flash_remaining=0.0
+    observed_condition=condition
+    fire_light.visible=flames.emitting or flash_remaining>0.0
 
 func _lamp(id: String,at: Vector3,color: Color,size: Vector3) -> void:
     var part:=MeshInstance3D.new()
@@ -84,6 +159,7 @@ func update_effects(lights: bool,braking: bool,reversing: bool,indicator: int,co
         _glow("turn_front"+suffix,2.5 if turn else 0.0)
         _glow("turn_rear"+suffix,2.5 if turn else 0.0)
     if is_instance_valid(smoke):smoke.emitting=active and condition<35
+    update_fire(condition,active)
     last_condition=condition
 
 func _damage_patch(at: Vector3,size: Vector3,angle: float) -> MeshInstance3D:

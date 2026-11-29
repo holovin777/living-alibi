@@ -1043,7 +1043,9 @@ func _update_navigation() -> void:
             traffic.set_plate(owned_car,str(world.get("ownedCarPlate","")))
             var parked_fx=_traffic_effects(owned_car,"CAR")
             parked_fx.update_parts(world.get("ownedCarParts",{}))
-            parked_fx.update_effects(false,false,false,0,int(world.get("carCondition",100)),false)
+            parked_fx.update_effects(false,false,false,0,int(world.get("carCondition",100)),not driving and room.is_empty())
+        elif is_instance_valid(owned_car.get_node_or_null("RoadEffects")):
+            owned_car.get_node("RoadEffects").update_effects(false,false,false,0,100,false)
         if driving:owned_car.hide()
         _sync_civilian(world.get("civilianCar"),pos)
         _sync_parked_vehicle(reserve_bus,world.get("parkedBus"),pos,Vector3(0,0.05,0))
@@ -1394,6 +1396,7 @@ func _sync_commutes(records: Array) -> void:
         _vehicle_shape(commute_models[id],kind,room.is_empty())
         var fx=_traffic_effects(commute_models[id],kind)
         fx.last_condition=int(record.get("condition",100))
+        fx.update_parts(record.get("parts",{}))
         if kind in ["AMBULANCE","FIRE"]:EmergencySound.update(commute_models[id],kind,responding)
         if record.get("route",[]).size()>=2:
             if not commute_motion.has(id) or commute_motion[id].trip!=str(record.get("trip","")):
