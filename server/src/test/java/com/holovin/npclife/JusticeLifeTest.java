@@ -14,6 +14,11 @@ class JusticeLifeTest {
         var clock=new WorldState();var town=TownLife.create(clock);
         var truth=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
         clock.minute=600;town.player.money=20;
+        for(var witness:java.util.List.of(town.get("marco"),town.get("elena"))){
+            witness.place=TownLife.Place.PARK;witness.destination=witness.place;witness.travelRemaining=0;witness.activity="FREE_TIME";
+        }
+        town.player.place=TownLife.Place.PARK;
+        TownLife.publish(town,clock,"visitor:"+town.player.incarnation,town.player.place,"Test incident.",truth,observations);
         JusticeLife.report(town,clock,false,false,truth,observations);
         assertEquals("REPORTED",JusticeLife.view(town,clock).status());
         clock.minute=660;JusticeLife.tick(town,clock,truth,observations);
@@ -36,6 +41,28 @@ class JusticeLifeTest {
         JusticeLife.payFine(town);
         assertEquals(5,town.player.money);
         assertEquals(0,JusticeLife.view(town,clock).fineOutstanding());
+    }
+    @Test
+    void accusationsWithoutCorroborationDoNotProduceConvictions(){
+        var s=new WorldState();s.minute=600;var t=TownLife.create(s);
+        var truth=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
+        JusticeLife.reportTheft(t,s,false,truth,observations);
+        assertEquals("NONE",JusticeLife.view(t,s).status());
+        var witness=t.get("marco");
+        witness.place=TownLife.Place.PARK;witness.activity="FREE_TIME";witness.travelRemaining=0;
+        t.player.place=TownLife.Place.PARK;
+        var event=new TownLife.Event(s.day,s.minute,"visitor:"+t.player.incarnation,t.player.place,TownLife.publicSpace(t.player.place),"Test incident.");
+        truth.add(event);
+        var statement=new TownLife.Observation(witness.id,s.day,s.minute,event.place(),event.spaceId(),event.text());
+        observations.add(statement);observations.add(statement);
+        JusticeLife.reportTheft(t,s,false,truth,observations);
+        assertEquals("REPORTED",JusticeLife.view(t,s).status());
+        assertEquals(1,JusticeLife.evidenceCount(t));
+        assertFalse(JusticeLife.sufficientEvidence(t.copy()));
+        assertThrows(IllegalArgumentException.class,()->JusticeLife.dispatchDetain(t,s,truth,observations));
+        s.minute+=60;JusticeLife.tick(t,s,truth,observations);
+        assertFalse(JusticeLife.confined(t));
+        assertEquals(0,JusticeLife.view(t,s).convictions());
     }
     @Test
     void custodyPersistsAndNormalTravelIsRejectedByServer() throws Exception {
