@@ -2114,6 +2114,9 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         for action in choices:
             if str(action.get("id",""))=="rebirth-return":returning=true
         info.text=GeoLang.choose("Your previous life ended. Its history and city are preserved. Continue to the next life.","La tua vita precedente è terminata. La storia e la città sono conservate. Continua nella prossima vita.") if returning else GeoLang.choose("No active character yet. Choose an available action below. The same city and save are preserved.","Nessun personaggio attivo. Scegli un'azione disponibile. La città e il salvataggio sono conservati.")
+        if choices.any(func(a):return str(a.get("id",""))=="rebirth-first-boy"):
+            title.text=GeoLang.choose("Create your character","Crea il tuo personaggio")
+            info.text=GeoLang.choose("Choose the sex of your next newborn character.","Scegli il sesso del tuo nuovo personaggio.")
         for action in choices:
             var id:=str(action.get("id",""))
             if not id.begins_with("rebirth-"):continue
