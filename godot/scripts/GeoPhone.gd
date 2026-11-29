@@ -13,7 +13,17 @@ var fingerprint:=0
 var status: Label
 
 func _ready() -> void:
-    custom_minimum_size=Vector2(330,480)
+    custom_minimum_size=Vector2(350,520)
+    var shell:=StyleBoxFlat.new()
+    shell.bg_color=Color("#17252e")
+    shell.border_color=Color("#687985")
+    shell.set_border_width_all(2)
+    shell.set_corner_radius_all(22)
+    shell.content_margin_left=14
+    shell.content_margin_right=14
+    shell.content_margin_top=12
+    shell.content_margin_bottom=12
+    add_theme_stylebox_override("panel",shell)
     var outer:=VBoxContainer.new()
     add_child(outer)
     var heading:=HBoxContainer.new()
@@ -33,7 +43,7 @@ func _ready() -> void:
     var tabs:=GridContainer.new()
     tabs.columns=3
     outer.add_child(tabs)
-    for tab in ["Home","Places","Web","Calls","Messages","Contacts","Jobs","Bank","Meetings"]:
+    for tab in ["Home","Places","Web"]:
         var btn:=Button.new()
         btn.text=_tab_name(tab)
         btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -112,6 +122,10 @@ func _render() -> void:
             var app:=Button.new()
             app.text=_tab_name(tab)
             app.custom_minimum_size=Vector2(140,64)
+            var tile:=StyleBoxFlat.new()
+            tile.bg_color=Color("#304b57") if tab in ["Places","Jobs"] else Color("#263842")
+            tile.set_corner_radius_all(12)
+            app.add_theme_stylebox_override("normal",tile)
             app.size_flags_horizontal=Control.SIZE_EXPAND_FILL
             app.pressed.connect(_switch.bind(tab))
             grid.add_child(app)
