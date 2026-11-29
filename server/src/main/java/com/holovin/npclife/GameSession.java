@@ -810,7 +810,7 @@ public final class GameSession implements AutoCloseable {
         return c;
     }
     static boolean geoConversationInRange(GeoProjection.Actor actor,double x,double z){
-        return actor.talkable()&&Math.hypot(actor.x()-x,actor.z()-z)<=6;
+        return actor.talkable()&&Math.hypot(actor.x()-x,actor.z()-z)<=8;
     }
     private void rememberGeoConversation(GeoProjection.Actor actor,GeoProjection.View view){
         geoConversation=new GeoConversation(actor,geoInterior,view.interior()==null,
@@ -970,6 +970,17 @@ public final class GameSession implements AutoCloseable {
                         if(!map.freeSpace.clear(at.lerp(parkedAt,step/12.0),0.05)){clear=false;break;}
                     }
                     if(clear)witnesses.add(actor.id());
+                }
+                // A nearby on-duty patrol can witness the incident, but only with clear line of sight.
+                for(var patrol:map.patrols(town,state,parkedAt)){
+                    String officerId=patrol.id().substring("patrol-".length());
+                    var officer=town.people.get(officerId);
+                    if(officer==null||!officer.alive||!PoliceLife.scheduled(officer,state.day,state.minute))continue;
+                    var at=new GeoProjection.Point(patrol.x(),patrol.z());
+                    if(at.distance(parkedAt)>18)continue;
+                    boolean clear=true;
+                    for(int step=1;step<12;step++)if(!map.freeSpace.clear(at.lerp(parkedAt,step/12.0),.05)){clear=false;break;}
+                    if(clear)witnesses.add(officerId);
                 }
                 if(occupied){
                     var driver=copy.get(occupiedDriver.id);
