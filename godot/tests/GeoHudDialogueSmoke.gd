@@ -20,11 +20,18 @@ func _check() -> void:
     root.add_child(chat)
     chat.open_for("one")
     chat.add_line("Hello")
-    chat.reply("Ciao",true)
+    chat.reply("Ciao",true,"Unknown officer","Ciao")
+    chat.reply("Mi chiamo Andrea.",true,"Andrea","Mi chiamo Andrea.")
+    if chat.title.text!="Andrea":
+        push_error("Introduced name not displayed");quit(1);return
     chat.open_for("two")
+    if chat.title.text=="Andrea":
+        push_error("NPC name leaked between conversations");quit(1);return
     if not chat.log_view.text.is_empty():
         push_error("Conversation leaked between NPCs");quit(1);return
     chat.open_for("one")
+    if chat.title.text!="Andrea":
+        push_error("Introduced name forgotten on reopening chat");quit(1);return
     if not chat.log_view.text.contains("Ciao"):
         push_error("Conversation history missing");quit(1);return
     var traffic=preload("res://scripts/GeoTraffic.gd").new()

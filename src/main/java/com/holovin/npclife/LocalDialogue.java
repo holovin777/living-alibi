@@ -96,13 +96,14 @@ final class LocalDialogue {
                             String message,WorldSpeechRegion region,String language,boolean recall,com.fasterxml.jackson.databind.node.ObjectNode facts){
         return generateAs(resident.id,resident.activity,resident.sociability,contact,previous,message,region,language,recall,facts);
     }
-    static String custodyOfficer(TownLife.Town town,TownLife.Citizen officer,String id,PlayerLife.Contact contact,String previous,String message,String language,WorldState clock){
+    static String custodyOfficer(TownLife.Town town,TownLife.Citizen officer,String id,String disclosedServiceName,PlayerLife.Contact contact,String previous,String message,String language,WorldState clock){
         var context=officer==null?JSON.createObjectNode():facts(town,officer,contact,clock);
+        if(disclosedServiceName!=null)context.put("npcKnownName",disclosedServiceName);
         context.put("npcOccupation","Duty officer");context.put("npcActivity","Speaking with a person in custody");
         context.put("npcDistrict","Fictional Vigevano institutional scene");
         context.put("sentenceStage",JusticeLife.view(town,clock).status());
         context.put("minutesRemaining",JusticeLife.view(town,clock).minutesRemaining());
-        context.put("institutionalContext","You are a fictional duty officer, not a prisoner. Listen to ordinary personal conversation and respond naturally. Do not invent personal facts, legal advice, institutional procedures, or promises. Do not mention keyboard controls or the game menu. Do not prefix your answer with a speaker name.");
+        context.put("institutionalContext","You are a fictional duty officer, not a prisoner. Listen to ordinary personal conversation and respond naturally, including opinions and everyday topics. Answer the current question first. Distinguish questions about your own work from the prisoner’s sentence. If the player introduced themselves, use their disclosed name occasionally. Never repeat an earlier response just because the conversation is in prison. Do not invent personal facts, legal advice, institutional procedures, or promises. Do not mention keyboard controls or the game menu. Do not prefix your answer with a speaker name.");
         return generateAs(id,"CUSTODY_DUTY",officer==null?60:officer.sociability,contact,previous,message,WorldSpeechRegion.CURRENT,language,false,context);
     }
     private static String generateAs(String residentId,String activity,int sociability,PlayerLife.Contact contact,String previous,String message,WorldSpeechRegion region,String language,boolean recall,com.fasterxml.jackson.databind.node.ObjectNode facts){
@@ -149,7 +150,7 @@ final class LocalDialogue {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
             long start=System.nanoTime();
             var response=HTTP.send(request,HttpResponse.BodyHandlers.ofString());
-            LOG.log(System.Logger.Level.DEBUG,"Ollama HTTP "+response.statusCode()+" in "+(System.nanoTime()-start)/1_000_000+" ms");
+            LOG.log(facts.has("institutionalContext")?System.Logger.Level.INFO:System.Logger.Level.DEBUG,"Ollama HTTP "+response.statusCode()+" in "+(System.nanoTime()-start)/1_000_000+" ms; context="+(facts.has("institutionalContext")?"custody":"resident"));
             if(response.statusCode()!=200){warn("HTTP "+response.statusCode());return null;}
             String reply=JSON.readTree(response.body()).path("message").path("content").asText("").strip();
             return reply.isEmpty()||reply.length()>600?null:reply;

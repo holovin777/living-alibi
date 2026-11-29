@@ -8,6 +8,7 @@ var send_button: Button
 var voice: CheckButton
 var voice_id: String=""
 var history: Dictionary={}
+var speaker_labels: Dictionary={}
 var target: String=""
 var title: Label
 const Lang=preload("res://scripts/GeoLanguage.gd")
@@ -61,9 +62,12 @@ func _ready() -> void:
 
 func open_for(id: String) -> void:
     target=id
-    title.text=Lang.choose("Conversation","Conversazione")
+    title.text=str(speaker_labels.get(id,Lang.choose("Unknown person","Persona sconosciuta")))
     if not history.has(id):
-        if history.size()>=32:history.erase(history.keys()[0])
+        if history.size()>=32:
+            var oldest=history.keys()[0]
+            history.erase(oldest)
+            speaker_labels.erase(oldest)
         history[id]=[]
     _render()
     input.clear()
@@ -93,7 +97,9 @@ func _submit(message: String) -> void:
 
 func reply(message: String, ok: bool,speaker: String="",speech: String="") -> void:
     var words:=speech if not speech.is_empty() else message
-    if ok and not speaker.is_empty():title.text=speaker
+    if ok and not speaker.is_empty():
+        title.text=speaker
+        speaker_labels[target]=speaker
     elif ok:
         var separator:=message.find(": ")
         if separator>0 and separator<60 and not message.substr(0,separator).contains("\n"):

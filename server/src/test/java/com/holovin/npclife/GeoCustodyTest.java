@@ -45,11 +45,21 @@ class GeoCustodyTest {
         JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
         var reply=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Quando esco?","it",false);
         assertTrue(reply.text().contains("60 minuti"));assertFalse(reply.ended());
-        assertEquals("Agente di turno",reply.speaker());
+        assertEquals("Agente sconosciuto",reply.speaker());
+        assertFalse(PlayerLife.knowsResident(t,GeoCustodyDialogue.DUTY));
         var talk=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Non puoi parlare?","it",false);
         assertTrue(talk.text().contains("possiamo parlare"));assertFalse(talk.text().contains("menu F"));
         assertNotEquals(talk.text(),reply.text());
         assertEquals(2,t.player.contacts.get(GeoCustodyDialogue.DUTY).conversations);
+        var intro=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Sono Lorenzo","it",false);
+        assertEquals("Agente sconosciuto",intro.speaker());
+        assertEquals("Lorenzo",t.player.contacts.get(GeoCustodyDialogue.DUTY).knownName);
+        var name=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Come ti chiami?","it",false);
+        assertTrue(name.text().contains(name.speaker()));
+        assertTrue(PlayerLife.knowsResident(t,GeoCustodyDialogue.DUTY));
+        assertEquals(name.speaker(),GeoCustodyDialogue.reply(t.copy(),s,GeoCustodyDialogue.DUTY,"Ciao","it",false).speaker());
+        assertFalse(GeoCustodyDialogue.releaseQuestion("A che ora esci dal lavoro?"));
+        assertFalse(GeoCustodyDialogue.yardQuestion("Ti piace camminare in cortile?"));
         assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Arrivederci","it",false).ended());
         assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,"missing","Ciao","it",false));
     }
