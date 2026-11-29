@@ -67,9 +67,19 @@ def carve(poly, line, width):
         return None
     a,b=line[0],line[-1]
     length=math.dist(a,b)
-    if length<2 or inside(a,poly) or inside(b,poly) or not intersects(a,b,poly):
+    if length<2 or not intersects(a,b,poly):
         return None
     dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
+    # OSM commonly places passage endpoints directly on the building boundary.
+    def boundary(p):
+        return any(abs(cross(c,d,p))<=0.02 and min(c[0],d[0])-0.01<=p[0]<=max(c[0],d[0])+0.01 and min(c[1],d[1])-0.01<=p[1]<=max(c[1],d[1])+0.01 for c,d in zip(poly,poly[1:]+poly[:1]))
+    if (inside(a,poly) and not boundary(a)) or (inside(b,poly) and not boundary(b)):
+        return None
+    if boundary(a):
+        a=[a[0]-dx*3.1,a[1]-dy*3.1]
+    if boundary(b):
+        b=[b[0]+dx*3.1,b[1]+dy*3.1]
+    length=math.dist(a,b)
     def lateral(p): return dx*(p[1]-a[1])-dy*(p[0]-a[0])
     def along(p): return dx*(p[0]-a[0])+dy*(p[1]-a[1])
     if any(abs(lateral(p))>0.15 for p in line):
