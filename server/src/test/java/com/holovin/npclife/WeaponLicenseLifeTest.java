@@ -28,7 +28,7 @@ class WeaponLicenseLifeTest {
             var s=db.load();var t=db.loadTown(s);
             assertTrue(WeaponLicenseLife.view(t,s).valid());
             assertTrue(WeaponLicenseLife.view(t,s).ownsSportWeapon());
-            JusticeLife.report(t,s,false,false,new ArrayList<>(),new ArrayList<>());
+            JusticeLife.report(t,s,true,false,new ArrayList<>(),new ArrayList<>());
             assertFalse(WeaponLicenseLife.view(t,s).valid());
             assertFalse(WeaponLicenseLife.view(t,s).ownsSportWeapon());
             db.save(s,List.of(),List.of(),t,List.of(),List.of(),List.of());
