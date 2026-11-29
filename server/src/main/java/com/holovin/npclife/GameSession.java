@@ -953,7 +953,7 @@ public final class GameSession implements AutoCloseable {
         int fuel=driveResource(geoDrive,"fuel");
         int condition=driveResource(geoDrive,"condition");
         if(fuel<1||condition<3){geoDrive.speed=0;geoDrive.lastStep=now;return drivePose(map,"No fuel or service required. Exit the car.");}
-        var next=geoDrive.copy();next.lastStep=now;next.condition=condition;
+        var next=geoDrive.copy();next.lastStep=now;next.condition=condition;next.tireMask=driveParts(geoDrive).tires();
         var previousPosition=geoDrive.position(map);
         double elapsed=(now-geoDrive.lastStep)/1e9;
         int oldUnits=(int)(next.meters/100);
@@ -1028,6 +1028,7 @@ public final class GameSession implements AutoCloseable {
         if(impact>0){
             String kind=next.truck?"truck":next.bus?"bus":next.lightKind.isEmpty()?"car":next.lightKind;
             int actualDamage=Math.min(impact,Math.max(0,condition-3*units));
+            if(next.lightKind.isEmpty())VehicleDamageLife.collision(copy,next.stolen?VehicleDamageLife.stolen(copy):VehicleDamageLife.own(copy),actualDamage,geoDrive.speed<0,next.steering);
             accidentMessage=RoadAccidentLife.record(copy,state,kind,next.stolen,actualDamage,impactSpeed).message();
         }
         String checkMessage="";
@@ -1046,6 +1047,9 @@ public final class GameSession implements AutoCloseable {
         applyInternal(copy,0,!accidentMessage.isEmpty()?accidentMessage:checkMessage.isEmpty()?"Driving.":checkMessage,RebirthLife.active(copy),state.copy(),pedestrianTruth,pedestrianObservations);geoDrive=next;
         return drivePose(map,!checkMessage.isEmpty()?checkMessage:!accidentMessage.isEmpty()?accidentMessage:next.waitingForSignal?"Waiting for green light.":next.vehicleImpact?"Vehicle obstructed by traffic.":next.buildingImpact?"Vehicle blocked by building or map boundary. Reverse to clear.":traveled<0.001?"Vehicle stopped.":"");
     }
+    private VehicleDamageLife.View driveParts(GeoDrive drive){
+        return drive.lightKind.isEmpty()?VehicleDamageLife.view(town,drive.stolen?VehicleDamageLife.stolen(town):VehicleDamageLife.own(town)):VehicleDamageLife.NONE;
+    }
     private int driveResource(GeoDrive drive,String field){
         if(drive.stolen)return VehicleTheftLife.get(town,field);
         if(!drive.lightKind.isEmpty())return LightMotorLife.get(town,drive.lightKind,field);
@@ -1055,7 +1059,7 @@ public final class GameSession implements AutoCloseable {
         if(geoDrive==null){var at=map.point(town.player.place);return new GeoDrive.Pose(false,false,at.x(),at.z(),0,town.player.carFuel,town.player.carCondition,0,0,"CAR",message);}
         var p=geoDrive.position(map);
         return new GeoDrive.Pose(true,geoDrive.stolen,p.x(),p.z(),geoDrive.heading(map),
-            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)(geoDrive.vehicleLimit(geoDrive.targetLimit(map))*GeoDrive.speedFactor(driveResource(geoDrive,"condition"))),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch);
+            driveResource(geoDrive,"fuel"),driveResource(geoDrive,"condition"),geoDrive.speed*3.6,(int)(geoDrive.vehicleLimit(geoDrive.targetLimit(map))*GeoDrive.speedFactor(driveResource(geoDrive,"condition"))),!geoDrive.lightKind.isEmpty()?geoDrive.lightKind.toUpperCase(java.util.Locale.ROOT):geoDrive.truck?"TRUCK":geoDrive.bus?"BUS":"CAR",message,geoDrive.steering,geoDrive.visualRoll,geoDrive.visualPitch,driveParts(geoDrive));
     }
     synchronized GeoProjection.View geoNearby(GeoProjection map,double x,double z)throws SQLException{
         var target=geoDrive==null?new GeoProjection.Point(x,z):geoDrive.position(map);
