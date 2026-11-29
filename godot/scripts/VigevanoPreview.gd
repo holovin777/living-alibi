@@ -66,6 +66,8 @@ var chat_target:=""
 var shared_mode:=false
 var district_sign: Label3D
 var entrance_signs: Dictionary={}
+var service_boards: Dictionary={}
+var service_landmarks_key:=0
 var actions_panel: PanelContainer
 const PhonePanel=preload("res://scripts/GeoPhone.gd")
 const WorkPanel=preload("res://scripts/GeoWorkPanel.gd")
@@ -472,6 +474,7 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_P and residents.connected:
+            phone_panel.set_viewer(Vector2(walker.position.x,walker.position.z))
             phone_panel.open_phone(residents.world)
             Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
             get_viewport().set_input_as_handled()
@@ -496,7 +499,7 @@ func _input(event: InputEvent) -> void:
             if room.is_empty() and _near_parked_vehicle():
                 var nearest: Dictionary=residents.world.get("nearestDistrict",{})
                 var door: Dictionary=exterior_doors.get(str(nearest.get("id","")),{})
-                if door.is_empty() or pos.distance_to(door["door"])>3.5:
+                if not bool(residents.world.get("canEnter",false)) and (door.is_empty() or pos.distance_to(door["door"])>3.5):
                     residents.last_message="E: building · G: vehicle / E: edificio · G: veicolo"
                     _update_navigation()
                     get_viewport().set_input_as_handled()
@@ -573,6 +576,7 @@ func _menu_action(action: String) -> void:
             if residents.connected:_open_actions()
         "phone":
             if residents.connected:
+                phone_panel.set_viewer(Vector2(walker.position.x,walker.position.z))
                 phone_panel.open_phone(residents.world)
                 Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         "quit":get_tree().quit()
@@ -763,6 +767,58 @@ func _select_destination(point: Vector2) -> void:
     _update_navigation()
 
 # Exterior interaction names belong in the HUD, not floating world labels.
+func _sync_city_services(pos: Vector2) -> void:
+    var services: Array=residents.world.get("phone",{}).get("services",[]) if residents.connected else []
+    var marks: Array=[]
+    var active: Dictionary={}
+    for service in services:
+        var loc: Dictionary=service.get("location",{})
+        if loc.is_empty():continue
+        var id:=str(loc.get("id",""))
+        var name:=GeoLang.choose(str(loc.get("label","")),str(service.get("italian","")))
+        var at:=Vector2(float(loc["x"]),float(loc["z"]))
+        marks.append({"name":name,"point":[at.x,at.y]})
+        if not room.is_empty() or not bool(service.get("enterable",false)) or at.distance_to(pos)>90.0:continue
+        active[id]=true
+        if service_boards.has(id):continue
+        var buildings: Array=[]
+        for key in chunks:
+            buildings.append_array(city["chunks"][key].get("buildings",[]))
+        var candidates:=DoorPlacement.candidates(buildings,at)
+        if candidates.is_empty():continue
+        var door: Dictionary=candidates[0]
+        var normal: Vector2=door["normal"]
+        var front: Vector2=door["door"]+normal*0.12
+        var board:=Node3D.new()
+        add_child(board)
+        board.position=Vector3(front.x,2.42,front.y)
+        board.rotation.y=atan2(normal.x,normal.y)
+        var mesh:=BoxMesh.new()
+        mesh.size=Vector3(clampf(name.length()*0.105,1.3,3.0),0.38,0.09)
+        var plate:=MeshInstance3D.new()
+        plate.mesh=mesh
+        plate.material_override=_material(Color("#364a46"))
+        board.add_child(plate)
+        var label:=Label3D.new()
+        label.text=name
+        label.font_size=38
+        label.pixel_size=0.0035
+        label.modulate=Color("#fff0cc")
+        label.position.z=0.052
+        board.add_child(label)
+        service_boards[id]=board
+    for id in service_boards.keys():
+        if not active.has(id):
+            service_boards[id].queue_free()
+            service_boards.erase(id)
+    var digest:=hash(marks)
+    if digest!=service_landmarks_key:
+        service_landmarks_key=digest
+        city_map.service_landmarks=marks
+        minimap.service_landmarks=marks
+        city_map.queue_redraw()
+        minimap.queue_redraw()
+
 func _near_intercom(entrances: Array,pos: Vector2) -> String:
     var best:=4.0
     var result:=""
@@ -786,14 +842,20 @@ func _update_navigation() -> void:
     var pos:=Vector2(walker.position.x,walker.position.z)
     var intercom:=_near_intercom(residents.world.get("entrances",[]),pos) if room.is_empty() and residents.connected else ""
     district_sign.hide()
+    _sync_city_services(pos)
     var talk_hint: String=""
     if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
     var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
-    elif bool(residents.world.get("canEnter",false)) and room.is_empty():
-        var nearest_label:=str(residents.world.get("nearestDistrict",{}).get("label",""))
+    if bool(residents.world.get("canEnter",false)) and room.is_empty():
+        var nearest: Dictionary=residents.world.get("nearestDistrict",{})
+        var nearest_label:=str(nearest.get("label",""))
+        for service in residents.world.get("phone",{}).get("services",[]):
+            if str(service.get("location",{}).get("id",""))==str(nearest.get("id","")):
+                nearest_label=GeoLang.choose(nearest_label,str(service.get("italian",nearest_label)))
+                break
         hint+=" · E: "+GeoLang.pair(nearest_label) if not nearest_label.is_empty() else GeoLang.choose(" · E: enter building"," · E: entra edificio")
     if not intercom.is_empty():hint+=" · F: "+GeoLang.choose("Intercom","Citofono")+" "+intercom
     var nearby_fire=residents.world.get("fireVisual")
