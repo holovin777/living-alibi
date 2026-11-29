@@ -5,21 +5,29 @@ package com.holovin.npclife;
  */
 final class FirstLifeChoice {
     private FirstLifeChoice(){}
-    private static final String PREFERENCE="identity:first-sex";
-    static void require(TownLife.Town t){t.industryStocks.putIfAbsent(PREFERENCE,3);}
-    static boolean pending(TownLife.Town t){return t.player.incarnation==1&&t.industryStocks.getOrDefault(PREFERENCE,0)==3;}
-    static void choose(TownLife.Town t,int sex){
-        if(!pending(t)||RebirthLife.phase(t)!=RebirthLife.CHOICE||(sex!=1&&sex!=2))
-            throw new IllegalArgumentException("First character selection is unavailable.");
-        t.industryStocks.put(PREFERENCE,sex);
+    private static final String PREFERENCE="identity:first-sex", POLICY="identity:choose-birth-sex";
+    private static String preferenceKey(TownLife.Town t){return t.player.incarnation==1?PREFERENCE:"identity:birth-sex:"+t.player.incarnation;}
+    static boolean require(TownLife.Town t){
+        return t.industryStocks.put(POLICY,1)==null;
     }
-    // Newborn names already alternate female/male by generation index in DemographyLife.
-    // This does not infer sex from personality or change an existing resident.
+    static boolean pending(TownLife.Town t){
+        return RebirthLife.phase(t)==RebirthLife.CHOICE&&!RebirthLife.returnPending(t)
+            &&(t.industryStocks.getOrDefault(POLICY,0)==1||t.industryStocks.getOrDefault(PREFERENCE,0)==3)
+            &&preferredSex(t)==0;
+    }
+    static void choose(TownLife.Town t,int sex){
+        if(!pending(t)||(sex!=ResidentSexLife.MALE&&sex!=ResidentSexLife.FEMALE))
+            throw new IllegalArgumentException("New character selection is unavailable.");
+        t.industryStocks.put(preferenceKey(t),sex);
+    }
     static int birthSex(TownLife.Citizen c){return Math.floorMod(c.generationIndex,2)==1?1:2;}
-    static int preferredSex(TownLife.Town t){return t.player.incarnation==1?t.industryStocks.getOrDefault(PREFERENCE,0):0;}
+    static int preferredSex(TownLife.Town t){
+        int sex=t.industryStocks.getOrDefault(preferenceKey(t),0);
+        return sex==ResidentSexLife.MALE||sex==ResidentSexLife.FEMALE?sex:0;
+    }
     static boolean matches(TownLife.Town t,TownLife.Citizen c){
-        int sex=t.industryStocks.getOrDefault(PREFERENCE,0);
-        return t.player.incarnation!=1||sex==0||sex==ResidentSexLife.sex(t,c);
+        int sex=preferredSex(t);
+        return sex==0||sex==ResidentSexLife.sex(t,c);
     }
     private static String ownerKey(TownLife.Citizen c){return "identity:account-owner:"+c.id;}
     static boolean accountOwned(TownLife.Town t,TownLife.Citizen c){return t.industryStocks.getOrDefault(ownerKey(c),0)>0;}
