@@ -709,7 +709,7 @@ public final class GameSession implements AutoCloseable {
     }
     private boolean strikeResident(TownLife.Town copy,GeoProjection map,GeoProjection.Actor actor,double speed){
         var c=copy.people.get(actor.id());
-        if(c==RebirthLife.child(copy)||!PedestrianImpactLife.strike(copy,state,c,speed))return false;
+        if(c==null||c.generationIndex<=0||c==RebirthLife.child(copy)||!PedestrianImpactLife.strike(copy,state,c,speed))return false;
         var at=new GeoProjection.Point(actor.x(),actor.z());
         c.place=map.nearest(at);c.destination=c.place;
         NpcTransportLife.set(copy,c,"mode",NpcTransportLife.WALK);
