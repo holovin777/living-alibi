@@ -142,7 +142,7 @@ final class RebirthLife {
                 "Birth fallback: living="+living+", eligible_parents="+candidates.size()+", generating new household");
         if(living+3>PopulationGenerator.MAX_GENERATED||(long)last+3>PopulationGenerator.MAX_HISTORICAL_ID)
             throw new IllegalArgumentException("Not enough population capacity for a new household.");
-        var immigrants=PopulationGenerator.add(t,2);
+        var immigrants=PopulationGenerator.addParentPair(t);
         var a=immigrants.get(0);var b=immigrants.get(1);
         prepareImmigrantParent(t,a,ResidentSexLife.MALE,30);
         prepareImmigrantParent(t,b,ResidentSexLife.FEMALE,28);
@@ -155,12 +155,7 @@ final class RebirthLife {
         return linkImmediateBirth(t,clock,a,b);
     }
     private static void prepareImmigrantParent(TownLife.Town t,TownLife.Citizen c,int sex,int age){
-        if(ResidentSexLife.sex(t,c)!=sex){
-            String first=sex==ResidentSexLife.MALE?"Luca":"Giulia";
-            String name=first+" "+c.name.substring(c.name.indexOf(' ')+1);
-            c.name=t.people.values().stream().anyMatch(p->p!=c&&p.name.equals(name))?first+" Riva "+c.generationIndex:name;
-        }
-        DemographyLife.set(t,c,"sex",sex);
+        if(ResidentSexLife.sex(t,c)!=sex)throw new IllegalStateException("Generated parent sex mismatch.");
         c.age=age;c.alive=true;c.health=100;c.money=Math.max(120,c.money);
         c.food=6;c.water=6;c.employed=true;c.activity="AT_HOME";
         RentalLife.moveHome(t,c,TownLife.Place.NORTH_RESIDENCES,TownLife.privateUnit(c.id));

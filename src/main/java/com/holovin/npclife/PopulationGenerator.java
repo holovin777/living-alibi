@@ -35,6 +35,11 @@ final class PopulationGenerator {
     }
     /** Startup immigration: build the existing-name set and next ID only once. */
     static List<TownLife.Citizen> addBulk(TownLife.Town town,int count){
+        return generate(town,count,false);
+    }
+    /** Names and biological sex are selected together before construction. */
+    static List<TownLife.Citizen> addParentPair(TownLife.Town town){return generate(town,2,true);}
+    private static List<TownLife.Citizen> generate(TownLife.Town town,int count,boolean parentPair){
         if(count<1||count>MAX_GENERATED)throw new IllegalArgumentException("Invalid immigration size.");
         long existing=DemographyLife.living(town);
         if(existing+count>MAX_GENERATED)
@@ -49,6 +54,7 @@ final class PopulationGenerator {
             var rng=new SplittableRandom(0x5EEDCAFE3A12L+index*0x9E3779B97F4A7C15L);
             String name;
             int firstIndex=rng.nextInt(FIRST.length);
+            if(parentPair)firstIndex=(firstIndex/2)*2+(i==0?1:0);
             name=FIRST[firstIndex]+" "+LAST[rng.nextInt(LAST.length)];
             if(!names.add(name)){name=name+" "+index;names.add(name);}
             int job=rng.nextInt(JOBS.length);

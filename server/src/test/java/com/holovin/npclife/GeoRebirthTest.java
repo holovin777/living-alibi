@@ -5,6 +5,20 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void generatedParentPairHasMatchingImmutableNames(){
+        var t=TownLife.create(new WorldState());
+        for(int i=0;i<15;i++){
+            var pair=PopulationGenerator.addParentPair(t);
+            assertEquals(ResidentSexLife.MALE,ResidentSexLife.sex(t,pair.get(0)));
+            assertEquals(ResidentSexLife.FEMALE,ResidentSexLife.sex(t,pair.get(1)));
+            for(var p:pair){
+                int sex=ResidentSexLife.sex(t,p);
+                DemographyLife.set(t,p,"sex",0);
+                assertEquals(sex,ResidentSexLife.sex(t,p));
+                DemographyLife.set(t,p,"sex",sex);
+            }
+        }
+    }
     @Test void immediateBirthCreatesNewHouseholdWhenNoLivingParentsRemain(){
         var s=new WorldState();s.day=17;s.minute=800;
         var t=TownLife.create(s);
