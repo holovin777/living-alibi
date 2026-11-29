@@ -22,6 +22,11 @@ final class GeoCustodyDialogue {
                 "quando posso uscire in cortile","quando c'e l'ora d'aria","quando e l'ora d'aria","quando posso fare una passeggiata",
                 "when can i go to the yard","can i go to the yard","when is outdoor recreation");
     }
+    static boolean tattooQuestion(String text){
+        return oneOf(NaturalDialogue.normalize(text),"dove posso fare tatuaggi","dove posso fare un tatuaggio",
+                "dove posso farmi un tatuaggio","come posso fare un tatuaggio","posso farmi un tatuaggio",
+                "where can i get a tattoo","how can i get a tattoo","can i get a tattoo");
+    }
     private GeoCustodyDialogue(){}
     static final class ModelUnavailable extends RuntimeException {
         ModelUnavailable(boolean it){super(it?"Ollama non ha risposto. Riprova; controlla data/vigevano-server.log.":"Ollama did not respond. Retry; check data/vigevano-server.log.");}
@@ -50,6 +55,12 @@ final class GeoCustodyDialogue {
             answer=it?"Alla prossima fase mancano "+remaining+" minuti.":"There are "+remaining+" minutes until the next stage.";
         }else if(guard&&yardQuestion(raw)){
             answer=GeoCustody.prison(t,s)?(it?"Puoi chiedere di andare in cortile dalle 9 alle 11 e dalle 15 alle 17.":"You can request outdoor recreation from 9 to 11 and 15 to 17."):(it?"Sei ancora in custodia in attesa della prossima fase.":"You are still in detention awaiting the next stage.");
+        }else if(tattooQuestion(raw)){
+            if(!GeoCustody.prison(t,s))answer=it?"Qui in custodia non puoi farti tatuare.":"Tattooing is unavailable in detention.";
+            else if(!GeoLocalActions.adult(t))answer=it?"Non è disponibile per te.":"That is not available to you.";
+            else if(GeoLocalActions.money(t)<5)answer=it?"I tatuaggi costano cinque euro; al momento non hai abbastanza soldi.":"Tattoos cost five euros; you do not have enough money right now.";
+            else if(GeoLocalActions.extras(t,s,null,false,false).stream().noneMatch(a->a.id().startsWith("local-tattoo-")))answer=it?"Non ci sono altri disegni disponibili per te.":"There are no other designs available to you.";
+            else answer=it?"Puoi scegliere un tatuaggio tra le attività disponibili qui, per cinque euro. Non c’è uno studio separato.":"You can choose a tattoo among the available activities here for five euros. There is no separate studio.";
         }else if(intent.equalsIgnoreCase("Hello")){
             answer=guard?(it?"Buongiorno. Come posso aiutarti?":"Hello. How can I help?"):(contact.conversations>0?(it?"Ciao, come va oggi?":"Hello again. How are you today?"):(it?"Ciao. È la prima volta che ci vediamo qui?":"Hello. First time we've met here?"));
         }else if(!guard&&(intent.equalsIgnoreCase("What is your name?")||lower.contains("come ti chiami"))){
