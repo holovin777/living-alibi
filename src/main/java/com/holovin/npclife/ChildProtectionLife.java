@@ -48,12 +48,17 @@ final class ChildProtectionLife {
             if(!minor(c))continue;
             var carer=assigned(t,c);
             if(carer!=null&&carer.homeUnit.equals(c.homeUnit)){if(capable(t,carer))duty.add(carer.id);continue;}
-            if(c.age>=6)continue;
+            // School-age children still need an adult at home outside lessons.
+            if(c.age>=12||c.age>=6&&(!HomeRoutineLife.atHome(c)||SchoolCommunityLife.classHours(s)))continue;
             var a=parent(t,c,"parent-a");var b=parent(t,c,"parent-b");
             boolean first=capable(t,a)&&a.homeUnit.equals(c.homeUnit);
             boolean second=capable(t,b)&&b.homeUnit.equals(c.homeUnit);
             // Rotate the home duty between co-resident parents in the daytime.
-            if(first&&second)duty.add((s.minute<840?a:b).id);
+            if(first&&second){
+                // Prefer an adult already present to avoid leaving a gap at handover.
+                boolean aHome=HomeRoutineLife.atHome(a),bHome=HomeRoutineLife.atHome(b);
+                duty.add((aHome!=bHome?(aHome?a:b):(s.minute<840?a:b)).id);
+            }
             else if(first)duty.add(a.id);
             else if(second)duty.add(b.id);
         }
