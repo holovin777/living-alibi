@@ -116,6 +116,9 @@ var drive_blend_start:=Vector3.ZERO
 var drive_blend_yaw:=0.0
 var drive_last_pose_msec:=0
 var drive_exit_pending:=false
+var drive_roll:=0.0
+var drive_pitch:=0.0
+var drive_steering:=0.0
 var requested_turn:=0
 var impact_flash:=0.0
 var impact_overlay: ColorRect
@@ -1085,6 +1088,9 @@ func _drive_pose(pose: Dictionary) -> void:
         if not was_driving and rider_body.visible:_build_rider(kind=="SCOOTER")
         driving_body.scale=Vector3(1.40,1.55,1.30) if driving_bus or driving_truck else Vector3.ONE
         server_drive_speed=float(pose.get("speedKmh",0))
+        drive_roll=float(pose.get("roll",0))
+        drive_pitch=float(pose.get("pitch",0))
+        drive_steering=float(pose.get("steering",0))
         var now:=Time.get_ticks_msec()
         drive_blend_seconds=clampf(float(now-drive_last_pose_msec)/1000.0,0.08,0.30) if drive_last_pose_msec>0 else 0.12
         drive_last_pose_msec=now
@@ -1145,6 +1151,13 @@ func _reset_driving_view() -> void:
     server_drive_speed=0.0
     drive_exit_pending=false
     drive_last_pose_msec=0
+    drive_roll=0.0
+    drive_pitch=0.0
+    drive_steering=0.0
+    driving_body.rotation.x=0.0
+    driving_body.rotation.z=0.0
+    walker.rotation.x=0.0
+    walker.rotation.z=0.0
     drive_audio.update_drive(false,0,false,0)
 
 func _drive_frame(delta: float) -> void:
@@ -1163,14 +1176,17 @@ func _drive_frame(delta: float) -> void:
     walker.rotation.y=lerp_angle(drive_blend_yaw,drive_heading,drive_blend)
     driving_body.position=walker.position-Vector3(0,1.0,0)
     driving_body.rotation.y=walker.rotation.y
+    driving_body.rotation.x=lerpf(driving_body.rotation.x,drive_pitch,minf(1.0,delta*8.0))
+    driving_body.rotation.z=lerpf(driving_body.rotation.z,drive_roll,minf(1.0,delta*8.0))
+    head.rotation.z=lerpf(head.rotation.z,drive_roll*0.65,minf(1.0,delta*8.0))
     drive_speed=lerpf(drive_speed,server_drive_speed,minf(delta*5.0,1.0))
     drive_audio.update_drive(true,absf(drive_speed),Input.is_physical_key_pressed(KEY_W),delta)
     var steering_input:=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
-    driving_body.update_instruments(drive_speed,steering_input,delta)
+    driving_body.update_instruments(drive_speed,drive_steering,delta)
     if not driving_light.is_empty():
         rider_body.position=walker.position-Vector3(0,1.0,0)
         rider_body.rotation.y=walker.rotation.y
-        rider_body.rotation.z=lerpf(rider_body.rotation.z,-steering_input*0.12,minf(1.0,delta*5.0))
+        rider_body.rotation.z=lerpf(rider_body.rotation.z,drive_roll*1.6,minf(1.0,delta*5.0))
         if is_instance_valid(rider_speed):rider_speed.text="%02d km/h" % roundi(drive_speed)
     _stream()
     drive_timer+=delta
