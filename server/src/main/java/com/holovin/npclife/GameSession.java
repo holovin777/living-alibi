@@ -953,8 +953,8 @@ public final class GameSession implements AutoCloseable {
             var target=map.point(requested);
             if(target==null||Math.hypot(x-target.x(),z-target.z())>18)
                 throw new IllegalArgumentException("Approach the entrance. / Avvicinati all'ingresso.");
-            if(requested!=c.home&&(!GeoProjection.hasInterior(requested)||FireRecoveryLife.closed(town,requested)))
-                throw new IllegalArgumentException("This building is closed or has no interior.");
+            if(requested!=c.home&&(!GeoProjection.CITY_SERVICES.contains(requested)&&requested!=TownLife.Place.NORTH_RESIDENCES&&requested!=TownLife.Place.SOUTH_RESIDENCES||!GeoProjection.serviceAccessible(town,state,requested)))
+                throw new IllegalArgumentException("This destination is closed or unavailable.");
             if(requested!=c.place){
                 var copy=town.copy();var resident=RebirthLife.child(copy);
                 resident.place=requested;resident.destination=requested;resident.travelRemaining=0;
@@ -964,7 +964,7 @@ public final class GameSession implements AutoCloseable {
                 c=RebirthLife.child(town);
             }
             if(requested==c.home){gardenAction("rebirth-home-go");return;}
-            geoInterior=requested;return;
+            geoInterior=GeoProjection.hasInterior(requested)?requested:null;return;
         }
         PlayerLife.requireAlive(town.player);
         if(geoInterior!=null){
@@ -984,7 +984,7 @@ public final class GameSession implements AutoCloseable {
         // The player has walked there in Godot; avoid charging travel twice.
         copy.player.place=place;copy.player.destination=place;copy.player.travelRemaining=0;
         apply(copy,0,"Entered "+place.label+".");
-        if(GeoProjection.hasInterior(place)&&!FireRecoveryLife.closed(town,place))geoInterior=place;
+        if(GeoProjection.hasInterior(place)&&GeoProjection.serviceAccessible(town,state,place))geoInterior=place;
     }
     record GeoSpeech(String message,boolean ended,String speaker,String speech){
         GeoSpeech(String message,boolean ended){this(message,ended,null,null);}
