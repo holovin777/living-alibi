@@ -19,42 +19,64 @@ final class JusticeLife {
                 phase>=1&&phase<=3?Math.max(0,get(t,"until")-time(s)):0,
                 get(t,"convictions"),get(t,"fine-paid"),get(t,"fine-outstanding"),get(t,"assaults"));
     }
+    // Police knowledge is not the world's ground truth. Persist named testimony,
+    // and corroborate each incident independently before authorizing detention.
+    private static void recordReport(TownLife.Town t,WorldState s,boolean officer,boolean armed,List<TownLife.Event> truth,List<TownLife.Observation> observations){
+        String actor="visitor:"+t.player.incarnation;
+        var self=RebirthLife.child(t);
+        var event=truth.stream().filter(e->e.day()==s.day&&e.minute()==s.minute&&e.actorId().equals(actor)).reduce((a,b)->b).orElse(null);
+        var witnesses=new java.util.TreeSet<String>();
+        if(event!=null)for(var o:observations){
+            var witness=t.people.get(o.witnessId());
+            if(witness==null||witness==self||!witness.alive||"SLEEPING".equals(witness.activity)||o.day()!=s.day||o.minute()!=s.minute||o.place()!=event.place()||!o.spaceId().equals(event.spaceId())||!o.text().equals(event.text()))continue;
+            witnesses.add(witness.id);
+        }
+        if(!officer&&witnesses.isEmpty())return;
+        int sequence=Math.addExact(get(t,"case-sequence"),1);
+        put(t,"case-sequence",sequence);
+        put(t,"evidence:"+sequence+":day",s.day);
+        put(t,"evidence:"+sequence+":minute",s.minute);
+        put(t,"evidence:"+sequence+":count",witnesses.size());
+        put(t,"evidence:"+sequence+":officer",officer?1:0);
+        for(String id:witnesses)put(t,"evidence:"+sequence+":witness:"+id,1);
+        if(get(t,"phase")!=1){
+            put(t,"pending",0);put(t,"armed",0);put(t,"confirmed-evidence",0);
+        }
+        if(officer||witnesses.size()>=2){
+            put(t,"confirmed-evidence",get(t,"confirmed-evidence")+1);
+            put(t,"pending",Math.addExact(get(t,"pending"),1));
+            if(armed)put(t,"armed",1);
+            WeaponLicenseLife.revoke(t);
+        }
+        if(officer)arrest(t,s,truth,observations);
+        else if(get(t,"phase")!=1){put(t,"phase",1);put(t,"until",Math.addExact(time(s),60));}
+    }
+    static boolean sufficientEvidence(TownLife.Town t){return get(t,"confirmed-evidence")>0;}
+    static int evidenceCount(TownLife.Town t){return get(t,"evidence:"+get(t,"case-sequence")+":count");}
     static void requireFree(TownLife.Town t){
         if(confined(t))throw new IllegalArgumentException("You are in custody. Use the custody controls.");
     }
     static void report(TownLife.Town t,WorldState s,boolean officer,boolean armed,
                        List<TownLife.Event> truth,List<TownLife.Observation> observations){
         requireFree(t);
-        WeaponLicenseLife.revoke(t);
         put(t,"assaults",Math.addExact(get(t,"assaults"),1));
-        put(t,"pending",Math.addExact(get(t,"pending"),1));
-        if(armed)put(t,"armed",1);
-        if(officer)arrest(t,s,truth,observations);
-        else if(get(t,"phase")!=1){
-            put(t,"phase",1);put(t,"until",Math.addExact(time(s),60));
-        }
+        recordReport(t,s,officer,armed,truth,observations);
     }
     static int discharges(TownLife.Town t){return get(t,"discharges");}
     static void reportDischarge(TownLife.Town t,WorldState s,boolean officer,
                                 List<TownLife.Event> truth,List<TownLife.Observation> observations){
         requireFree(t);
-        WeaponLicenseLife.revoke(t);
         put(t,"discharges",Math.addExact(discharges(t),1));
-        put(t,"pending",Math.addExact(get(t,"pending"),1));put(t,"armed",1);
-        if(officer)arrest(t,s,truth,observations);
-        else if(get(t,"phase")!=1){put(t,"phase",1);put(t,"until",Math.addExact(time(s),60));}
+        recordReport(t,s,officer,true,truth,observations);
     }
     static int thefts(TownLife.Town t){return get(t,"vehicle-thefts");}
     static void reportTheft(TownLife.Town t,WorldState s,boolean officer,List<TownLife.Event> truth,List<TownLife.Observation> observations){
         requireFree(t);
-        WeaponLicenseLife.revoke(t);
         put(t,"vehicle-thefts",Math.addExact(thefts(t),1));
-        put(t,"pending",Math.addExact(get(t,"pending"),1));
-        if(officer)arrest(t,s,truth,observations);
-        else if(get(t,"phase")!=1){put(t,"phase",1);put(t,"until",Math.addExact(time(s),60));}
+        recordReport(t,s,officer,false,truth,observations);
     }
     static void dispatchDetain(TownLife.Town t,WorldState s,List<TownLife.Event> truth,List<TownLife.Observation> observations){
-        if(get(t,"phase")!=1)throw new IllegalArgumentException("No active police report.");
+        if(get(t,"phase")!=1||!sufficientEvidence(t))throw new IllegalArgumentException("No corroborated evidence for detention.");
         arrest(t,s,truth,observations);
     }
     private static void arrest(TownLife.Town t,WorldState s,List<TownLife.Event> truth,List<TownLife.Observation> observations){
@@ -75,7 +97,9 @@ final class JusticeLife {
         if(!controlled&&(!t.player.alive||RebirthLife.active(t)))return;
         int phase=get(t,"phase");
         if(phase==1&&time(s)>=get(t,"until")){
-            arrest(t,s,truth,observations);return;
+            if(sufficientEvidence(t))arrest(t,s,truth,observations);
+            else {put(t,"phase",0);put(t,"until",0);put(t,"pending",0);put(t,"armed",0);}
+            return;
         }
         if(phase==2||phase==3){
             // Basic institutional meals and rest; ordinary citizens continue their lives.
@@ -85,6 +109,11 @@ final class JusticeLife {
             if(controlled)NpcJusticeLife.custody(linked);
         }
         if(phase==2&&time(s)>=get(t,"until")){
+            if(!sufficientEvidence(t)){
+                put(t,"phase",4);put(t,"until",0);put(t,"pending",0);put(t,"armed",0);
+                if(controlled){linked.activity="FREE_TIME";RebirthLife.holdPublicPlace(t,linked);RebirthLife.synchronize(t);}
+                return;
+            }
             int days=Math.min(7,Math.max(1,get(t,"pending")+get(t,"armed")+get(t,"convictions")));
             int fine=30*days;
             int paid=Math.min(controlled?linked.money:t.player.money,fine);
