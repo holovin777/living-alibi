@@ -1315,17 +1315,36 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         note.text+="\n%02d:%02d · %s" % [int(residents.minute/60),residents.minute%60,GeoLang.yard_hint(str(justice.get("status","")),residents.world.get("actions",[]),residents.minute)]
         note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         action_list.add_child(note)
-        var custody_actions: Array=residents.world.get("actions",[]).duplicate()
+        var custody_actions: Array=residents.world.get("actions",[])
         var priority:=["custody-yard-enter","custody-yard-wait","custody-yard-return"]
-        custody_actions.sort_custom(func(a,b):return int(str(a.get("id","")) not in priority)<int(str(b.get("id","")) not in priority))
         for item in custody_actions:
             var id:=str(item.get("id",""))
-            if not id.begins_with("custody-") and not id.begins_with("local-tattoo-"):continue
-            var button:=Button.new()
-            button.text=GeoLang.custody_action(id,str(item.get("label",id)))
-            button.custom_minimum_size.y=36
-            button.pressed.connect(_perform_action.bind(id))
-            action_list.add_child(button)
+            if id in priority:
+                _add_custody_button(id,str(item.get("label",id)))
+        if str(justice.get("status",""))=="PRISON":
+            var balance:=int(residents.world.get("money",0))
+            var tattoos:=Label.new()
+            tattoos.text=GeoLang.choose("Tattoos","Tatuaggi")+" · €5 · "+GeoLang.choose("Cash","Contanti")+": €"+str(balance)
+            tattoos.add_theme_font_size_override("font_size",18)
+            action_list.add_child(tattoos)
+            var available:=false
+            for item in custody_actions:
+                var id:=str(item.get("id",""))
+                if not id.begins_with("local-tattoo-"):continue
+                available=true
+                _add_custody_button(id,str(item.get("label",id)))
+            var tattoo_note:=Label.new()
+            tattoo_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            tattoo_note.text=GeoLang.choose("Permanent mark · I: view tattoos. Prison tattoos reduce health and hygiene.","Segno permanente · I: vedi tatuaggi. I tatuaggi in carcere riducono salute e igiene.") if available else (GeoLang.choose("You need €5 for a tattoo.","Servono €5 per un tatuaggio.") if balance<5 else GeoLang.choose("No new design available for this character.","Nessun nuovo disegno disponibile per questo personaggio."))
+            action_list.add_child(tattoo_note)
+        var activities:=Label.new()
+        activities.text=GeoLang.choose("Daily activities","Attività quotidiane")
+        activities.add_theme_font_size_override("font_size",18)
+        action_list.add_child(activities)
+        for item in custody_actions:
+            var id:=str(item.get("id",""))
+            if not id.begins_with("custody-") or id in priority:continue
+            _add_custody_button(id,str(item.get("label",id)))
         var close_custody:=Button.new()
         close_custody.text=GeoLang.choose("Close","Chiudi")
         close_custody.pressed.connect(func():
@@ -1484,6 +1503,13 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     action_list.add_child(close)
     actions_panel.show()
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _add_custody_button(id: String,label: String) -> void:
+    var button:=Button.new()
+    button.text=GeoLang.custody_action(id,label)
+    button.custom_minimum_size.y=36
+    button.pressed.connect(_perform_action.bind(id))
+    action_list.add_child(button)
 
 func _perform_action(id: String) -> void:
     actions_panel.hide()
