@@ -157,9 +157,44 @@ final class ChildProtectionLife {
         // A small gift is paid from the adult's existing cash, not minted.
         if(adult.money>=25){adult.money-=5;c.money+=5;}
     }
+    record FamilyScene(boolean careHome,int children,int residents,String holiday,boolean birthday){}
+    static FamilyScene scene(TownLife.Town t,WorldState s,TownLife.Citizen self){
+        int children=0,residents=0;boolean care=false,birthday=false;
+        if(self!=null&&self.alive){
+            for(var c:t.people.values()){
+                if(!c.alive||!c.homeUnit.equals(self.homeUnit))continue;
+                residents++;
+                if(staff(t,c))care=true;
+                if(minor(c)){
+                    children++;
+                    int born=DemographyLife.get(t,c,"born");
+                    if(born>0&&s.day>born&&(s.day-born)%365==0)birthday=true;
+                }
+            }
+        }
+        return new FamilyScene(care,children,residents,holiday(s.day),birthday);
+    }
+    /** Pay on-duty residential staff from municipal funds, at most once per day. */
+    static void payCarers(TownLife.Town t,WorldState s){
+        if(s.minute!=1080)return;
+        var paid=new HashSet<Integer>();
+        for(var child:t.people.values()){
+            if(!minor(child))continue;
+            var adult=assigned(t,child);
+            if(adult==null||!staff(t,adult)||!adult.homeUnit.equals(child.homeUnit)||!HomeRoutineLife.atHome(adult)||!paid.add(adult.generationIndex))continue;
+            String k="child-care-pay:"+adult.id;
+            if(t.industryStocks.getOrDefault(k,0)>=s.day)continue;
+            int amount=30,city=MunicipalLife.balance(t,MunicipalLife.CITY);
+            if(city-MunicipalLife.RESERVE<amount)continue;
+            t.employerFunds.put(MunicipalLife.CITY,city-amount);
+            adult.money=Math.addExact(adult.money,amount);
+            t.industryStocks.put(k,s.day);
+        }
+    }
     static void tick(TownLife.Town t,WorldState s){
         if(s.minute%30!=0)return;
         ensure(t,s);
+        payCarers(t,s);
         for(var c:t.people.values()){
             if(!minor(c)||!HomeRoutineLife.atHome(c))continue;
             var adult=presentAdult(t,c);

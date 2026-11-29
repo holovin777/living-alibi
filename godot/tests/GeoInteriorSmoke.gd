@@ -61,5 +61,18 @@ func _check() -> void:
                 return
         root.remove_child(room)
         room.queue_free()
+    var family_room=Room.new()
+    root.add_child(family_room)
+    family_room.build({"id":"HOME","x":10.0,"z":20.0,"familyScene":{"careHome":true,"children":4,"birthday":true,"holiday":"Christmas"}})
+    if family_room.family_decor.get_child_count()<15:
+        push_error("Care home or holiday decor missing");quit(1);return
+    var old_decor: Node3D=family_room.family_decor
+    family_room.sync_family_decor({"careHome":true,"children":4,"birthday":true,"holiday":"Christmas"})
+    if family_room.family_decor!=old_decor:
+        push_error("Stable family scene rebuilt unnecessarily");quit(1);return
+    family_room.sync_family_decor({"careHome":false,"children":0,"birthday":false,"holiday":""})
+    if family_room.family_decor.get_child_count()!=0:
+        push_error("Expired holiday decorations remain");quit(1);return
+    family_room.queue_free()
     print("GeoInteriorSmoke: ALL CHECKS PASSED")
     quit(0)

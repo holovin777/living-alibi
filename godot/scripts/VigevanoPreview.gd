@@ -160,6 +160,9 @@ var auto_birth_attempted:=false
 var prologue_timer:=0.0
 
 const GeoLang=preload("res://scripts/GeoLanguage.gd")
+const FamilyScenery=preload("res://scripts/GeoFamilyScenery.gd")
+var square_festival: Node3D
+var square_festival_key: String=""
 
 var body_view: Node3D
 var inspecting_body:=false
@@ -1172,7 +1175,8 @@ func _sync_home_sign(pos: Vector2,home: Dictionary) -> void:
         lamp.omni_range=5.0
         lamp.shadow_enabled=false
         home_sign.add_child(lamp)
-    home_sign_label.text=GeoLang.choose("MY HOME","CASA MIA")
+    var family: Dictionary=residents.world.get("life",{}).get("familyScene",{})
+    home_sign_label.text=GeoLang.choose("CARE HOME","CASA FAMIGLIA") if bool(family.get("careHome",false)) else GeoLang.choose("MY HOME","CASA MIA")
     home_sign.show()
 
 func _home_direction(pos: Vector2,target: Vector2) -> String:
@@ -1193,6 +1197,10 @@ func _update_navigation() -> void:
     var raw_home: Dictionary=residents.world.get("homeLocation") if residents.world.get("homeLocation") is Dictionary else {}
     var home:=_resolve_home_location(raw_home)
     _sync_home_sign(pos,home)
+    var family: Dictionary=residents.world.get("life",{}).get("familyScene",{})
+    if str(room.get("id",""))=="HOME" and is_instance_valid(interior_node):
+        interior_node.sync_family_decor(family)
+    _sync_square_festival(pos,str(family.get("holiday","")))
     if city_map.home_location!=home:
         city_map.home_location=home
         minimap.home_location=home
@@ -2502,6 +2510,7 @@ func _change_interior(next_room: Dictionary) -> void:
         add_child(interior_node)
         var decor: Dictionary=room.duplicate()
         decor["childhood"]=str(residents.world.get("life",{}).get("phase",""))=="CHILDHOOD"
+        decor["familyScene"]=residents.world.get("life",{}).get("familyScene",{})
         interior_node.build(decor)
         walker.position=Vector3(room_exit.x,151.05,room_exit.y+(0.0 if str(room.get("id","")) in ["CUSTODY","PRISON_CELL","PRISON_YARD"] else 5.6))
         walker.rotation.y=0
@@ -2870,6 +2879,26 @@ func _street_signs(node: Node3D,records: Array,buildings: Array) -> void:
         mounted.append(at)
         used[name]=true
 
+func _sync_square_festival(pos: Vector2,holiday: String) -> void:
+    var polygon:=Landscape.polygon(land_records.get("square-33439855",{}).get("points",[]))
+    if holiday.is_empty() or polygon.size()<3 or not room.is_empty():
+        if is_instance_valid(square_festival):square_festival.hide()
+        return
+    var center:=Vector2.ZERO
+    for v in polygon:center+=v
+    center/=float(polygon.size())
+    if pos.distance_to(center)>180:
+        if is_instance_valid(square_festival):square_festival.hide()
+        return
+    if not is_instance_valid(square_festival) or square_festival_key!=holiday:
+        if is_instance_valid(square_festival):square_festival.queue_free()
+        square_festival=Node3D.new()
+        add_child(square_festival)
+        square_festival.position=Vector3(center.x,0,center.y)
+        FamilyScenery.square(square_festival,holiday)
+        square_festival_key=holiday
+    square_festival.show()
+
 func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
     var coords:=key.split(",")
     var cell:=Vector2i(int(coords[0]),int(coords[1]))
@@ -2879,6 +2908,7 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
             nearby.append(city["chunks"].get("%s,%s" % [x,y],{}))
     var batches: Dictionary={}
     var tree_sites: Dictionary={}
+    var playground_built:=false
     for id in data.get("land",[]):
         if not land_records.has(id):continue
         var area: Dictionary=land_records[id]
@@ -2891,6 +2921,14 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
             var level: float=0.031 if kind in ["paved_square","ducale_square"] else (0.009 if kind=="water" else 0.004)
             for i in triangles:verts.append(Vector3(part[i].x,level,part[i].y))
             batches[kind]=verts
+            if kind=="park" and not playground_built:
+                var site:=FamilyScenery.park_site(part,triangles,nearby)
+                if site!=Vector2.INF:
+                    var playground:=Node3D.new()
+                    playground.position=Vector3(site.x,0,site.y)
+                    node.add_child(playground)
+                    FamilyScenery.playground(playground)
+                    playground_built=true
             if kind not in ["forest","orchard"]:continue
             # Stable sparse canopy, capped per tile and kept away from mapped paths.
             for x in range(8,int(chunk_size),16):

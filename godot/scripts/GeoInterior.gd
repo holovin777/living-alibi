@@ -153,6 +153,22 @@ func _sign(words: String,at: Vector3) -> void:
     sign_label.modulate=Color("#f5e2bf")
     add_child(sign_label)
 
+const FamilyScenery=preload("res://scripts/GeoFamilyScenery.gd")
+var family_decor: Node3D
+var family_decor_key: String=""
+
+func sync_family_decor(scene: Dictionary) -> void:
+    var key: String="%s:%s:%s:%s" % [scene.get("careHome",false),scene.get("children",0),scene.get("holiday",""),scene.get("birthday",false)]
+    if key==family_decor_key:return
+    family_decor_key=key
+    if is_instance_valid(family_decor):
+        remove_child(family_decor)
+        family_decor.queue_free()
+    family_decor=Node3D.new()
+    family_decor.name="FamilyDecor"
+    add_child(family_decor)
+    FamilyScenery.interior(family_decor,scene)
+
 func build(record: Dictionary) -> void:
     position=Vector3(float(record["x"]),LEVEL,float(record["z"]))
     var kind:=str(record["id"])
@@ -193,7 +209,9 @@ func build(record: Dictionary) -> void:
         add_child(exit_sign)
     if kind=="HOME":
         _home()
-        if bool(record.get("childhood",false)):_child_toys()
+        var family: Dictionary=record.get("familyScene",{})
+        if int(family.get("children",0))>0 or bool(record.get("childhood",false)):_child_toys()
+        sync_family_decor(family)
         return
     if kind=="PORTICI":
         _sign("TATTOO STUDIO / STUDIO TATUAGGI · F",Vector3(0,2.5,-6.7))

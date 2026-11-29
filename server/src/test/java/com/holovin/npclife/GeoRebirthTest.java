@@ -5,6 +5,20 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void residentialCareSceneAndPayAreSharedAndConserved(){
+        var s=new WorldState();var t=TownLife.create(s);s.day=300;s.minute=1080;
+        var children=PopulationGenerator.add(t,2);
+        for(var c:children){c.age=4;c.employed=false;}
+        ChildProtectionLife.ensure(t,s);
+        var a=ChildProtectionLife.assigned(t,children.getFirst());
+        assertNotNull(a);
+        var scene=ChildProtectionLife.scene(t,s,children.getFirst());
+        assertTrue(scene.careHome());assertEquals(2,scene.children());assertEquals("Christmas",scene.holiday());
+        t.employerFunds.put(MunicipalLife.CITY,200);
+        int cash=a.money;
+        ChildProtectionLife.payCarers(t,s);ChildProtectionLife.payCarers(t,s);
+        assertEquals(cash+30,a.money);assertEquals(170,t.employerFunds.get(MunicipalLife.CITY));
+    }
     @Test void livingParentIsNotReplacedDuringTravel(){
         var s=new WorldState();var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
         var child=RebirthLife.child(t);
