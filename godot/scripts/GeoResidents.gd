@@ -437,9 +437,9 @@ func nearby_talker(pos: Vector2,available_only: bool=true,facing: Vector2=Vector
         if distance>TALK_RANGE:continue
         # The visible model can lag behind the authoritative route position.
         var goal: Vector3=record.get("goal",node.position)
-        if Vector2(goal.x,goal.z).distance_to(pos)>TALK_RANGE:continue
+        if Vector2(goal.x,goal.z).distance_to(pos)>TALK_RANGE+2.0:continue
         var alignment:=facing.dot(offset.normalized()) if not facing.is_zero_approx() and distance>0.1 else 1.0
-        if alignment<0.25:continue
+        if alignment<0.25 and distance>2.5:continue
         var score:=distance+(1.0-alignment)*3.0
         if score<=best:
             best=score
