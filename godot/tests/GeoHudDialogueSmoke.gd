@@ -11,7 +11,7 @@ func _check() -> void:
     if hud.bars["thirst"].value!=100 or hud.bars["hunger"].value!=100 or hud.bars["fatigue"].value!=100:
         push_error("Full satisfaction must display 100 percent");quit(1);return
     hud.refresh({"health":0,"alive":false,"life":{"phase":"CHOICE"}},"Centro","","",true)
-    if hud.values["health"].text!="—":
+    if hud.values["health"].text!="—" or hud.time_label.text.contains("null"):
         push_error("Unborn life should not show a dead health bar");quit(1);return
     hud.refresh({"health":0,"alive":false,"life":{"phase":"LINKED_ADULT"}},"Centro","","",true)
     if hud.values["health"].text!="0%":

@@ -17,6 +17,7 @@ static func block_reason(map_open: bool,chat_open: bool,actions_open: bool,phone
     if str(world.get("pedestrianEmergencyStatus","NONE"))=="TRANSPORTING":return "Ambulance transport / Trasporto in ambulanza"
     if bool(world.get("rebirth",false)):
         var life: Dictionary=world.get("life",{})
+        if str(life.get("phase",""))=="CHOICE":return Lang.choose("Awaiting next life · F: continue","In attesa della prossima vita · F: continua")
         if not bool(life.get("canWalk",false)):
             for action in world.get("actions",[]):
                 if str(action.get("id",""))=="rebirth-wake":return "Sleeping / Dormi · Space or WASD: wake up / svegliati"

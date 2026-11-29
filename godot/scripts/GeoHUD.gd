@@ -102,7 +102,10 @@ func refresh(world: Dictionary, location: String, hint: String, message: String,
     var life: Dictionary=world.get("life",{}) if world.get("life") is Dictionary else {}
     title_label.text=Lang.pair(location) if not location.is_empty() else "Vigevano"
     var minute:=int(world.get("minute",0))
-    time_label.text="%s  ·  %02d:%02d  ·  €%s" % [life.get("name","Vigevano"),int(minute/60),minute%60,world.get("money","—")] if connected else Lang.choose("Connecting...","Connessione...")
+    var person_name: String=str(life["name"]) if life.get("name") is String and not str(life["name"]).is_empty() else Lang.choose("Character","Personaggio")
+    if str(life.get("phase",""))=="CHOICE":
+        person_name=Lang.choose("Awaiting a new life","In attesa di una nuova vita")
+    time_label.text="%s  ·  %02d:%02d  ·  €%s" % [person_name,int(minute/60),minute%60,"—" if str(life.get("phase",""))=="CHOICE" else world.get("money","—")] if connected else Lang.choose("Connecting...","Connessione...")
     for metric in metrics:
         var key: String=metric[0]
         var known: bool=world.has(key) and str(life.get("phase",""))!="CHOICE"

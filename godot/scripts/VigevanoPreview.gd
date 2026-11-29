@@ -796,11 +796,9 @@ func _physics_process(delta: float) -> void:
     if phone_panel.visible:phone_panel.refresh(residents.world,residents.last_message,residents.action_pending)
     var life: Dictionary=residents.world.get("life",{})
     var linked:=bool(residents.world.get("rebirth",false))
-    if not actions_panel.visible and not residents.action_pending and linked and str(life.get("phase",""))=="CHOICE":
-        for action in residents.world.get("actions",[]):
-            if str(action.get("id","")) in ["rebirth-first-boy","rebirth-return"]:
-                _open_actions()
-                break
+    if linked and str(life.get("phase",""))=="CHOICE" and residents.connected and not residents.action_pending and not residents.awaiting_home_snapshot:
+        if not actions_panel.visible and not game_menu.visible:
+            _open_actions()
     var age:=int(life.get("age",0)) if linked else -1
     if age!=linked_age:
         linked_age=age
@@ -1960,6 +1958,24 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     var info:=Label.new()
     info.text="Java validates availability, money and time."
     action_list.add_child(info)
+    if str(residents.world.get("life",{}).get("phase",""))=="CHOICE" and not bool(residents.world.get("confined",false)):
+        title.text=GeoLang.choose("Your next life","La tua prossima vita")
+        info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        var choices: Array=residents.world.get("actions",[])
+        var returning:=false
+        for action in choices:
+            if str(action.get("id",""))=="rebirth-return":returning=true
+        info.text=GeoLang.choose("Your previous life ended. Its history and city are preserved. Continue to the next life.","La tua vita precedente è terminata. La storia e la città sono conservate. Continua nella prossima vita.") if returning else GeoLang.choose("No active character yet. Choose an available action below. The same city and save are preserved.","Nessun personaggio attivo. Scegli un'azione disponibile. La città e il salvataggio sono conservati.")
+        for action in choices:
+            var id:=str(action.get("id",""))
+            if not id.begins_with("rebirth-"):continue
+            _add_custody_button(id,str(action.get("label",id)))
+        if choices.is_empty():
+            WorkPanel.label(action_list,GeoLang.choose("Waiting for the server to provide life choices.","In attesa delle scelte di vita dal server."))
+        # Esc remains available; no unrelated actions or false health values.
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
     if bool(residents.world.get("confined",false)):
         title.text=GeoLang.pair(str(room.get("label","Police custody / Custodia")))
         var justice: Dictionary=residents.world.get("justice",{})

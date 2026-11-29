@@ -284,7 +284,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     var phase: String=str(parsed.get("life",{}).get("phase","UNKNOWN"))
     var report: String="health=%s alive=%s phase=%s hunger=%s thirst=%s" % [parsed.get("health","missing"),parsed.get("alive","missing"),phase,parsed.get("hunger","missing"),parsed.get("thirst","missing")]
     if report!=last_health_report:
-        print("Life status: ",report)
+        print("Life status: ",report," name=",parsed.get("life",{}).get("name")," actions=",parsed.get("actions",[]).map(func(a):return a.get("id","")))
         last_health_report=report
     var serial: int=int(parsed.get("pedestrianImpactSerial",0))
     if impact_serial>=0 and serial>impact_serial:pedestrian_hit.emit()
@@ -491,12 +491,12 @@ func _action(endpoint: String,data: Dictionary) -> void:
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
-    action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait-extended","custody-wait","custody-yard-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
+    action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait","rebirth-wait-fast","rebirth-wait-extended","custody-wait","custody-yard-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending:
         pending_action_label=endpoint if endpoint=="speak" else endpoint+":"+str(data.get("id",data.get("command","")))
-    if action_pending and str(data.get("id",""))=="rebirth-wait-extended":
-        last_message="Simulating childhood / Simulazione infanzia..."
+    if action_pending and str(data.get("id","")).begins_with("rebirth-wait"):
+        last_message=preload("res://scripts/GeoLanguage.gd").choose("Simulating the city…","Simulazione della città…")
 
 func _action_received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     action_pending=false
@@ -529,7 +529,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         home_action_completed.emit(pending_action_label.trim_prefix("action:rebirth-home-"))
     elif result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty() and pending_action_label.begins_with("action:local-grocery-cook-"):
         home_action_completed.emit(pending_action_label.trim_prefix("action:"))
-    awaiting_home_snapshot=pending_action_label.begins_with("action:rebirth-home-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
+    awaiting_home_snapshot=pending_action_label.begins_with("action:rebirth-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
     pending_action_label=""
     if was_speech:
         var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200 and not str(parsed.get("message","")).is_empty()
