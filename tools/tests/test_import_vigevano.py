@@ -3,13 +3,31 @@ from pathlib import Path
 import tempfile
 import unittest
 import json
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/"tools"))
 spec = importlib.util.spec_from_file_location("importer", ROOT/"tools/import_vigevano.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class ImportTest(unittest.TestCase):
+    def test_covered_passage_and_blocked_route(self):
+        from geo_passages import reconcile
+        def fixture():
+            return {"0,0":{"buildings":[{"id":"1","points":[[0,0],[10,0],[10,10],[0,10]],"height":8}]}}
+        nodes={"a":[-5,5],"b":[15,5]}
+        def edges():
+            return [{"a":"a","b":"b","walk":True,"drive_ab":False,"drive_ba":False}]
+        chunks=fixture(); graph=edges()
+        self.assertEqual((0,1),reconcile(chunks,nodes,graph,[]))
+        self.assertFalse(graph[0]["walk"])
+        chunks=fixture(); graph=edges()
+        self.assertEqual((1,0),reconcile(chunks,nodes,graph,[{"points":[[-5,5],[15,5]],"width":2}]))
+        self.assertTrue(graph[0]["walk"])
+        self.assertEqual(2,len(chunks["0,0"]["buildings"]))
+        self.assertEqual(3.2,chunks["0,0"]["passage_roofs"][0]["clearance"])
+
     def test_geometry(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"map.json"
@@ -22,7 +40,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(4, len(buildings[0]["points"]))
             self.assertAlmostEqual(0, result["spawn"][1])
             self.assertEqual(2, result["schema"])
-            self.assertEqual(9, result["detail_version"])
+            self.assertEqual(10, result["detail_version"])
             self.assertEqual(1, result["counts"]["benches"])
             self.assertEqual(1, result["counts"]["trees"])
             self.assertGreater(result["counts"]["water_segments"], 0)
