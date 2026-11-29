@@ -66,7 +66,7 @@ final class PopulationLife {
             // Speaking at a counter, in class or during a patrol does not
             // erase the work activity or move the worker outside.
             if(!PoliceLife.staff(c)&&!ConversationAvailability.duty(c,clock.day,minute)
-                    &&!"SEARCHING_FOR_CHILD".equals(c.activity))
+                    &&!"SEARCHING_FOR_CHILD".equals(c.activity)&&!"OUTSIDE_HOME".equals(c.activity))
                 c.activity="SOCIALIZING";
             return;
         }

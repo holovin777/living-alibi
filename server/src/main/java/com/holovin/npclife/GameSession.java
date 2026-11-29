@@ -837,6 +837,8 @@ public final class GameSession implements AutoCloseable {
         if(c==null||!c.outside()||!geoConversationInRange(c.actor(),player.x(),player.z()))return null;
         var resident=town.people.get(c.actor().id());
         return resident!=null&&!ConversationAvailability.urgent(resident)
+                &&!"SEARCHING_FOR_CHILD".equals(resident.activity)
+                &&FireServiceLife.site(town)!=resident.place
                 &&ConversationAvailability.allowed(town,resident,state.day,state.minute)
                 &&!NpcTransportLife.displaced(town,resident,state)?c.actor():null;
     }

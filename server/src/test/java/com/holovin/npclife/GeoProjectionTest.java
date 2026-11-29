@@ -57,6 +57,21 @@ class GeoProjectionTest {
         s.minute=1320;
         assertFalse(map.phone(t,s).services().stream().filter(v->v.location().id().equals("CAFE")).findFirst().orElseThrow().accessible());
     }
+    @Test void availableOutdoorConversationKeepsAuthoritativePosition()throws Exception{
+        var graph=folder.resolve("conversation.tsv");
+        Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\n");
+        var map=new GeoProjection(graph);var s=new WorldState();var t=TownLife.create(s);
+        var npc=t.get("elena");npc.place=TownLife.Place.CENTRO;npc.destination=npc.place;
+        npc.travelRemaining=0;npc.activity="FREE_TIME";t.player.place=npc.place;
+        var player=map.point(npc.place);
+        var actor=map.view(t,s,player).residents().stream().filter(a->a.id().equals(npc.id)).findFirst().orElseThrow();
+        assertTrue(actor.talkable());
+        var anchor=new GeoProjection.Actor(npc.id,player.x()+2,player.z(),"FREE_TIME",true);
+        var held=map.view(t,s,player,null,null,anchor).residents().stream().filter(a->a.id().equals(npc.id)).findFirst().orElseThrow();
+        assertEquals(anchor.x(),held.x(),.001);assertEquals(anchor.z(),held.z(),.001);
+        npc.activity="SLEEPING";
+        assertTrue(map.view(t,s,player,null,null,anchor).residents().stream().noneMatch(a->a.id().equals(npc.id)));
+    }
     @Test void sharesExistingWorld()throws Exception{
         var graph=folder.resolve("graph.tsv");
         Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nN\t3\t100\t100\nE\t1\t2\nE\t2\t3\n");
