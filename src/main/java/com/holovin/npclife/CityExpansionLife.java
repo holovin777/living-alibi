@@ -34,6 +34,8 @@ final class CityExpansionLife {
             String[] parts=p.name().split("_");
             m.put(p,new Cell(Integer.parseInt(parts[1]),Integer.parseInt(parts[2])));
         }
+        m.put(PIZZERIA,new Cell(1,1));m.put(GELATERIA,new Cell(1,1));m.put(RESTAURANT,new Cell(1,1));
+        m.put(PHARMACY,new Cell(1,0));m.put(BARBERSHOP,new Cell(1,1));m.put(SUPERMARKET,new Cell(0,1));m.put(HOTEL,new Cell(3,4));
         return m;
     }
     static boolean outer(TownLife.Place p){return p.name().startsWith("OUTER_");}
@@ -60,6 +62,7 @@ final class CityExpansionLife {
     }
     static int travelTime(TownLife.Place a,TownLife.Place b){
         if(a==b)return 0;
+        if(VenueLife.isVenue(a)||VenueLife.isVenue(b))return Math.max(3,distance(a,b)*5);
         if(outer(a)||outer(b)){int steps=distance(a,b);return steps>0?8*steps:24;}
         if(SOUTH.contains(a)||SOUTH.contains(b)){
             if(adjacent(a,b))return 8;
