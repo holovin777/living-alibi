@@ -193,6 +193,7 @@ func build(record: Dictionary) -> void:
         add_child(exit_sign)
     if kind=="HOME":
         _home()
+        if bool(record.get("childhood",false)):_child_toys()
         return
     if kind=="PORTICI":
         _sign("TATTOO STUDIO / STUDIO TATUAGGI · F",Vector3(0,2.5,-6.7))
@@ -415,6 +416,15 @@ func update_work_board(work: Dictionary) -> void:
     if words!=task_board_text:
         task_board_text=words
         task_board.text=words
+
+func _child_toys() -> void:
+    _box(Vector3(-4.5,.07,.6),Vector3(1.8,.06,1.6),Color("#9eaece"),false)
+    for i in range(5):
+        _box(Vector3(-5.05+i*.24,.19,.3),Vector3(.20,.22,.20),[Color("#db6556"),Color("#e4b94a"),Color("#57a981"),Color("#598ed0"),Color("#c98db7")][i],false)
+    _box(Vector3(-4.65,.19,.95),Vector3(.50,.18,.25),Color("#c34a40"),false)
+    _box(Vector3(-4.70,.33,.95),Vector3(.22,.15,.23),Color("#ead8a8"),false)
+    for x in [-4.83,-4.47]:
+        for z in [.81,1.09]:_box(Vector3(x,.13,z),Vector3(.12,.18,.09),Color("#34363a"),false)
 
 func _home() -> void:
     # Four functional zones around an unobstructed central hallway.

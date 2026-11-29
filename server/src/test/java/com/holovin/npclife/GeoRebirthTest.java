@@ -5,6 +5,17 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void orphanReceivesCareAndCanReachAdulthood(){
+        var s=new WorldState();var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var child=RebirthLife.child(t);
+        DemographyLife.byIndex(t,DemographyLife.get(t,child,"parent-a")).alive=false;
+        DemographyLife.byIndex(t,DemographyLife.get(t,child,"parent-b")).alive=false;
+        assertTrue(ChildProtectionLife.ensure(t,s));
+        assertTrue(t.people.values().stream().anyMatch(a->ChildProtectionLife.isCarer(t,child,a)&&a.alive&&a.homeUnit.equals(child.homeUnit)));
+        assertFalse(ChildProtectionLife.ensure(t,s));
+        ChildhoodPrologue.skipInfancy(t);RebirthLife.childEnterHome(t);assertTrue(GeoLife.atHome(child));
+        ChildhoodPrologue.skipToAdult(t);assertSame(child,RebirthLife.child(t));assertEquals(18,child.age);assertEquals(RebirthLife.LINKED_ADULT,RebirthLife.phase(t));
+    }
     @Test void skipInfancyKeepsIdentityAndClock(){
         var s=new WorldState();var t=TownLife.create(s);
         RebirthLife.enableRandomBirth(t,true);

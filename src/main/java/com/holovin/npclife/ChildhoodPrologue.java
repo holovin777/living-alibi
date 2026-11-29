@@ -27,6 +27,12 @@ final class ChildhoodPrologue {
         RebirthLife.synchronize(t);
         return "You are six years old / Hai sei anni.";
     }
+    static String skipToAdult(TownLife.Town t){
+        var c=RebirthLife.child(t);
+        if(!active(t,c)||c.travelRemaining>0)throw new IllegalArgumentException("Finish the journey first / Termina prima il viaggio.");
+        t.industryStocks.put(key(c),TOTAL_SECONDS-STEP_SECONDS);
+        return step(t);
+    }
     static String step(TownLife.Town t){
         var c=RebirthLife.child(t);
         if(!active(t,c))throw new IllegalArgumentException("No active childhood prologue.");

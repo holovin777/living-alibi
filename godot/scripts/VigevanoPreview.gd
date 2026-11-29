@@ -576,6 +576,13 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
+            if str(room.get("id",""))=="HOME" and residents.connected and str(residents.world.get("life",{}).get("phase",""))=="CHILDHOOD":
+                var local:=pos-room_exit
+                if local.distance_to(Vector2(-4.5,0.6))<1.25:
+                    if residents.world.get("actions",[]).any(func(a):return str(a.get("id",""))=="rebirth-child-toys"):
+                        residents.perform("rebirth-child-toys",pos)
+                    get_viewport().set_input_as_handled()
+                    return
             if str(room.get("id",""))=="HOME" and residents.connected and str(residents.world.get("life",{}).get("phase",""))!="CHILDHOOD":
                 var fixture: String=InteriorScene.home_fixture(pos-room_exit)
                 if not fixture.is_empty():
@@ -590,7 +597,7 @@ func _input(event: InputEvent) -> void:
                 _update_navigation()
                 get_viewport().set_input_as_handled()
                 return
-            if room.is_empty() and residents.connected and bool(residents.world.get("rebirth",false)) and not city_map.home_location.is_empty() and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT":
+            if room.is_empty() and residents.connected and bool(residents.world.get("rebirth",false)) and not city_map.home_location.is_empty() and str(residents.world.get("life",{}).get("phase","")) in ["LINKED_ADULT","CHILDHOOD"]:
                 var home_at: Vector2=city_map.home_point()
                 var nearest_id: String=str(residents.world.get("nearestDistrict",{}).get("id",""))
                 var home_id: String=str(city_map.home_location.get("id",""))
@@ -1211,7 +1218,9 @@ func _update_navigation() -> void:
             hint=GeoLang.choose("F: wake up","F: svegliati")
         elif seated:
             hint=GeoLang.choose("E or Space: stand up","E o Spazio: alzati")
-        elif not InteriorScene.home_fixture(local).is_empty():
+        elif str(residents.world.get("life",{}).get("phase",""))=="CHILDHOOD" and local.distance_to(Vector2(-4.5,0.6))<1.25:
+            hint=GeoLang.choose("E: play with toys","E: gioca con i giocattoli")
+        elif str(residents.world.get("life",{}).get("phase",""))!="CHILDHOOD" and not InteriorScene.home_fixture(local).is_empty():
             hint="E: "+_home_fixture_label(InteriorScene.home_fixture(local))
         elif local.distance_to(Vector2(0,5.6))<=3.0:
             hint=GeoLang.choose("E: leave home","E: esci di casa")
@@ -2085,8 +2094,13 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         for action in residents.world.get("actions",[]):
             var id:=str(action.get("id",""))
             if id=="rebirth-prologue-step":continue
-            if id=="rebirth-skip-infancy" or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
+            if id in ["rebirth-skip-infancy","rebirth-skip-adult","rebirth-child-birthday"] or id.begins_with("rebirth-early-") or id=="rebirth-wake" or id=="rebirth-allowance" or id=="rebirth-child-home" or id.begins_with("rebirth-child-travel-"):
                 _add_custody_button(id,str(action.get("label",id)))
+        for member in residents.world.get("household",[]):
+            var role: String=GeoLang.choose("Parent","Genitore") if str(member.get("relationship",""))=="PARENT" else (GeoLang.choose("Caregiver","Educatore") if str(member.get("relationship",""))=="CAREGIVER" else GeoLang.choose("Household","Familiare"))
+            var state: String=str(member.get("status",""))
+            var availability: String=GeoLang.choose("Deceased","Deceduto") if state=="DECEASED" else (GeoLang.choose("At home","A casa") if state in ["AT_HOME","SLEEPING"] else GeoLang.choose("Away","Fuori casa"))
+            WorkPanel.label(action_list,str(member.get("name",""))+" · "+role+" · "+availability)
         var close_child:=Button.new()
         close_child.text=GeoLang.choose("Continue playing","Continua a giocare")
         close_child.pressed.connect(func():
@@ -2486,7 +2500,9 @@ func _change_interior(next_room: Dictionary) -> void:
         room_exit=Vector2(float(room["x"]),float(room["z"]))
         interior_node=InteriorScene.new()
         add_child(interior_node)
-        interior_node.build(room)
+        var decor: Dictionary=room.duplicate()
+        decor["childhood"]=str(residents.world.get("life",{}).get("phase",""))=="CHILDHOOD"
+        interior_node.build(decor)
         walker.position=Vector3(room_exit.x,151.05,room_exit.y+(0.0 if str(room.get("id","")) in ["CUSTODY","PRISON_CELL","PRISON_YARD"] else 5.6))
         walker.rotation.y=0
         head.rotation.x=0

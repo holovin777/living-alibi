@@ -77,6 +77,9 @@ final class GeoLife {
         if(life.phase().equals("CHILDHOOD")){
             if(ChildhoodPrologue.active(t,c)){
                 add(result,"rebirth-prologue-step","Grow up / Cresci");
+                if(c.travelRemaining==0)add(result,"rebirth-skip-adult","Become eighteen / Passa a 18 anni");
+                if(c.age>=6&&ChildProtectionLife.canPlay(t,c))add(result,"rebirth-child-toys","Play with toys / Gioca con i giocattoli");
+                if(ChildProtectionLife.birthday(t,s,c))add(result,"rebirth-child-birthday","Celebrate birthday / Festeggia il compleanno");
                 if(c.age<6)add(result,"rebirth-skip-infancy","Start walking (age six) / Inizia a camminare (6 anni)");
                 for(var action:Optional.ofNullable(EarlyChildhoodLife.view(t)).map(EarlyChildhoodLife.View::actions).orElse(List.of())){
                     String label=switch(action){case "rest"->"Rest / Riposa";case "call"->"Call a parent / Chiama un genitore";default->"Play / Gioca";};
@@ -196,7 +199,7 @@ final class GeoLife {
         return t.people.values().stream().filter(c->c!=self&&
             (RebirthLife.together(self,c)&&c.alive||(c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b))))
             .sorted(Comparator.comparingInt((TownLife.Citizen c)->c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b)?0:1).thenComparing(c->c.name))
-            .map(c->new HouseholdMember(c.name,c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b)?"PARENT":"HOUSEMATE",
+            .map(c->new HouseholdMember(c.name,c.generationIndex>0&&(c.generationIndex==a||c.generationIndex==b)?"PARENT":ChildProtectionLife.isCarer(t,self,c)?"CAREGIVER":"HOUSEMATE",
                 !c.alive?"DECEASED":c.travelRemaining>0?"TRAVELING":HomeRoutineLife.atHome(c)?("SLEEPING".equals(c.activity)?"SLEEPING":"AT_HOME"):c.activity,
                 RebirthLife.together(self,c))).limit(24).toList();
     }

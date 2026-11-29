@@ -513,6 +513,12 @@ final class RebirthLife {
         if(duration>0){c.destination=destination;c.travelRemaining=duration;c.activity="TRAVELING";}
         return duration;
     }
+    static void childEnterHome(TownLife.Town t){
+        var c=child(t);
+        if(!linkedChild(t,c)||c.travelRemaining>0)throw new IllegalArgumentException("Home unavailable.");
+        t.industryStocks.put(TRAVEL,0);c.place=c.home;c.destination=c.home;c.activity="AT_HOME";
+        RebirthLife.synchronize(t);
+    }
     static int childReturn(TownLife.Town t){
         var c=child(t);
         if(!linkedChild(t,c)||(!freeChild(t,c)&&c.age<6)||c.travelRemaining>0||t.industryStocks.getOrDefault(TRAVEL,0)==0)

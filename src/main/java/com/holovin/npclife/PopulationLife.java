@@ -185,6 +185,7 @@ final class PopulationLife {
             else desired=TownLife.Place.PARK;
         } else if(eveningOuting(c,clock.day,minute)!=null)desired=eveningOuting(c,clock.day,minute);
         else desired=c.home;
+        if(ChildProtectionLife.onDuty(town,c))desired=c.home;
         NpcTransportLife.prepare(town,c,clock,events,observations);
         if(child&&FamilyDoorLife.lockedFor(town,c,clock.day,minute)&&desired!=TownLife.Place.SCHOOL)desired=c.home;
         var evacuation=FireEvacuationLife.destination(town,c,desired);

@@ -100,6 +100,7 @@ public final class GameSession implements AutoCloseable {
             changed=true;
         }
         if(RebirthLife.settleLinkedDeath(town,state.day,state.minute))changed=true;
+        changed=ChildProtectionLife.ensure(town,state)||changed;
         RebirthLife.synchronize(town);
         if(localOfflineProgress){
             state.offlineProgress=true;
@@ -1203,8 +1204,9 @@ public final class GameSession implements AutoCloseable {
                     if(Math.hypot(x-home.x(),z-(home.z()+5.6))>3)throw new IllegalArgumentException("Approach the exit door / Avvicinati alla porta.");
                     gardenAction("rebirth-child-exit");geoInterior=null;return;
                 }
-                if(c.place==c.home&&map.nearServiceEntrance(c.home,new GeoProjection.Point(x,z))){
-                    gardenAction("rebirth-child-home");geoInterior=null;return;
+                if(map.nearServiceEntrance(c.home,new GeoProjection.Point(x,z))){
+                    var copy=town.copy();RebirthLife.childEnterHome(copy);
+                    applyInternal(copy,0,"Returned home / Sei tornato a casa.",true);geoInterior=null;return;
                 }
                 throw new IllegalArgumentException("Use F for permitted outings / Usa F per le passeggiate.");
             }
@@ -2006,6 +2008,11 @@ public final class GameSession implements AutoCloseable {
                 var home=RebirthLife.homeAction(copy,state.day,action.substring("rebirth-home-".length()));
                 return applyInternal(copy,home.minutes(),home.message(),true);
             }
+            if(action.equals("rebirth-skip-adult"))return applyInternal(copy,0,ChildhoodPrologue.skipToAdult(copy),true);
+            if(action.equals("rebirth-child-toys")||action.equals("rebirth-child-birthday")){
+                String message=ChildProtectionLife.activity(copy,state,action.endsWith("birthday"));
+                return applyInternal(copy,0,message,true);
+            }
             if(action.equals("rebirth-skip-infancy"))return applyInternal(copy,0,ChildhoodPrologue.skipInfancy(copy),true);
             if(action.equals("rebirth-prologue-step")){
                 String message=ChildhoodPrologue.step(copy);
@@ -2195,6 +2202,7 @@ public final class GameSession implements AutoCloseable {
         }
         if(initialPhase==RebirthLife.CHOICE&&RebirthLife.phase(candidateTown)==RebirthLife.CHILDHOOD&&RebirthLife.randomBirth(candidateTown))
             message+=" Born as "+RebirthLife.child(candidateTown).name+".";
+        ChildProtectionLife.ensure(candidateTown,candidateState);
         RebirthLife.synchronize(candidateTown);
         PassportLife.ensure(candidateTown,candidateState);
         long beforeSave=System.nanoTime();

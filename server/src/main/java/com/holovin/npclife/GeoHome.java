@@ -12,6 +12,7 @@ final class GeoHome {
         if(action.startsWith("local-grocery-cook-"))return "meal";
         if(action.startsWith("local-grocery-store-")||action.startsWith("local-grocery-pack-"))return "fridge";
         return switch(action){
+            case "rebirth-child-toys" -> "toys";
             case "rebirth-home-tap" -> "tap";
             case "rebirth-home-meal","rebirth-home-microwave" -> "meal";
             case "rebirth-home-drink","local-grocery-unload" -> "fridge";
@@ -28,6 +29,7 @@ final class GeoHome {
     }
     static boolean nearFixture(String action,double x,double z){
         return switch(fixture(action)){
+            case "toys" -> Math.hypot(x+4.5,z-.6)<1.26;
             case "tap" -> Math.hypot(x-2.2,z+4.9)<1.26;
             case "meal" -> Math.hypot(x-4.4,z+4.9)<1.26;
             case "fridge" -> Math.hypot(x-6,z+4.6)<1.26;
