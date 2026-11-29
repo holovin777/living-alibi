@@ -5,6 +5,7 @@ var speed_display: Label3D
 var gear_display: Label3D
 var signal_display: Label3D
 var windshield_cracks: MeshInstance3D
+var tire_display: Label3D
 var materials: Dictionary={}
 
 func _box(at: Vector3,size: Vector3,color: Color) -> MeshInstance3D:
@@ -79,6 +80,12 @@ func _ready() -> void:
     signal_display.outline_size=0
     signal_display.modulate=Color("#b6e7cf")
     add_child(signal_display)
+    tire_display=Label3D.new()
+    tire_display.position=Vector3(0.19,1.045,-0.50)
+    tire_display.font_size=26
+    tire_display.pixel_size=0.0015
+    tire_display.modulate=Color("#f5b04c")
+    add_child(tire_display)
     _build_cracks()
     update_instruments(0,0,1)
     update_signals(false,0,100)
@@ -122,6 +129,15 @@ func update_signals(lights: bool,indicator: int,condition: int) -> void:
     var indicators: String=("←" if indicator==-1 or indicator==2 else "")+(" →" if indicator==1 or indicator==2 else "")
     signal_display.text=(indicators if blink else "")+("  LIGHT" if lights else "")+("  ENGINE!" if condition<35 else "")
     signal_display.modulate=Color("#f5b04c") if condition<35 else Color("#b6e7cf")
+
+func update_parts(parts: Dictionary) -> void:
+    if not is_instance_valid(tire_display):return
+    var mask: int=int(parts.get("tires",0))
+    var labels: PackedStringArray=[]
+    for i in range(4):
+        if (mask & (1<<i))!=0:labels.append(["FL","FR","RL","RR"][i])
+    tire_display.text="TYRE "+"/".join(labels) if not labels.is_empty() else ""
+    if int(parts.get("glass",0))>0:windshield_cracks.show()
 
 static func gear_for_speed(speed_kmh: float) -> int:
     return 1 if speed_kmh<15 else (2 if speed_kmh<30 else (3 if speed_kmh<48 else (4 if speed_kmh<65 else 5)))
