@@ -727,6 +727,7 @@ final class GeoProjection {
         final Point viewer=player;
         var talking=new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
+        var emsPatient=PedestrianEmergencyLife.patient(t);
         for(var c:t.people.values()){
             if(!c.alive){
                 if(PedestrianImpactLife.fallen(t,s,c)&&c!=linked){var at=new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c));if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,"DECEASED",false,"FALLEN",0,"","",GameSession.appearanceStage(c)));}
@@ -739,7 +740,7 @@ final class GeoProjection {
             var vehicle=movingVehicle(t,c);
             if(vehicle!=null){if(new Point(vehicle.x,vehicle.z).distance(player)<=160)traffic.putIfAbsent(vehicle.id,vehicle);continue;}
             boolean fallen=PedestrianImpactLife.fallen(t,s,c)||PedestrianEmergencyLife.waiting(t,c);
-            if(PedestrianEmergencyLife.patient(t)==c&&PedestrianEmergencyLife.transporting(t))continue;
+            if(emsPatient==c&&PedestrianEmergencyLife.transporting(t))continue;
             boolean displaced=NpcTransportLife.displaced(t,c,s);
             if(!fallen&&!displaced&&!outdoor(c))continue;
             Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):leisurePosition(c,s);
