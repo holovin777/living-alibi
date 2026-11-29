@@ -57,7 +57,7 @@ final class PopulationLife {
             NpcJusticeLife.custody(c);
             return;
         }
-        if(PedestrianImpactLife.fallen(town,clock,c)){c.activity="OUTSIDE_HOME";return;}
+        if(PedestrianImpactLife.fallen(town,clock,c)||PedestrianEmergencyLife.waiting(town,c)){c.activity="OUTSIDE_HOME";return;}
         if(NpcTransportLife.displaced(town,c,clock)){c.activity="OUTSIDE_HOME";return;}
         // A resident who agreed to speak stays here for this conversation
         // minute, rather than starting their autonomous commute mid-sentence.
