@@ -23,10 +23,10 @@ final class ChildProtectionLife {
     }
     static TownLife.Citizen assigned(TownLife.Town t,TownLife.Citizen c){
         var p=DemographyLife.byIndex(t,t.industryStocks.getOrDefault(key(c),0));
-        return capable(t,p)?p:null;
+        return p!=null&&p.alive&&p.age>=18?p:null;
     }
     private static boolean staff(TownLife.Town t,TownLife.Citizen a){
-        return capable(t,a)&&t.industryStocks.getOrDefault(staffKey(a),0)==1;
+        return capable(t,a)&&(t.industryStocks.getOrDefault(staffKey(a),0)==1||"Caregiver".equals(a.occupation));
     }
     private static TownLife.Citizen relative(TownLife.Town t,TownLife.Citizen c){
         var ids=new LinkedHashSet<Integer>();
@@ -47,7 +47,7 @@ final class ChildProtectionLife {
         for(var c:t.people.values()){
             if(!minor(c))continue;
             var carer=assigned(t,c);
-            if(carer!=null&&carer.homeUnit.equals(c.homeUnit)){duty.add(carer.id);continue;}
+            if(carer!=null&&carer.homeUnit.equals(c.homeUnit)){if(capable(t,carer))duty.add(carer.id);continue;}
             if(c.age>=6)continue;
             var a=parent(t,c,"parent-a");var b=parent(t,c,"parent-b");
             boolean first=capable(t,a)&&a.homeUnit.equals(c.homeUnit);
@@ -81,7 +81,8 @@ final class ChildProtectionLife {
         for(var c:t.people.values()){
             if(!minor(c))continue;
             var a=parent(t,c,"parent-a");var b=parent(t,c,"parent-b");
-            var living=capable(t,a)?a:capable(t,b)?b:null;
+            // A living parent is not lost merely because they are ill, travelling, or player-controlled.
+            var living=a!=null&&a.homeUnit.equals(c.homeUnit)?a:b!=null&&b.homeUnit.equals(c.homeUnit)?b:a!=null?a:b;
             if(living!=null){
                 // Preserve normal households; reunite a child only when both
                 // existing parents live elsewhere, or a care placement ends.
@@ -89,7 +90,7 @@ final class ChildProtectionLife {
                    !(a!=null&&a.homeUnit.equals(c.homeUnit)||b!=null&&b.homeUnit.equals(c.homeUnit))){
                     RentalLife.moveHome(t,c,living.home,living.homeUnit);
                     c.place=c.home;c.destination=c.home;c.travelRemaining=0;c.activity="AT_HOME";
-                    t.industryStocks.remove(key(c));
+                    t.industryStocks.put(key(c),0);
                     if(RebirthLife.linkedChild(t,c))RebirthLife.childEnterHome(t);
                     changed=true;
                 }
