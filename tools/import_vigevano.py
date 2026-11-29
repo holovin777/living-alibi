@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from geo_passages import reconcile
 
 ORIGIN = (45.3173, 8.8579)
 BBOX = (45.3100, 8.8480, 45.3240, 8.8700)
@@ -21,7 +22,7 @@ REGIONS = {"central": BBOX, "wide": WIDE_BBOX}
 CHUNK = 128
 SOURCE = "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright"
 SCHEMA = 2
-DETAIL_VERSION = 9
+DETAIL_VERSION = 10
 WATER_WIDTH = {"river": 30, "canal": 5, "stream": 2, "ditch": 1, "drain": 1.5}
 ROAD_WIDTH = {"motorway": 12, "trunk": 10, "primary": 8, "secondary": 7,
               "tertiary": 6, "residential": 5, "service": 3, "living_street": 4,
@@ -282,6 +283,7 @@ def convert(source, output, bounds=BBOX, region="central"):
     best = float("inf")
     graph_nodes = {}
     graph_edges = []
+    passages = []
     junction_tags = {}
 
     def chunk(key):
@@ -389,6 +391,8 @@ def convert(source, output, bounds=BBOX, region="central"):
                 landmarks.append({"name": name, "point": [sum(p[i] for p in points[:-1])/(len(points)-1) for i in (0,1)], "osm_id": way.attrib["id"]})
         if tags.get("highway") in ROAD_WIDTH:
             walk, drive, direction = access(tags)
+            if walk and tags.get("tunnel") == "building_passage":
+                passages.append({"points": points, "width": road_width(tags)})
             if walk or drive:
                 for a_id, b_id in zip(refs, refs[1:]):
                     distance = math.dist(nodes[a_id], nodes[b_id])
@@ -425,6 +429,10 @@ def convert(source, output, bounds=BBOX, region="central"):
                         d = math.hypot(*center)
                         if d < best:
                             spawn, best = center, d
+    carved, blocked = reconcile(chunks, graph_nodes, graph_edges, passages)
+    counts['covered_passages'] = carved
+    counts['blocked_route_edges'] = blocked
+    print(f'Map geometry: {carved} covered passages; {blocked} conflicting route edges disabled.', flush=True)
     signals = {}
     approaches = {}
     for e in graph_edges:
