@@ -5,6 +5,29 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoRebirthTest {
     @TempDir Path folder;
+    @Test void teenageShiftRequiresAgeTimeAndConservesLibraryBudget(){
+        var s=new WorldState();s.day=2;s.minute=900;
+        var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var c=RebirthLife.child(t);c.age=15;c.place=TownLife.Place.LIBRARY;c.destination=c.place;c.activity="READING";c.travelRemaining=0;
+        t.employerFunds.put("library",100);
+        assertFalse(TeenLife.view(t,s,c).canStart());
+        c.age=16;assertTrue(TeenLife.view(t,s,c).canStart());
+        int money=c.money;
+        TeenLife.act(t,s,"shift");
+        for(int i=1;i<=30;i++){s.minute=900+i;TeenLife.tick(t,s);}
+        assertEquals(6,TeenLife.view(t,s,c).earned());assertEquals(money+6,c.money);
+        assertEquals(94,t.employerFunds.get("library"));
+        assertFalse(TeenLife.view(t,s,c).canStart());
+        assertFalse(TeenLife.view(t,s,c).active());
+    }
+    @Test void teenCannotEarnForAnInterruptedShift(){
+        var s=new WorldState();s.day=2;s.minute=900;var t=TownLife.create(s);
+        RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);
+        var c=RebirthLife.child(t);c.age=16;c.place=TownLife.Place.LIBRARY;c.destination=c.place;c.activity="READING";c.travelRemaining=0;
+        t.employerFunds.put("library",100);TeenLife.act(t,s,"shift");
+        s.minute++;TeenLife.tick(t,s);c.place=c.home;c.activity="AT_HOME";s.minute++;TeenLife.tick(t,s);
+        assertFalse(TeenLife.view(t,s,c).active());assertEquals(0,TeenLife.view(t,s,c).earned());assertEquals(100,t.employerFunds.get("library"));
+    }
     @Test void codingClubTrainingIsLimitedAndDevelopsSkill(){
         var s=new WorldState();s.day=2;s.minute=1050;
         var t=TownLife.create(s);RebirthLife.enableRandomBirth(t,true);RebirthLife.birthNow(t,s);

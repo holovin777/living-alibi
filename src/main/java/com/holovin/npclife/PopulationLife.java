@@ -51,6 +51,7 @@ final class PopulationLife {
             OpinionLife.read(town,c,clock.day,clock.minute);
         }
         SchoolCommunityLife.tick(town,clock);
+        TeenLife.tick(town,clock);
     }
 
     private static void lifeTick(TownLife.Town town,TownLife.Citizen c,WorldState clock,
@@ -127,6 +128,7 @@ final class PopulationLife {
         TownLife.Place manual=child?RebirthLife.childOuting(town,c,clock.day,minute):RebirthLife.manualDestination(town,c);
         TownLife.Place youthVisit=child?YouthClubLife.visitDestination(town,c,clock):null;
         TownLife.Place coding=child?YouthClubLife.destination(town,c,clock):null;
+        TownLife.Place teenWork=child?TeenLife.destination(town,c,clock):null;
         if(RebirthLife.outsideHome(town,c)&&(sleeping||sick)){
             RebirthLife.resumeRoutine(town);manual=null;
         }
@@ -146,6 +148,7 @@ final class PopulationLife {
         else if(!publicSafety&&!child&&!carrier&&!RebirthLife.linkedAdult(town,c)&&PublicSafetyLife.alarmed(town,c,clock.day,minute))desired=c.home;
         else if(venueCommute)desired=c.workplace;
         else if(sleeping)desired=c.home;
+        else if(child&&teenWork!=null)desired=teenWork;
         else if(child&&youthVisit!=null)desired=youthVisit;
         else if(child&&!SchoolCommunityLife.classHours(clock)&&coding!=null)desired=coding;
         else if(child&&!SchoolCommunityLife.classHours(clock)&&CultureLife.destination(town,c,clock)!=null)desired=CultureLife.destination(town,c,clock);

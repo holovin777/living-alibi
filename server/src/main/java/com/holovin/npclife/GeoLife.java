@@ -4,14 +4,14 @@ import java.util.*;
 /** An adapter for the original linked life, not a second playable identity. */
 final class GeoLife {
     record View(String phase,String name,int age,String activity,int savings,int maxWaitDays,
-                int schoolDays,boolean graduated,String parentA,String parentB,boolean canWalk,int radius,List<GenealogyLife.Relative> familyTree,ChildhoodLife.View upbringing,ChildSearchLife.View childSearch,PassportLife.View passport,ConvictionLife.View conviction,PsychologyLife.View psychology,SubstanceLife.View substance,ClinicalLife.View clinical,AthleticsLife.View athletics,CultureLife.View culture,ChildProtectionLife.FamilyScene familyScene,SchoolCommunityLife.View schoolLife,YouthClubLife.View youthLife){}
+                int schoolDays,boolean graduated,String parentA,String parentB,boolean canWalk,int radius,List<GenealogyLife.Relative> familyTree,ChildhoodLife.View upbringing,ChildSearchLife.View childSearch,PassportLife.View passport,ConvictionLife.View conviction,PsychologyLife.View psychology,SubstanceLife.View substance,ClinicalLife.View clinical,AthleticsLife.View athletics,CultureLife.View culture,ChildProtectionLife.FamilyScene familyScene,SchoolCommunityLife.View schoolLife,YouthClubLife.View youthLife,TeenLife.View teenLife){}
     static View view(TownLife.Town t,WorldState s){
         int phase=RebirthLife.phase(t);var c=RebirthLife.child(t);
         var a=c==null?null:DemographyLife.byIndex(t,DemographyLife.get(t,c,"parent-a"));
         var b=c==null?null:DemographyLife.byIndex(t,DemographyLife.get(t,c,"parent-b"));
         return new View(switch(phase){case RebirthLife.CHOICE->"CHOICE";case RebirthLife.CHILDHOOD->"CHILDHOOD";case RebirthLife.LINKED_ADULT->"LINKED_ADULT";default->"ADULT";},
             c==null?null:c.name,c==null?0:c.age,c==null?"":c.activity,c==null?t.player.money:c.money,RebirthLife.maxWaitDays(t),
-            c==null?0:EducationLife.get(t,c,"school-days"),c!=null&&EducationLife.get(t,c,"graduate")>0,a==null?null:a.name,b==null?null:b.name,canWalk(t,s),c!=null&&RebirthLife.linkedAdult(t,c)?0:24,GenealogyLife.relatives(t,c),ChildhoodLife.view(t,c),ChildSearchLife.view(t,c,s),PassportLife.view(t,s),ConvictionLife.view(t,c),PsychologyLife.view(t,c),SubstanceLife.view(t,c,s),ClinicalLife.view(t,c,s),AthleticsLife.view(t,c,s),CultureLife.view(t,c),ChildProtectionLife.scene(t,s,c),SchoolCommunityLife.view(t,s,c),YouthClubLife.view(t,s,c));
+            c==null?0:EducationLife.get(t,c,"school-days"),c!=null&&EducationLife.get(t,c,"graduate")>0,a==null?null:a.name,b==null?null:b.name,canWalk(t,s),c!=null&&RebirthLife.linkedAdult(t,c)?0:24,GenealogyLife.relatives(t,c),ChildhoodLife.view(t,c),ChildSearchLife.view(t,c,s),PassportLife.view(t,s),ConvictionLife.view(t,c),PsychologyLife.view(t,c),SubstanceLife.view(t,c,s),ClinicalLife.view(t,c,s),AthleticsLife.view(t,c,s),CultureLife.view(t,c),ChildProtectionLife.scene(t,s,c),SchoolCommunityLife.view(t,s,c),YouthClubLife.view(t,s,c),TeenLife.view(t,s,c));
     }
     static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s,GeoProjection map){
         var result=new ArrayList<GeoProjection.Choice>();
@@ -92,6 +92,12 @@ final class GeoLife {
             int extended=RebirthLife.extendedWaitDays(t);
             if(!ChildhoodPrologue.active(t,c)&&extended>0)add(result,"rebirth-wait-extended","Grow up: up to "+extended+" days / Cresci: fino a "+extended+" giorni");
             if(c.age>=18&&life.graduated())add(result,"rebirth-continue","Continue adult life / Vita adulta");
+            var teen=life.teenLife();
+            if(teen.canChore())add(result,"rebirth-teen-chore","Help at home / Aiuta in casa");
+            if(teen.canStart())add(result,"rebirth-teen-shift","Start library shift / Inizia il turno in biblioteca");
+            if(teen.active())add(result,"rebirth-teen-cancel","Stop shift / Interrompi il turno");
+            if(c.age>=13&&GeoLife.atHome(c))for(var path:TeenLife.Path.values())
+                if(!path.name().equals(teen.path()))add(result,"rebirth-teen-path-"+path.name(),path.label);
             var youth=life.youthLife();
             if(youth.canJoin())add(result,"rebirth-youth-join","Join coding club / Iscriviti al club di programmazione");
             if(youth.canTrain())add(result,"rebirth-youth-train","Practice coding / Esercitati a programmare");
