@@ -762,30 +762,17 @@ func _select_destination(point: Vector2) -> void:
     has_destination=true
     _update_navigation()
 
-func _sync_entrance_signs(entrances: Array,pos: Vector2) -> void:
-    var seen: Dictionary={}
+# Exterior interaction names belong in the HUD, not floating world labels.
+func _near_intercom(entrances: Array,pos: Vector2) -> String:
+    var best:=4.0
+    var result:=""
     for door in entrances:
-        var id:=str(door.get("id",""))
         var at:=Vector2(float(door["x"]),float(door["z"]))
-        if at.distance_to(pos)>55:continue
-        seen[id]=true
-        if not entrance_signs.has(id):
-            var sign:=Label3D.new()
-            sign.font_size=40
-            sign.pixel_size=0.008
-            sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-            sign.modulate=Color("#a5d9ee")
-            add_child(sign)
-            entrance_signs[id]=sign
-        var label: Label3D=entrance_signs[id]
-        label.position=Vector3(at.x,2.7+0.6*(int(id)-1),at.y)
-        label.pixel_size=0.0045
-        label.text=str(door.get("label",""))+" · CITOFONO / INTERCOM"
-        if at.distance_to(pos)<=4:label.text+=" · F"
-    for id in entrance_signs.keys():
-        if not seen.has(id):
-            entrance_signs[id].queue_free()
-            entrance_signs.erase(id)
+        var distance:=at.distance_to(pos)
+        if distance<best:
+            best=distance
+            result=str(door.get("label",""))
+    return result
 
 func _near_parked_vehicle() -> bool:
     for vehicle in [owned_car,civilian_car,reserve_bus,reserve_truck,reserve_scooter,reserve_motorcycle,own_scooter,own_motorcycle]:
@@ -797,14 +784,18 @@ func _update_navigation() -> void:
     _update_daylight()
     property_scenery.sync(residents.world.get("propertyScenery",{}) if room.is_empty() and residents.connected else {})
     var pos:=Vector2(walker.position.x,walker.position.z)
-    _sync_entrance_signs(residents.world.get("entrances",[]) if room.is_empty() and residents.connected else [],pos)
+    var intercom:=_near_intercom(residents.world.get("entrances",[]),pos) if room.is_empty() and residents.connected else ""
+    district_sign.hide()
     var talk_hint: String=""
     if residents.connected and not residents.nearby_talker(pos).is_empty():talk_hint="T: speak to nearby person / Parla con una persona vicina"
     elif residents.connected and not residents.nearby_talker(pos,false).is_empty():talk_hint="T: person nearby, may be busy / Persona vicina"
     var hint: String=talk_hint if not talk_hint.is_empty() else ("E: exit / Esci" if not room.is_empty() else "Explore / Esplora")
     if room.is_empty() and _near_parked_vehicle():
         hint+=" · Vehicle / Veicolo: "+("G: enter / sali" if not bool(residents.world.get("rebirth",false)) or str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" else "Adult life required / Vita adulta necessaria")
-    elif bool(residents.world.get("canEnter",false)) and room.is_empty():hint+=" · E: Enter building / Entra edificio"
+    elif bool(residents.world.get("canEnter",false)) and room.is_empty():
+        var nearest_label:=str(residents.world.get("nearestDistrict",{}).get("label",""))
+        hint+=" · E: "+GeoLang.pair(nearest_label) if not nearest_label.is_empty() else GeoLang.choose(" · E: enter building"," · E: entra edificio")
+    if not intercom.is_empty():hint+=" · F: "+GeoLang.choose("Intercom","Citofono")+" "+intercom
     if not movement_notice.is_empty():hint=movement_notice
     if driving:hint="%d km/h · W gas · S reverse/brake · A/D steer · Space brake · G exit" % roundi(drive_speed)
     if bool(residents.world.get("confined",false)):
@@ -958,14 +949,6 @@ func _update_navigation() -> void:
         var justice: Dictionary=world.get("justice",{})
         if str(justice.get("status",""))=="REPORTED":hud.text+="\nPolice report · possible detention in %s game min" % justice.get("minutesRemaining",0)
         _sync_parked_vehicle(parked_bike,world.get("parkedBicycle"),pos,Vector3(-2,0.05,0))
-        if not nearest.is_empty():
-            var marker:=Vector2(float(nearest["x"]),float(nearest["z"]))
-            var door: Dictionary=exterior_doors.get(str(nearest["id"]),{})
-            if not door.is_empty():marker=door["door"]+door["normal"]*0.12
-            district_sign.position=Vector3(marker.x,2.45,marker.y)
-            district_sign.pixel_size=0.0045
-            district_sign.text=str(nearest.get("label",""))+(" · E" if bool(world.get("canEnter",false)) else "")
-            district_sign.visible=marker.distance_to(pos)<=24.0
     elif shared_mode:
         district_sign.hide()
         owned_car.hide()
@@ -1588,6 +1571,7 @@ func _change_interior(next_room: Dictionary) -> void:
         interior_node.queue_free()
         interior_node=null
     var was_inside:=not room.is_empty()
+    var was_confined:=str(room.get("id","")) in ["CUSTODY","PRISON_CELL","PRISON_YARD"]
     room=next_room
     walker.velocity=Vector3.ZERO
     if not room.is_empty():
@@ -1619,7 +1603,7 @@ func _change_interior(next_room: Dictionary) -> void:
         var place: Dictionary=residents.world.get("playerDistrict",{})
         if not place.is_empty():room_exit=Vector2(float(place["x"]),float(place["z"]))
         _schedule_street_spawn(room_exit)
-        leaving_building=was_inside
+        leaving_building=was_inside and not was_confined
         actions_panel.hide()
         city_map.hide()
         chat.hide()
