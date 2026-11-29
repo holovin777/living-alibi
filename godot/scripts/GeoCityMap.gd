@@ -8,6 +8,7 @@ var district: Dictionary={}
 var heading:=0.0
 var origin:=Vector2(45.3173,8.8579)
 var landmarks: Array=[]
+var service_landmarks: Array=[]
 var min_point:=Vector2.ZERO
 var max_point:=Vector2.ONE
 var scale_factor:=1.0
@@ -180,6 +181,13 @@ func _draw() -> void:
         var lateral:=Vector2(-forward.y,forward.x)
         draw_colored_polygon(PackedVector2Array([at+forward*14,at-forward*5+lateral*5,at-forward*5-lateral*5]),Color.WHITE)
         label_boxes.append(Rect2(at-Vector2(17,17),Vector2(34,34)))
+    for item in service_landmarks:
+        var mark:=_screen(_point(item["point"]))
+        if not rect.has_point(mark):continue
+        draw_circle(mark,4.0,Color("#15292b"))
+        draw_circle(mark,2.8,Color("#81e0b6"))
+        if not mini:
+            _draw_label(mark+Vector2(6,-5),str(item.get("name","")),rect,Color("#a9f0ce"),13)
     if not mini:
         for item in landmarks:
             var name:=str(item.get("name",""))
