@@ -11,6 +11,8 @@ var history: Dictionary={}
 var speaker_labels: Dictionary={}
 var target: String=""
 var title: Label
+var waiting_for_reply:=false
+var waiting_elapsed:=0.0
 const Lang=preload("res://scripts/GeoLanguage.gd")
 
 func _ready() -> void:
@@ -59,6 +61,21 @@ func _ready() -> void:
     voice.button_pressed=false
     col.add_child(voice)
     hide()
+    visibility_changed.connect(func():
+        if not visible and waiting_for_reply:set_waiting(false))
+    set_process(false)
+
+func _process(delta: float) -> void:
+    if not waiting_for_reply:return
+    waiting_elapsed+=delta
+    _render_waiting()
+
+func _render_waiting() -> void:
+    var seconds:=int(waiting_elapsed)
+    var dots:=".".repeat(1+posmod(int(waiting_elapsed*2.0),3))
+    var hint:=Lang.choose("Listening","Ti ascolta") if seconds<3 else Lang.choose("Thinking","Sta pensando")
+    if seconds>=15:hint=Lang.choose("Still waiting for a reply","Ancora in attesa della risposta")
+    status.text="%s%s  %ds · Esc" % [hint,dots,seconds]
 
 func open_for(id: String) -> void:
     target=id
@@ -87,9 +104,13 @@ func add_line(line: String) -> void:
     _render()
 
 func set_waiting(waiting: bool) -> void:
+    waiting_for_reply=waiting
+    waiting_elapsed=0.0
+    set_process(waiting)
     input.editable=not waiting
     send_button.disabled=waiting
-    status.text=Lang.choose("Waiting for reply...","Attendi la risposta...") if waiting else Lang.choose("Enter: send · Esc: leave","Invio: manda · Esc: chiudi")
+    if waiting:_render_waiting()
+    else:status.text=Lang.choose("Enter: send · Esc: leave","Invio: manda · Esc: chiudi")
 
 func _submit(message: String) -> void:
     if not input.editable or message.strip_edges().is_empty():return
@@ -117,6 +138,7 @@ func reply(message: String, ok: bool,speaker: String="",speech: String="") -> vo
         else:status.text="No Italian system voice / Voce italiana non disponibile"
 
 func finish(reason: String) -> void:
+    set_waiting(false)
     status.text=reason
     input.editable=false
     send_button.disabled=true
