@@ -1,0 +1,48 @@
+extends RefCounted
+const Settings=preload("res://scripts/GameLanguage.gd")
+
+static func italian() -> bool:
+    return TranslationServer.get_locale().begins_with("it")
+
+static func choose(en: String,it: String) -> String:
+    return it if italian() else en
+
+# Only use for known bilingual labels, not arbitrary NPC speech or names.
+static func pair(value: String) -> String:
+    var parts:=value.split(" / ",true)
+    if parts.size()!=2:return value
+    var left:=parts[0]
+    var right:=parts[1]
+    if left.contains(" · ") or left.contains(" → ") or left.contains("\n"):return value
+    var tail:=right.find(" · ")
+    if tail>=0:
+        return choose(left,right.substr(0,tail))+right.substr(tail)
+    return choose(left,right)
+
+static func status(value: String) -> String:
+    match value:
+        "PRISON":return choose("Prison","Carcere")
+        "DETAINED","CUSTODY":return choose("Detained","In custodia")
+        "RELEASED":return choose("Released","Rilasciato")
+    return value
+
+static func custody_action(id: String,label: String) -> String:
+    match id:
+        "custody-meal":return choose("Eat a meal","Mangia")+" · 15 min"
+        "custody-water":return choose("Drink water","Bevi")+" · 2 min"
+        "custody-wash":return choose("Wash at the sink","Lavati al lavandino")+" · 5 min"
+        "custody-rest":return choose("Rest on the bed","Riposa sul letto")+" · 30 min"
+        "custody-read":return choose("Read a book","Leggi un libro")+" · 20 min"
+        "custody-exercise":return choose("Exercise","Fai esercizi")+" · 10 min"
+        "custody-question":return choose("Ask about release","Chiedi quando esci")
+        "custody-wait":return choose("Wait until next stage","Attendi la prossima fase")
+    return pair(label)
+
+static func custody_message(value: String) -> String:
+    var options=[["Meal served.","Pasto servito."],["You drank water.","Hai bevuto acqua."],["You washed at the sink.","Ti sei lavato."],["You rested on the bed.","Hai riposato."],["You finished a short exercise session.","Hai finito gli esercizi."]]
+    var result:=value
+    for item in options:
+        result=result.replace(item[0]+" / "+item[1],choose(item[0],item[1]))
+    if italian():
+        result=result.replace("Elapsed: ","Tempo trascorso: ").replace(" day(s), "," g, ").replace(" minute(s)."," min.")
+    return result

@@ -1,4 +1,6 @@
 extends Control
+const Lang=preload("res://scripts/GeoLanguage.gd")
+var names: Dictionary={}
 var title_label: Label
 var time_label: Label
 var hint_label: Label
@@ -6,7 +8,7 @@ var message_label: Label
 var bars: Dictionary={}
 var values: Dictionary={}
 var fps_label: Label
-var metrics=[["health","Health / Salute","#79bd91",false],["hunger","Hunger / Fame","#d9aa61",true],["thirst","Thirst / Sete","#78bbd9",true],["fatigue","Fatigue / Stanchezza","#ad9ad5",true],["hygiene","Hygiene / Igiene","#9abcb1",false]]
+var metrics=[["health","Health","Salute","#79bd91",false],["hunger","Satiety","Sazietà","#d9aa61",true],["thirst","Hydration","Idratazione","#78bbd9",true],["fatigue","Energy","Energia","#ad9ad5",true],["hygiene","Hygiene","Igiene","#9abcb1",false]]
 
 func _ready() -> void:
     mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -33,7 +35,8 @@ func _ready() -> void:
         var row:=HBoxContainer.new()
         column.add_child(row)
         var name_label:=Label.new()
-        name_label.text=metric[1]
+        name_label.text=Lang.choose(metric[1],metric[2])
+        names[key]=name_label
         name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         row.add_child(name_label)
         var value:=Label.new()
@@ -44,7 +47,7 @@ func _ready() -> void:
         bar.show_percentage=false
         bar.custom_minimum_size.y=7
         var fill:=StyleBoxFlat.new()
-        fill.bg_color=Color(metric[2])
+        fill.bg_color=Color(metric[3])
         fill.set_corner_radius_all(3)
         var bg:=StyleBoxFlat.new()
         bg.bg_color=Color("#34414a")
@@ -97,18 +100,20 @@ static func style() -> StyleBoxFlat:
 
 func refresh(world: Dictionary, location: String, hint: String, message: String, connected: bool) -> void:
     var life: Dictionary=world.get("life",{}) if world.get("life") is Dictionary else {}
-    title_label.text=location if not location.is_empty() else "Vigevano"
+    title_label.text=Lang.pair(location) if not location.is_empty() else "Vigevano"
     var minute:=int(world.get("minute",0))
-    time_label.text="%s  ·  %02d:%02d  ·  €%s" % [life.get("name","Vigevano"),int(minute/60),minute%60,world.get("money","—")] if connected else "Connecting / Connessione..."
+    time_label.text="%s  ·  %02d:%02d  ·  €%s" % [life.get("name","Vigevano"),int(minute/60),minute%60,world.get("money","—")] if connected else Lang.choose("Connecting...","Connessione...")
     for metric in metrics:
         var key: String=metric[0]
         var known: bool=world.has(key)
-        var value:=clampf(float(world.get(key,0)),0,100)
-        bars[key].value=value
+        names[key].text=Lang.choose(metric[1],metric[2])
+        var raw:=clampf(float(world.get(key,0)),0,100)
+        var value:=100.0-raw if metric[4] else raw
+        bars[key].value=value if known else 0.0
         values[key].text="%d%%" % roundi(value) if known else "—"
-        var critical: bool=known and (value>=75 if metric[3] else value<=25)
+        var critical: bool=known and value<=25
         values[key].modulate=Color("#ff9d85") if critical else Color.WHITE
-    var controls: String="WASD · F Actions / Azioni · I Character · Esc Menu" if bool(world.get("confined",false)) else "WASD · Space · M Map · F Actions · I Character · Esc Menu"
+    var controls: String=Lang.choose("WASD · F Actions · I Character · Esc Menu","WASD · F Azioni · I Personaggio · Esc Menu") if bool(world.get("confined",false)) else Lang.choose("WASD · Space · M Map · F Actions · I Character · Esc Menu","WASD · Spazio · M Mappa · F Azioni · I Personaggio · Esc Menu")
     hint_label.text=hint+"\n"+controls
-    message_label.text=message
+    message_label.text=Lang.custody_message(message) if bool(world.get("confined",false)) else message
     fps_label.text="%d FPS" % Engine.get_frames_per_second()

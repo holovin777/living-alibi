@@ -1,6 +1,18 @@
 extends Control
 ## Local overlay; the persistent world and residents keep running.
 signal requested(action: String)
+signal language_changed
+const Lang=preload("res://scripts/GeoLanguage.gd")
+var localized: Dictionary={}
+func _label(node: Control,en: String,it: String) -> void:
+    localized[node]=[en,it]
+    node.text=Lang.choose(en,it)
+func _change_language(index: int) -> void:
+    Lang.Settings.select_locale("it" if index==1 else "en")
+    for node in localized:
+        var words: Array=localized[node]
+        node.text=Lang.choose(words[0],words[1])
+    language_changed.emit()
 var volume: HSlider
 var subtitle: Label
 const SETTINGS="user://geo-settings.cfg"
@@ -36,19 +48,20 @@ func _ready() -> void:
     title.modulate=Color("#f1d8a2")
     content.add_child(title)
     subtitle=Label.new()
-    subtitle.text="Vigevano · Your life / La tua vita"
+    _label(subtitle,"Vigevano · Your life","Vigevano · La tua vita")
     content.add_child(subtitle)
     content.add_child(HSeparator.new())
     for item in [["resume","Continue / Continua"],["map","City map / Mappa"],["identity","Character / Personaggio"],["actions","Actions / Azioni"],["phone","Phone / Telefono"]]:
         var b:=Button.new()
         b.name=item[0].capitalize()
-        b.text=item[1]
+        var parts: PackedStringArray=str(item[1]).split(" / ")
+        _label(b,parts[0],parts[1])
         b.custom_minimum_size.y=38
         b.pressed.connect(_choose.bind(str(item[0])))
         content.add_child(b)
     content.add_child(HSeparator.new())
     var label:=Label.new()
-    label.text="Sound volume / Volume audio"
+    _label(label,"Sound volume","Volume audio")
     content.add_child(label)
     volume=HSlider.new()
     volume.min_value=0
@@ -60,13 +73,22 @@ func _ready() -> void:
     content.add_child(volume)
     _set_volume(volume.value,false)
     volume.value_changed.connect(func(value: float):_set_volume(value,true))
+    var language_label:=Label.new()
+    _label(language_label,"Language","Lingua")
+    content.add_child(language_label)
+    var language:=OptionButton.new()
+    language.add_item("English")
+    language.add_item("Italiano")
+    language.select(1 if Lang.italian() else 0)
+    language.item_selected.connect(_change_language)
+    content.add_child(language)
     var exit:=Button.new()
-    exit.text="Exit game / Esci dal gioco"
+    _label(exit,"Exit game","Esci dal gioco")
     exit.custom_minimum_size.y=38
     exit.pressed.connect(_choose.bind("quit"))
     content.add_child(exit)
     var note:=Label.new()
-    note.text="Esc: close · The world keeps living."
+    _label(note,"Esc: close · The world keeps living.","Esc: chiudi · Il mondo continua a vivere.")
     note.add_theme_font_size_override("font_size",13)
     note.modulate=Color("#a8b9c0")
     content.add_child(note)

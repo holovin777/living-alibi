@@ -118,7 +118,11 @@ const DoorPlacement=preload("res://scripts/GeoDoorPlacement.gd")
 var safe_spawn_origin:=Vector2.ZERO
 var linked_age:=-1
 
+const GeoLang=preload("res://scripts/GeoLanguage.gd")
+
 func _ready() -> void:
+    GeoLang.Settings.install()
+    GeoLang.Settings.select_locale(GeoLang.Settings.saved_locale(),false)
     var map_path := ProjectSettings.globalize_path("res://../data/vigevano.json")
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--city-map="):map_path=arg.trim_prefix("--city-map=")
@@ -273,6 +277,7 @@ func _ready() -> void:
     game_menu=GameMenu.new()
     canvas.add_child(game_menu)
     game_menu.requested.connect(_menu_action)
+    game_menu.language_changed.connect(_update_navigation)
     chunk_size=float(city.get("chunk_size",128))
     land_records=city.get("land",{})
     wall_material=_material(Color("#cbb49b"))
@@ -748,7 +753,7 @@ func _update_navigation() -> void:
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
-        hint="%s · %dh %02dm · F: activities / attività · T: duty desk / centralino" % [justice.get("status","CUSTODY"),int(remaining/60),remaining%60]
+        hint="%s · %dh %02dm · %s" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.choose("F: activities · T: duty desk","F: attività · T: centralino")]
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
@@ -1237,7 +1242,7 @@ func _open_identity() -> void:
     pockets.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     action_list.add_child(pockets)
     var close:=Button.new()
-    close.text="Close / Chiudi"
+    close.text=GeoLang.choose("Close","Chiudi")
     close.pressed.connect(func():
         actions_panel.hide()
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
@@ -1258,18 +1263,18 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
     info.text="Java validates availability, money and time."
     action_list.add_child(info)
     if bool(residents.world.get("confined",false)):
-        title.text="Police custody / Custodia"
+        title.text=GeoLang.choose("Police custody","Custodia")
         var justice: Dictionary=residents.world.get("justice",{})
-        info.text="%s · %s min remaining / rimanenti" % [justice.get("status",""),justice.get("minutesRemaining",0)]
+        info.text="%s · %s min %s" % [GeoLang.status(str(justice.get("status",""))),justice.get("minutesRemaining",0),GeoLang.choose("remaining","rimanenti")]
         var note:=Label.new()
-        note.text="Food, water, rest and activities / Cibo, acqua, riposo e attività"
+        note.text=GeoLang.choose("Food, water, rest and activities","Cibo, acqua, riposo e attività")
         note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         action_list.add_child(note)
         for item in residents.world.get("actions",[]):
             var id:=str(item.get("id",""))
             if not id.begins_with("custody-") and not id.begins_with("local-tattoo-"):continue
             var button:=Button.new()
-            button.text=str(item.get("label",id))
+            button.text=GeoLang.custody_action(id,str(item.get("label",id)))
             button.custom_minimum_size.y=36
             button.pressed.connect(_perform_action.bind(id))
             action_list.add_child(button)
@@ -1406,7 +1411,7 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             if bool(second.get("purchased",false)):WorkPanel.label(action_list,"Truck 2 · condition %s/100 · driver %s · deliveries %s" % [second.get("condition",0),str(second.get("driverName","")),second.get("completed",0)])
     if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))!="CHOICE":
         var more:=Button.new()
-        more.text="More life actions / Altre azioni"
+        more.text=GeoLang.choose("More life actions","Altre azioni")
         more.pressed.connect(_open_actions.bind(false,true))
         action_list.add_child(more)
     for action in residents.world.get("actions",[]):
@@ -1414,11 +1419,11 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         if work_only and not id.begins_with("firm:"):continue
         if not work_only and not expanded and str(residents.world.get("life",{}).get("phase",""))=="LINKED_ADULT" and (id.begins_with("rebirth-travel-") or id.begins_with("rebirth-job-") or id.begins_with("rebirth-conviction-") or id.begins_with("rebirth-culture-") or id.begins_with("rebirth-athletics-") or id.begins_with("rebirth-chat-")):continue
         var button:=Button.new()
-        button.text=str(action.get("label",""))
+        button.text=GeoLang.pair(str(action.get("label","")))
         button.pressed.connect(_perform_action.bind(str(action.get("id",""))))
         action_list.add_child(button)
     var close:=Button.new()
-    close.text="Close / Chiudi"
+    close.text=GeoLang.choose("Close","Chiudi")
     close.pressed.connect(func():
         actions_panel.hide()
         Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)

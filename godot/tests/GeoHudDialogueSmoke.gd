@@ -5,8 +5,17 @@ func _check() -> void:
     var hud=preload("res://scripts/GeoHUD.gd").new()
     root.add_child(hud)
     hud.refresh({"health":96,"hunger":46,"thirst":64,"fatigue":32,"hygiene":80},"Centro","T: talk","",true)
-    if hud.bars["health"].value!=96 or hud.bars["thirst"].value!=64:
+    if hud.bars["health"].value!=96 or hud.bars["thirst"].value!=36 or hud.bars["hunger"].value!=54 or hud.bars["fatigue"].value!=68:
         push_error("HUD does not reflect Java values");quit(1);return
+    hud.refresh({"thirst":0,"hunger":0,"fatigue":0},"Centro","","",true)
+    if hud.bars["thirst"].value!=100 or hud.bars["hunger"].value!=100 or hud.bars["fatigue"].value!=100:
+        push_error("Full satisfaction must display 100 percent");quit(1);return
+    var lang=preload("res://scripts/GeoLanguage.gd")
+    lang.Settings.select_locale("it",false)
+    hud.refresh({"thirst":0},"Police custody / Custodia","","",true)
+    if hud.names["thirst"].text!="Idratazione" or hud.title_label.text!="Custodia" or lang.custody_action("custody-water","")!="Bevi · 2 min":
+        push_error("Italian HUD and custody localization failed");quit(1);return
+    lang.Settings.select_locale("en",false)
     var chat=preload("res://scripts/GeoDialogue.gd").new()
     root.add_child(chat)
     chat.open_for("one")
