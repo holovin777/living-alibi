@@ -194,6 +194,12 @@ final class GeoProjection {
                 minX+(maxX-minX)*(c.x()+.5)/CityExpansionLife.WIDTH,
                 minZ+(maxZ-minZ)*(c.y()+.5)/CityExpansionLife.HEIGHT);
             Set<String> candidates=available.isEmpty()?largest:available;
+            if(VenueLife.isVenue(p)){
+                var reserved=new HashSet<String>();
+                anchors.forEach((place,node)->{if(!CityExpansionLife.outer(place))reserved.add(node);});
+                var local=new HashSet<>(largest);local.removeAll(reserved);
+                candidates=local.isEmpty()?largest:local;
+            }
             boolean housing=p==TownLife.Place.NORTH_RESIDENCES||p==TownLife.Place.SOUTH_RESIDENCES;
             if(housing||core){
                 // Keep real streets and connected routes; only the logical
