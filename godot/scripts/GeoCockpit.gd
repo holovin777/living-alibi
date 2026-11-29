@@ -6,6 +6,8 @@ var gear_display: Label3D
 var signal_display: Label3D
 var windshield_cracks: MeshInstance3D
 var tire_display: Label3D
+var driver_door: Node3D
+var door_angle: float=0.0
 var materials: Dictionary={}
 
 func _box(at: Vector3,size: Vector3,color: Color) -> MeshInstance3D:
@@ -33,9 +35,17 @@ func _ready() -> void:
         var x: float=float(side)*0.78
         var pillar:=_box(Vector3(x,1.23,-0.66),Vector3(0.095,0.84,0.12),trim)
         pillar.rotation.x=-0.24
-        _box(Vector3(x,0.79,0.06),Vector3(0.14,0.44,1.37),dark)
-        _box(Vector3(x*1.23,1.10,-0.43),Vector3(0.26,0.14,0.16),dark)
-        _box(Vector3(x*1.23,1.10,-0.34),Vector3(0.21,0.10,0.018),Color("#81949f"))
+        var panel:=_box(Vector3(x,0.79,0.06),Vector3(0.14,0.44,1.37),dark)
+        var mirror:=_box(Vector3(x*1.23,1.10,-0.43),Vector3(0.26,0.14,0.16),dark)
+        var mirror_glass:=_box(Vector3(x*1.23,1.10,-0.34),Vector3(0.21,0.10,0.018),Color("#81949f"))
+        if side<0:
+            driver_door=Node3D.new()
+            driver_door.name="DriverDoor"
+            driver_door.position=Vector3(x,.79,-.625)
+            add_child(driver_door)
+            panel.reparent(driver_door,true)
+            mirror.reparent(driver_door,true)
+            mirror_glass.reparent(driver_door,true)
     _box(Vector3(-0.33,0.95,-0.58),Vector3(0.43,0.16,0.10),Color("#151e22"))
     speed_display=Label3D.new()
     speed_display.name="SpeedDisplay"
@@ -89,6 +99,11 @@ func _ready() -> void:
     _build_cracks()
     update_instruments(0,0,1)
     update_signals(false,0,100)
+
+func update_door(open: float,delta: float) -> void:
+    if not is_instance_valid(driver_door):return
+    door_angle=move_toward(door_angle,clampf(open,0.0,1.0)*-1.05,delta*3.5)
+    driver_door.rotation.y=door_angle
 
 func update_instruments(speed_kmh: float,turn: float,delta: float) -> void:
     if not is_instance_valid(steering):return
