@@ -872,7 +872,9 @@ public final class GameSession implements AutoCloseable {
                 parkedAt=new GeoProjection.Point(civilian.x(),civilian.z());parkedHeading=civilian.heading();
             }else{
                 if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
-                var at=map.point(p.carPlace);parkedAt=new GeoProjection.Point(at.x()+2.5,at.z());
+                var exact=VehicleParkingLife.view(town);
+                if(exact!=null){parkedAt=new GeoProjection.Point(exact.x(),exact.z());parkedHeading=exact.heading();}
+                else {var at=map.point(p.carPlace);parkedAt=new GeoProjection.Point(at.x()+2.5,at.z());}
             }
             String node=map.motorNode(point);
             if(node==null||map.motorNodes.get(node).distance(point)>30)throw new IllegalArgumentException("No motor road nearby.");
@@ -931,7 +933,7 @@ public final class GameSession implements AutoCloseable {
             var destination=map.nearest(pointAt);
             var copy=town.copy();var linked=openGeoMotor(copy,state.day);copy.player.place=destination;copy.player.destination=destination;
             if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.park(copy,geoDrive.lightKind,destination);
-            else if(!geoDrive.stolen)copy.player.carPlace=destination;
+            else if(!geoDrive.stolen){copy.player.carPlace=destination;VehicleParkingLife.save(copy,pointAt.x(),pointAt.z(),geoDrive.heading(map));}
             else VehicleTheftLife.recover(copy); // abandoned civilian car is recovered
             int remainder=(int)Math.round((geoDrive.meters%100)*1000);
             if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.set(copy,geoDrive.lightKind,"remainder",remainder);
@@ -1004,7 +1006,7 @@ public final class GameSession implements AutoCloseable {
             LightMotorLife.set(copy,next.lightKind,"fuel",fuel-units);
             LightMotorLife.set(copy,next.lightKind,"condition",condition-3*units-impact);
         }else{
-            copy.player.carPlace=destination;copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-3*units-impact);
+            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-3*units-impact);
         }
         int remainder=(int)Math.round((next.meters%100)*1000);
         if(!next.stolen&&!next.lightKind.isEmpty())LightMotorLife.set(copy,next.lightKind,"remainder",remainder);
