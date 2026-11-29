@@ -736,7 +736,7 @@ func _show_city_map() -> void:
 
 func _update_minimap() -> void:
     if not is_instance_valid(minimap):return
-    minimap.visible=minimap_enabled and room.is_empty() and not city_map.visible and not game_menu.visible
+    minimap.visible=minimap_enabled and room.is_empty() and not city_map.visible and not game_menu.visible and not actions_panel.visible and not phone_panel.visible and not chat.visible
     if not minimap.visible:return
     minimap.player=Vector2(walker.position.x,walker.position.z)
     minimap.heading=walker.rotation.y
@@ -820,7 +820,7 @@ func _update_navigation() -> void:
     street_name=roads.street(pos)
     route_status=""
     if has_destination:
-        if map_route_origin.distance_to(pos)>=12.0 or city_map.route.is_empty():
+        if map_route_origin.distance_to(pos)>=12.0:
             city_map.route=roads.route(pos,route_destination)
             map_route_origin=pos
         var path: PackedVector2Array=city_map.route

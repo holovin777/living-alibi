@@ -75,7 +75,8 @@ func world_at(p: Vector2) -> Vector2:
     return (p-offset)/scale_factor
 
 func _viewport() -> Rect2:
-    return Rect2(Vector2(5,27), (size-Vector2(10,54)).max(Vector2.ONE))
+    var top:=27.0 if mini else 55.0
+    return Rect2(Vector2(5,top),(size-Vector2(10,top+27)).max(Vector2.ONE))
 
 # Clip segments to the map viewport, including roads crossing the edge.
 static func clip_line(a: Vector2,b: Vector2,r: Rect2) -> PackedVector2Array:
@@ -123,10 +124,10 @@ func _draw() -> void:
     var names: Dictionary={}
     var start: Vector2=world_at(rect.position)
     var end: Vector2=world_at(rect.end)
-    var x0:=floori(start.x/chunk_size)-1
-    var y0:=floori(start.y/chunk_size)-1
-    var x1:=floori(end.x/chunk_size)+1
-    var y1:=floori(end.y/chunk_size)+1
+    var x0:=maxi(floori(start.x/chunk_size)-1,floori(min_point.x/chunk_size)-2)
+    var y0:=maxi(floori(start.y/chunk_size)-1,floori(min_point.y/chunk_size)-2)
+    var x1:=int(min(floori(end.x/chunk_size)+1,floori(max_point.x/chunk_size)+2))
+    var y1:=int(min(floori(end.y/chunk_size)+1,floori(max_point.y/chunk_size)+2))
     # At detailed scales, visit only nearby cached chunks rather than all city edges.
     for y in range(y0,y1+1):
         for x in range(x0,x1+1):
