@@ -27,7 +27,7 @@ final class ConversationAvailability {
         if(c==null||!c.alive||!c.employed||c.travelRemaining>0||!"WORKING".equals(c.activity)
                 ||c.place!=c.workplace||urgent(c)||c.occupation==null)return false;
         return Set.of("Pharmacist","Doctor","Nurse","Barber","Barista","Baker","Pizzaiolo","Gelataio",
-                "Market vendor","Shopkeeper","Book seller","Clothing seller","Electronics seller","Furniture seller",
+                "Restaurant cook","Supermarket clerk","Hotel receptionist","Market vendor","Shopkeeper","Book seller","Clothing seller","Electronics seller","Furniture seller",
                 "Librarian","Bank clerk","Office clerk","Fuel station attendant","Station attendant").contains(c.occupation);
     }
     private static int warmth(TownLife.Citizen c){
