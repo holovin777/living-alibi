@@ -299,6 +299,21 @@ final class GeoProjection {
         }
         return at;
     }
+    // Leisure walks advance through the same free-space geometry. Some adults
+    // take a direct path across public space, including streets where available.
+    Point leisurePosition(TownLife.Citizen c,WorldState s){
+        Point base=position(c);
+        if(c.travelRemaining>0||c.age<18||!Set.of("FREE_TIME","OUTSIDE_HOME","SOCIALIZING").contains(c.activity))return base;
+        int seed=c.id.hashCode();
+        if(Math.floorMod(seed+s.day,4)==0)return base;
+        double angle=Math.floorMod(seed/17,360)*Math.PI/180;
+        double length=c.carefulness<45?12:5;
+        Point end=new Point(base.x()+Math.cos(angle)*length,base.z()+Math.sin(angle)*length);
+        for(int step=0;step<=24;step++)if(!freeSpace.clear(base.lerp(end,step/24.0),.45))return base;
+        int phase=Math.floorMod(s.minute+seed,16);
+        double progress=(phase<=8?phase:16-phase)/8.0;
+        return base.lerp(end,progress);
+    }
     // Multiple commuters can share the same route and tick. Assign distinct
     // nearby positions in stable identity order, also used by speech validation.
     void separatePedestrians(List<Actor> actors){
@@ -712,7 +727,7 @@ final class GeoProjection {
             boolean fallen=PedestrianImpactLife.fallen(t,s,c);
             boolean displaced=NpcTransportLife.displaced(t,c,s);
             if(!fallen&&!displaced&&!outdoor(c))continue;
-            Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):position(c);
+            Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):leisurePosition(c,s);
             if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,c.activity,!fallen&&(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c))),fallen?"FALLEN":"STAND",0,GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
         }
         for(int id:MunicipalBusFleetLife.IDS){
