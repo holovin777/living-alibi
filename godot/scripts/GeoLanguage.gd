@@ -48,11 +48,12 @@ static func custody_action(id: String,label: String) -> String:
         "custody-rest":return choose("Rest on the bed","Riposa sul letto")+" · 30 min"
         "custody-read":return choose("Read a book","Leggi un libro")+" · 20 min"
         "custody-exercise":return choose("Exercise","Fai esercizi")+" · 10 min"
+        "custody-reason":return choose("Ask why you are detained","Chiedi il motivo della custodia")
         "custody-question":return choose("Ask about release","Chiedi quando esci")
-        "custody-wait":return choose("Wait until next stage","Attendi la prossima fase")
+        "custody-wait":return choose("Wait 15 minutes","Attendi 15 minuti")
         "custody-yard-enter":return choose("Go to exercise yard","Esci in cortile")
         "custody-yard-return":return choose("Return to cell","Torna in cella")
-        "custody-yard-wait":return choose("Wait for outdoor recreation","Attendi l’ora d’aria")
+        "custody-yard-wait":return choose("Wait toward outdoor recreation (max 30 min)","Attendi l’ora d’aria (max 30 min)")
         "custody-yard-sit":return choose("Sit outdoors","Siediti all’aperto")+" · 15 min"
         "custody-library":return choose("Borrow a book","Prendi un libro")+" · 10 min"
         "custody-work":return choose("Institutional chores","Lavori interni")+" · 30 min · €2"

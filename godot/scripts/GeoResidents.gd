@@ -389,8 +389,12 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         life_key=next_key
     population=int(parsed.get("population",0))
     commuting=int(parsed.get("commuting",0))
+    var old_day:=day
+    var old_minute:=minute
     day=int(parsed.get("day",1))
     minute=int(parsed.get("minute",0))
+    if bool(parsed.get("confined",false)) and (old_day!=day or old_minute!=minute):
+        print("Custody clock: day=",day," minute=",minute," remaining=",parsed.get("justice",{}).get("minutesRemaining",0)," hygiene=",parsed.get("hygiene","?"))
     var seen: Dictionary={}
     var accidents: Array[Vector2]=[]
     for person in parsed["residents"]:
@@ -545,8 +549,7 @@ func end_conversation() -> void:
 func speak(id: String,message: String,pos: Vector2) -> void:
     dialogue_speaker=""
     dialogue_speech=""
-    _action("speak",{"id":id,"message":message,"language":"it" if preload("res://scripts/GeoLanguage.gd").italian() else "en","x":pos.x,"z":pos.y})
-    if action_pending:
+    if _action("speak",{"id":id,"message":message,"language":"it" if preload("res://scripts/GeoLanguage.gd").italian() else "en","x":pos.x,"z":pos.y}):
         speech_request=true
         speaking_remaining=0.0
         conversation_remaining=SPEECH_TIMEOUT+5.0
@@ -563,29 +566,41 @@ func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
     _action("drive",{"command":command,"x":pos.x,"z":pos.y,"turn":turn})
     if not action_pending:driving_request=false
 
-func perform(id: String,pos: Vector2) -> void:
-    _action("action",{"id":id,"x":pos.x,"z":pos.y})
+func perform(id: String,pos: Vector2) -> bool:
+    return _action("action",{"id":id,"x":pos.x,"z":pos.y})
 
-func _action(endpoint: String,data: Dictionary) -> void:
-    if (not connected and not (endpoint=="drive" and str(data.get("command",""))=="status")) or action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:return
+func _action(endpoint: String,data: Dictionary) -> bool:
+    var lang=preload("res://scripts/GeoLanguage.gd")
+    if not connected and not (endpoint=="drive" and str(data.get("command",""))=="status"):
+        last_message=lang.choose("Server reconnecting; try again.","Riconnessione al server; riprova.")
+        return false
+    if action_pending or action_http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:
+        if endpoint!="drive":last_message=lang.choose("An activity is still running.","Un’attività è ancora in corso.")
+        return false
     if awaiting_home_snapshot and endpoint!="drive":
-        last_message=preload("res://scripts/GeoLanguage.gd").choose("Updating activities...","Aggiornamento attività...")
-        return
+        last_message=lang.choose("Updating activities...","Aggiornamento attività...")
+        return false
     # Discard any in-flight pre-action snapshot; refresh after the server responds.
     if endpoint!="drive" and http.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:http.cancel_request()
     # Long childhood batches still simulate every minute; do not abandon a
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
-    action_http.timeout=0.0 if str(data.get("id","")) in ["rebirth-wait","rebirth-wait-fast","rebirth-wait-extended","custody-wait","custody-yard-wait"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
+    var custody_action:=str(data.get("id","")).begins_with("custody-")
+    action_http.timeout=180.0 if custody_action else (0.0 if str(data.get("id","")) in ["rebirth-wait","rebirth-wait-fast","rebirth-wait-extended"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0))
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending:
         action_started_msec=Time.get_ticks_msec()
         pending_action_label=endpoint if endpoint=="speak" else endpoint+":"+str(data.get("id",data.get("command","")))
         if pending_action_label.begins_with("action:rebirth-wait"):print("Birth wait: request started ",pending_action_label)
-    elif str(data.get("id","")).begins_with("rebirth-wait"):
-        push_warning("Birth wait: request could not start")
+        if custody_action:
+            print("Custody action started: ",pending_action_label," day=",day," minute=",minute)
+            last_message=lang.choose("Activity in progress…","Attività in corso…")
+    else:
+        last_message=lang.choose("Request could not start; try again.","Richiesta non avviata; riprova.")
+        if custody_action:push_warning("Custody action could not start: "+str(data.get("id","")))
     if action_pending and str(data.get("id","")).begins_with("rebirth-wait"):
-        last_message=preload("res://scripts/GeoLanguage.gd").choose("Simulating the city…","Simulazione della città…")
+        last_message=lang.choose("Simulating the city…","Simulazione della città…")
+    return action_pending
 
 func _action_received(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
     action_pending=false
@@ -613,6 +628,8 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         var arrival: Dictionary=parsed["arrival"]
         first_snapshot.emit(Vector2(float(arrival["x"]),float(arrival["z"])))
     var response_message:=HttpReply.describe(result,code,parsed)
+    if pending_action_label.begins_with("action:custody-"):
+        print("Custody action finished: ",pending_action_label," status=",code," elapsed_ms=",Time.get_ticks_msec()-action_started_msec," message=",response_message)
     if pending_action_label.begins_with("action:rebirth-wait"):
         print("Birth wait: request finished status=",code," elapsed_ms=",Time.get_ticks_msec()-action_started_msec," message=",response_message)
     if not response_message.is_empty():last_message=response_message

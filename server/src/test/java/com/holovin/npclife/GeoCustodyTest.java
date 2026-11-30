@@ -21,6 +21,19 @@ class GeoCustodyTest {
         assertTrue(GeoCustody.perform(t,s,"custody-read").message().contains("page 1"));
         assertTrue(JusticeLife.confined(t));
     }
+    @Test void washingAndBoundedWaitingRemainAvailableInCustody(){
+        var s=new WorldState();s.day=2;s.minute=120;
+        var t=TownLife.create(s);
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        s.minute=180;JusticeLife.tick(t,s,new ArrayList<>(),new ArrayList<>());
+        assertTrue(GeoCustody.prison(t,s));
+        t.player.hygiene=40;
+        var wash=GeoCustody.perform(t,s,"custody-wash");
+        assertEquals(5,wash.minutes());
+        assertEquals(70,t.player.hygiene);
+        assertEquals(30,GeoCustody.perform(t,s,"custody-yard-wait").minutes());
+        assertTrue(GeoCustody.choices(t,s).stream().anyMatch(a->a.id().equals("custody-wait")));
+    }
     @Test void prisonYardIsScheduledAndPersisted(){
         var s=new WorldState();s.day=2;s.minute=480;
         var t=TownLife.create(s);
