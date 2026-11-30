@@ -42,7 +42,7 @@ final class GeoProjection {
             long staff=venue?VenueLife.staffCount(t,p):p==TownLife.Place.CAFE?CafeLife.staffCount(t):0,duty=venue?VenueLife.dutyCount(t,s,p):p==TownLife.Place.CAFE?CafeLife.onDuty(t,s):0;
             int opens=venue?VenueLife.opens(p):p==TownLife.Place.CAFE?420:0;
             int closes=venue?VenueLife.closes(p):p==TownLife.Place.CAFE?1260:1440;
-            String status=!entranceAvailable(p)?"NO_BUILDING":FireRecoveryLife.closed(t,p)?"UNAVAILABLE":s.minute<opens||s.minute>=closes?"CLOSED":(venue||p==TownLife.Place.CAFE&&StaffingLife.enabled(t))&&duty==0?"NO_STAFF":"OPEN";
+            String status=!entranceAvailable(p)?"NO_BUILDING":(FireRecoveryLife.closed(t,p)||p==TownLife.Place.CAFE&&BusinessSolvencyLife.suspended(t,CafeLife.ACCOUNT))?"UNAVAILABLE":s.minute<opens||s.minute>=closes?"CLOSED":(venue||p==TownLife.Place.CAFE&&StaffingLife.enabled(t))&&duty==0?"NO_STAFF":"OPEN";
             return new CityService(district(p),hasInterior(p)?"INTERIOR":"PUBLIC",serviceItalian(p),hasInterior(p)&&entranceAvailable(p),counts.getOrDefault(p,0),"OPEN".equals(status),status,staff,duty,opens,closes);
         }).toList();
     }
@@ -466,7 +466,7 @@ final class GeoProjection {
         return null;
     }
     Actor terraceWaiter(TownLife.Town t,WorldState s){
-        if(cafeSeats.isEmpty()||s.minute<CafeLife.OPEN||s.minute>=CafeLife.CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE))return null;
+        if(cafeSeats.isEmpty()||s.minute<CafeLife.OPEN||s.minute>=CafeLife.CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE)||BusinessSolvencyLife.suspended(t,CafeLife.ACCOUNT))return null;
         var weather=WeatherLife.at(s.day,s.minute);
         if(weather.raining()||weather.snowing())return null;
         // Leave at least one on-duty employee inside the cafe.

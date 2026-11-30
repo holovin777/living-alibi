@@ -4,11 +4,21 @@ package com.holovin.npclife;
 final class CafeLife {
     private CafeLife(){}
     static final String STOCK="cafe:coffee-portions";
-    static final String ACCOUNT="shop-assistant";
+    static final String ACCOUNT="bar-centrale";
+    static final String LEGACY_ACCOUNT="shop-assistant";
     static final String SUPPLIER=FoodSupplyLife.SUPPLIER;
     static final int CAPACITY=64;
     static final int OPEN=420, CLOSE=1260;
 
+    // Split the existing retail purse once, including for older saves.
+    // Preserve zero balances: insolvency is not a reason to re-seed cash.
+    static void ensure(TownLife.Town t){
+        if(t.employerFunds.containsKey(ACCOUNT))return;
+        int retail=Math.max(0,t.employerFunds.getOrDefault(LEGACY_ACCOUNT,0));
+        int capital=Math.min(300,retail/5);
+        t.employerFunds.put(ACCOUNT,0);
+        if(capital>0)SupplyChainLife.pay(t,LEGACY_ACCOUNT,ACCOUNT,capital);
+    }
     // Existing saves receive a one-time opening inventory; zero is never reset.
     static int stock(TownLife.Town t){return t.industryStocks.getOrDefault(STOCK,CAPACITY);}
     static boolean staff(TownLife.Citizen c){
@@ -23,7 +33,7 @@ final class CafeLife {
         return t.people.values().stream().filter(c->onDuty(t,s,c)).count();
     }
     static boolean open(TownLife.Town t,WorldState s){
-        return s.minute>=OPEN&&s.minute<CLOSE&&!FireRecoveryLife.closed(t,TownLife.Place.CAFE)
+        return s.minute>=OPEN&&s.minute<CLOSE&&!FireRecoveryLife.closed(t,TownLife.Place.CAFE)&&!BusinessSolvencyLife.suspended(t,ACCOUNT)
             &&(!StaffingLife.enabled(t)||onDuty(t,s)>0);
     }
     static boolean open(TownLife.Town t,int day,int minute){
@@ -43,7 +53,7 @@ final class CafeLife {
     }
     // One staff scan per service interval, not per guest.
     static int customers(TownLife.Town t,WorldState s){
-        if(s.minute%15!=0||s.minute<OPEN||s.minute>=CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE))return 0;
+        if(s.minute%15!=0||s.minute<OPEN||s.minute>=CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE)||BusinessSolvencyLife.suspended(t,ACCOUNT))return 0;
         long duty=onDuty(t,s);
         if(duty==0)return 0;
         int remaining=(int)Math.min(16,duty*4),served=0;
@@ -73,6 +83,8 @@ final class CafeLife {
         return served;
     }
     static void tick(TownLife.Town t,WorldState s){
+        ensure(t);
+        if(BusinessSolvencyLife.suspended(t,ACCOUNT))return;
         if((s.minute==480||s.minute==720||s.minute==960)&&FoodSupplyLife.once(t,"cafe-import",s.day,s.minute))
             restock(t,24);
     }

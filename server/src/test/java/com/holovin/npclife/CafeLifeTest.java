@@ -16,6 +16,31 @@ class CafeLifeTest {
         assertEquals(before+3,t.employerFunds.get(CafeLife.SUPPLIER));
         assertEquals(0,CafeLife.restock(t,24));
     }
+    @Test void separateCafeAccountConservesExistingCashAndPaysRealWages(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);
+        t.employerFunds.remove(CafeLife.ACCOUNT);
+        t.employerFunds.put(CafeLife.LEGACY_ACCOUNT,1000);
+        CafeLife.ensure(t);
+        assertEquals(200,t.employerFunds.get(CafeLife.ACCOUNT));
+        assertEquals(800,t.employerFunds.get(CafeLife.LEGACY_ACCOUNT));
+        t.employerFunds.put(CafeLife.ACCOUNT,0);
+        CafeLife.ensure(t);
+        assertEquals(0,t.employerFunds.get(CafeLife.ACCOUNT));
+        assertEquals(800,t.employerFunds.get(CafeLife.LEGACY_ACCOUNT));
+        t.industryStocks.put(StaffingLife.ENABLED,1);
+        t.employerFunds.put(CafeLife.ACCOUNT,10);
+        var worker=t.get("marco");
+        worker.occupation="Barista";worker.workplace=TownLife.Place.CAFE;
+        int cash=worker.money,wage=BusinessManagementLife.wage(t,CafeLife.ACCOUNT);
+        assertTrue(BusinessSolvencyLife.payHour(t,worker,s));
+        assertEquals(cash+wage,worker.money);
+        assertEquals(10-wage,t.employerFunds.get(CafeLife.ACCOUNT));
+        assertEquals(800,t.employerFunds.get(CafeLife.LEGACY_ACCOUNT));
+        assertTrue(BusinessSolvencyLife.accounts(t).contains(CafeLife.ACCOUNT));
+        assertTrue(BusinessSolvencyLife.payHour(t,worker,s));
+        assertEquals(cash+wage,worker.money);
+    }
     @Test void guestsPayOnceAndCannotBuyWithoutStaff(){
         var s=new WorldState();s.day=2;s.minute=600;
         var t=TownLife.create(s);

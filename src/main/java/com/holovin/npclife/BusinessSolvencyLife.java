@@ -8,6 +8,7 @@ final class BusinessSolvencyLife {
     static final int GRACE_DAYS=3;
     static String account(String role){
         if("Market vendor".equals(role))return "shop-assistant";
+        if("Barista".equals(role))return CafeLife.ACCOUNT;
         if("Factory machinist".equals(role))return "machinist";
         return FactoryNetworkLife.employer(role);
     }
@@ -20,7 +21,7 @@ final class BusinessSolvencyLife {
     static int distressDays(TownLife.Town t,String a){return get(t,a,"days");}
     static boolean suspended(TownLife.Town t,String a){return StaffingLife.enabled(t)&&a!=null&&get(t,a,"suspended")>0;}
     static List<String> accounts(TownLife.Town t){
-        var a=new TreeSet<String>();a.add("shop-assistant");a.add("machinist");
+        var a=new TreeSet<String>();a.add("shop-assistant");a.add("machinist");a.add(CafeLife.ACCOUNT);
         for(var p:FactoryNetworkLife.PLANTS)a.add(FactoryNetworkLife.account(p));
         return a.stream().filter(t.employerFunds::containsKey).toList();
     }

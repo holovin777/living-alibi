@@ -702,6 +702,7 @@ final class TownLife {
     }
     static void tick(Town town,WorldState marco,List<Event> truth,List<Observation> observations,
                      List<SocialLife.Interaction> interactions) {
+        CafeLife.ensure(town);
         PlayerLife.tick(town.player,marco.minute);
         JusticeLife.tick(town,marco,truth,observations);
         ContactTimeLife.tick(town,marco.day,marco.minute);

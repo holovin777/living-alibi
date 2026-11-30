@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Bar Centrale finance: the cafe now has its own bar-centrale employer account. A one-time migration transfers 20% of available retail cash (up to 300 game euros) from shop-assistant into it when the account is absent; zero balances are preserved. Indoor linked-adult orders, autonomous cafe customers, terrace sales and coffee replenishment use the separate account. In staffed worlds Barista is a funded role managed by the existing payroll, arrears, suspension, business acquisition and governance systems. A suspended cafe cannot serve or send terrace workers. The starting capital split and existing prices/wages are provisional balancing choices; no new cash is minted. Shared water/bread stock, legacy non-staffed wages, a separate per-OSM-business ledger, competitive pricing and reviews remain outside this pass.
+
+
 Order-specific waiter projection: a pending terrace order takes priority over the ordinary rounds and targets its exact table from the saved chair ID. During the last two preparation minutes the worker carries the selected espresso, water or bread prop; while ready the worker faces the table and performs a simple serving gesture. Collection stores a short-lived cleanup/return marker for the same table; the tray becomes empty and the worker returns to the entrance. This remains an approximation: the server's economic collection is not conditional on the visual worker's arrival, and no separate dirty table mesh or actual cleaning prop is created. The visual trip requires at least two eligible baristas and a verified straight route under 45m; otherwise the existing menu works without the waiter animation.
 
 

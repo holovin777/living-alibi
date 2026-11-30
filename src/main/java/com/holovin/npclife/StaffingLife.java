@@ -31,7 +31,7 @@ final class StaffingLife {
         new Role("Pizzaiolo",PIZZERIA,2,"pizzeria",null,20),new Role("Gelataio",GELATERIA,2,"gelateria",null,20),
         job("Market vendor",MARKET,5),new Role("Security guard",MARKET,2,SecurityLife.JOB,null,20),job("Book seller",MARKET,2),
         job("Clothing seller",PORTICI,2),job("Electronics seller",PORTICI,2),job("Furniture seller",WORKSHOP,2),
-        job("Restaurant cook",RESTAURANT,3),job("Supermarket clerk",SUPERMARKET,4),job("Hotel receptionist",HOTEL,3),job("Barista",CAFE,4),job("Baker",BAKERY,4),new Role("Miner",QUARRY,3,"miner",null,20),
+        job("Restaurant cook",RESTAURANT,3),job("Supermarket clerk",SUPERMARKET,4),job("Hotel receptionist",HOTEL,3),new Role("Barista",CAFE,4,CafeLife.ACCOUNT,null,20),job("Baker",BAKERY,4),new Role("Miner",QUARRY,3,"miner",null,20),
         new Role("Factory machinist",FACTORY,3,"machinist",null,20),new Role("Transport driver",QUARRY,2,"miner",null,20),
         job("Farm worker",FARM,4),job("Fuel station attendant",FUEL_STATION,2),job("Warehouse worker",LOGISTICS_DEPOT,3),job("Station attendant",STAZIONE,2),job(HouseholdInsuranceLife.ROLE,OFFICE,2),new Role(ConstructionCrewLife.ARCHITECT,WORKSHOP,1,null,"engineering",45),job(ConstructionCrewLife.BUILDER,WORKSHOP,3),job(ConstructionCrewLife.DRIVER,LOGISTICS_DEPOT,2),
         job("Cement expansion operator",FACTORY,1),job("Materials expansion operator",FACTORY,1),job(MunicipalBusFleetLife.DRIVER,STAZIONE,2),

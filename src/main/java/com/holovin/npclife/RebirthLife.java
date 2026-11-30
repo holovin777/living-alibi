@@ -876,8 +876,8 @@ final class RebirthLife {
         }
         var order=cafe.orders().stream().filter(p->p.id().equals(action)&&p.available()).findFirst()
                 .orElseThrow(()->new IllegalArgumentException("This order is not available."));
-        int funds=Math.addExact(t.employerFunds.getOrDefault("shop-assistant",0),order.price());
-        c.money-=order.price();t.employerFunds.put("shop-assistant",funds);
+        int funds=Math.addExact(t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0),order.price());
+        c.money-=order.price();t.employerFunds.put(CafeLife.ACCOUNT,funds);
         switch(action){
             case "espresso" -> {CafeLife.consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
             case "water" -> {t.retailStock.merge("water",-1,Integer::sum);c.thirst=Math.max(0,c.thirst-40);}
