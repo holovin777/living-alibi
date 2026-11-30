@@ -161,6 +161,45 @@ func sync(data: Dictionary) -> void:
         if id=="yard":_yard(root,record)
         else:_site(root,record)
     _sync_commercial(data.get("commercial",[]))
+    _sync_garage(data.get("garage"))
+
+func _sync_garage(record: Variant) -> void:
+    if not record is Dictionary:
+        _remove("garage")
+        return
+    var signature:=hash(record)
+    if signatures.get("garage")==signature and models.has("garage"):return
+    _remove("garage")
+    var root:=Node3D.new()
+    root.position=Vector3(float(record.get("x",0)),.06,float(record.get("z",0)))
+    add_child(root)
+    models["garage"]=root
+    signatures["garage"]=signature
+    var walls:=Color("#c6baa5")
+    var metal:=Color("#697981")
+    _box(root,Vector3(0,.01,0),Vector3(4.6,.12,7.0),Color("#777d7c"),true)
+    _box(root,Vector3(0,1.4,-3.45),Vector3(4.6,2.8,.22),walls,true)
+    for x in [-2.2,2.2]:_box(root,Vector3(x,1.4,0),Vector3(.22,2.8,7.0),walls,true)
+    _box(root,Vector3(0,2.90,0),Vector3(4.9,.25,7.3),Color("#545d60"),true)
+    for x in [-1.97,1.97]:_box(root,Vector3(x,1.4,3.43),Vector3(.48,2.8,.2),walls,true)
+    _box(root,Vector3(0,2.65,3.43),Vector3(3.50,.3,.2),metal,true)
+    var opened: bool=bool(record.get("open",false))
+    var gate_y: float=2.57 if opened else 1.24
+    _box(root,Vector3(0,gate_y,3.43),Vector3(3.45,.22 if opened else 2.45,.13),metal,not opened)
+    if not opened:
+        for index in range(9):_box(root,Vector3(0,.18+index*.255,3.51),Vector3(3.38,.022,.035),Color("#a1a9ab"))
+    _box(root,Vector3(-1.45,.52,-2.75),Vector3(1.15,1.04,.74),Color("#4f5c64"),true)
+    _box(root,Vector3(-1.45,1.07,-2.75),Vector3(1.25,.12,.82),Color("#a29a8c"),true)
+    _box(root,Vector3(1.55,.93,-2.78),Vector3(.90,1.86,.68),Color("#8d3e37"),true)
+    if bool(record.get("tools",false)):
+        for index in range(4):_box(root,Vector3(-1.85+index*.22,1.17,-2.75),Vector3(.08,.07,.29),Color("#b2b9bc"))
+    if bool(record.get("jack",false)):_box(root,Vector3(1.64,.18,2.3),Vector3(.38,.25,.65),Color("#b05c37"))
+    var light:=OmniLight3D.new()
+    light.position=Vector3(0,2.55,-.8)
+    light.light_energy=1.5
+    light.omni_range=7
+    root.add_child(light)
+    _sign(root,Vector3(-2.75,0,3.55),"GARAGE · "+("APERTO" if opened else "CHIUSO"))
 
 func _yard(root: Node3D,record: Dictionary) -> void:
     var garden: Dictionary=record["garden"]

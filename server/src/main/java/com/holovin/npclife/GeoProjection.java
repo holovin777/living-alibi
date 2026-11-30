@@ -914,6 +914,29 @@ final class GeoProjection {
         result.sort(Comparator.comparingDouble(p->new Point(p.x,p.z).distance(player)));
         return List.copyOf(result.subList(0,Math.min(6,result.size())));
     }
+    private final Map<String,Optional<Point>> garagePlots=new HashMap<>();
+    Point garagePlot(String property,TownLife.Place district){
+        return garagePlots.computeIfAbsent(property+":"+district.name(),key->{
+            Point home=point(district);
+            for(int radius:new int[]{22,26,30,36,42,48})for(int step=0;step<24;step++){
+                double angle=step*Math.PI/12;
+                Point at=new Point(home.x+radius*Math.cos(angle),home.z+radius*Math.sin(angle));
+                Point entry=GeoGarage.entrance(at);
+                if(nearest(at)!=district||!freeSpace.clear(at,6.1)||!freeSpace.clear(entry,2.4))continue;
+                String node=motorNode(entry);
+                if(node==null||motorNodes.get(node).distance(entry)>26)continue;
+                Grid cell=grid(at);boolean roadClear=true;
+                for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)
+                    for(var road:crossingRoads.getOrDefault(new Grid(cell.x+dx,cell.z+dz),List.of())){
+                        double x=road.b.x-road.a.x,z=road.b.z-road.a.z,len=x*x+z*z;
+                        double f=len==0?0:Math.max(0,Math.min(1,((at.x-road.a.x)*x+(at.z-road.a.z)*z)/len));
+                        if(at.distance(road.a.lerp(road.b,f))<10)roadClear=false;
+                    }
+                if(roadClear)return Optional.of(at);
+            }
+            return Optional.empty();
+        }).orElse(null);
+    }
     boolean carNear(TownLife.Town t,Point player){
         var p=t.player;
         if(p.carPlace==null||p.place!=p.carPlace)return false;
@@ -1167,6 +1190,12 @@ final class GeoProjection {
         if(rebirth){availableActions.clear();availableActions.addAll(GeoLocalActions.filter(GeoLife.choices(t,s,this),room,privateRoom,room!=null&&point(room).distance(player)<=12));}
         if(confined){availableActions.clear();availableActions.addAll(GeoCustody.choices(t,s));}
         availableActions.addAll(GeoLocalActions.extras(t,s,room,privateRoom,room!=null&&point(room).distance(player)<=12,room==null&&GeoLocalActions.encounter(t,s,nearby.subList(0,Math.min(96,nearby.size())),player)));
+        if(room==null&&!confined)availableActions.addAll(GeoGarage.choices(t,s,this,viewer));
+        if(privateRoom){
+            var garageCenter=GeoGarage.center(t,this);
+            if(garageCenter!=null&&!GeoGarage.parked(t,garageCenter))
+                availableActions.removeIf(a->a.id().startsWith("local-garage-install-")||a.id().equals("local-garage-finish"));
+        }
         if(room==null&&!confined&&cafeSeats.stream().anyMatch(seat->seat.approach().distance(viewer)<.62))
             availableActions.addAll(GeoTerraceService.choices(t,s,nearFreeTerraceSeatId(t,s,viewer)));
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(96,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),

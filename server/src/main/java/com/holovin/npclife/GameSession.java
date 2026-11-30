@@ -944,6 +944,7 @@ public final class GameSession implements AutoCloseable {
                     throw new IllegalArgumentException("The selected parked car is no longer nearby / L’auto parcheggiata selezionata non è più vicina.");
                 parkedAt=new GeoProjection.Point(civilian.x(),civilian.z());parkedHeading=civilian.heading();
             }else{
+                if(GeoGarage.parked(town,GeoGarage.center(town,map)))throw new IllegalArgumentException("Move your car out of the garage first.");
                 if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
                 var exact=VehicleParkingLife.view(town);
                 if(exact!=null){parkedAt=new GeoProjection.Point(exact.x(),exact.z());parkedHeading=exact.heading();}
@@ -1322,6 +1323,15 @@ public final class GameSession implements AutoCloseable {
         if(action!=null&&action.startsWith("local-")){
             if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
             var view=geoNearby(map,x,z);var copy=town.copy();var interior=view.interior();
+            if(Set.of("local-garage-door","local-garage-park","local-garage-retrieve").contains(action)){
+                if(interior!=null)throw new IllegalArgumentException("Go outside to the garage.");
+                String message=GeoGarage.action(copy,state,map,new GeoProjection.Point(x,z),action);
+                return new GeoProjection.ActionResult(applyInternal(copy,0,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),false).message(),null);
+            }
+            if(action.startsWith("local-garage-install-")||action.equals("local-garage-finish")){
+                var garage=GeoGarage.center(copy,map);
+                if(garage!=null&&!GeoGarage.parked(copy,garage))throw new IllegalArgumentException("Park your car inside the garage first.");
+            }
             var room=interior==null||"HOME".equals(interior.id())||JusticeLife.confined(copy)?null:TownLife.Place.valueOf(interior.id());
             boolean home=interior!=null&&"HOME".equals(interior.id());
             GeoHome.requireFixture(action,interior,x,z);

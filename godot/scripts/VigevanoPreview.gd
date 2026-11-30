@@ -582,6 +582,10 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
+            if room.is_empty() and not driving and residents.world.get("actions",[]).any(func(a):return str(a.get("id",""))=="local-garage-door"):
+                residents.perform("local-garage-door",pos)
+                get_viewport().set_input_as_handled()
+                return
             var cafe_seat:=_near_terrace_seat(pos)
             if not cafe_seat.is_empty():
                 _sit_on_terrace(cafe_seat)
@@ -1443,6 +1447,8 @@ func _update_navigation() -> void:
         _sync_patrols(world.get("patrols",[]))
         _sync_commutes(world.get("traffic",[]))
         hud.text+="\nJava traffic: %s" % commute_models.size()
+        if world.get("actions",[]).any(func(a):return str(a.get("id",""))=="local-garage-door"):
+            hud.text+="\n"+GeoLang.choose("Garage · E: door · F: park/retrieve","Garage · E: porta · F: parcheggia/ritira")
         if property_scenery.missing_yard or property_scenery.missing_site:hud.text+="\nPlot visual unavailable: no clear mapped space. F actions still work."
         if driving:civilian_car.hide()
         var licenses: Array=world.get("drivingLicenses",[])
