@@ -38,6 +38,8 @@ final class DiningManagementLife {
                 if(sold<=2&&stock>=4)next--;
                 else if(sold>=8&&(stock<=3||tight)&&DiningChoiceLife.rating(t,p)>=55)next++;
             }
+            if(t.industryStocks.getOrDefault(key(p,"decision-day"),0)>0)
+                DiningEquipmentLife.invest(t,s,p,sold,DiningChoiceLife.rating(t,p));
             t.industryStocks.put(key(p,"price"),Math.max(floor(p),Math.min(offer.price()+2,next)));
             t.industryStocks.put(key(p,"decision-day"),s.day);
             t.industryStocks.put(key(p,"manager"),manager.generationIndex);

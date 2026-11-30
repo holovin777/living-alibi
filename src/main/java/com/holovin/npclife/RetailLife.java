@@ -82,7 +82,7 @@ final class RetailLife {
         t.employerFunds.put(account,funds-FOOD_WAGE);
         c.money=Math.addExact(c.money,FOOD_WAGE);
         String id="Pizzaiolo".equals(c.occupation)?"pizza":"gelato";
-        int count=Math.min(2,product(id).capacity()-t.retailStock.getOrDefault(id,0));
+        int count=Math.max(0,Math.min(DiningEquipmentLife.batch(t,id),FoodSupplyLife.capacity(t,id)-t.retailStock.getOrDefault(id,0)));
         if(StaffingLife.enabled(t)){
             int made=FoodSupplyLife.prepare(t,id,count);
             if(made>0)TownLife.publish(t,clock,c.id,c.place,c.name+" prepared "+made+" portions from purchased ingredients.",events,observations);

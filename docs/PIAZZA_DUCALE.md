@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Dining equipment investments: the existing employee-led daily review may buy a kitchen upgrade for the pizzeria or gelateria after at least eight sales in the review interval and reputation of at least 65. Each upgrade transfers 60/90/120 game euros to the industrial account and consumes two steel and one copper units from actual factory stock, leaving 96 credits of working capital. Upgrades are capped at three and at most once per seven days. Each adds eight prepared-food storage units and one portion per paid production hour; actual ingredients, wages and ingredient purchase costs remain necessary. State uses the persisted stock ledger. This is an abstract installed-equipment purchase, not a separate physical machine or delivery job. Restaurant pasta production, hiring, equipment wear and new branches are not implemented in this pass; the investment amounts are provisional gameplay values.
+
+
 Autonomous dining price reviews: the existing pizzeria, gelateria and restaurant now record their own sales and revenue. Once per simulated day, at an hourly review while open, an actual on-duty employee with the highest carefulness can adjust the price by one credit based on the previous review interval's sales, stock, cash and reputation. Low demand with stock can lower prices, and high demand with scarcity or low cash can raise them. The first review establishes a baseline. Bounds are provisional (pizza 5–9, gelato 2–5, pasta 4–10 game euros), not measured production costs. The same adjusted prices are used by geographic player menus, NPC purchases and dining comparisons; small legacy worlds retain original prices. This is employee-led price policy, not yet owner-directed menu development, staffing expansion, or investment; the original food stock ledgers are unchanged.
 
 

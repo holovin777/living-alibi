@@ -14,6 +14,7 @@ final class FoodSupplyLife {
         if(!StaffingLife.enabled(t))return base;
         return switch(id){
             case "bread","water","flour" -> Math.max(base,3*(int)DemographyLife.living(t));
+            case "pizza","gelato" -> DiningEquipmentLife.capacity(t,id,base);
             default -> base;
         };
     }
