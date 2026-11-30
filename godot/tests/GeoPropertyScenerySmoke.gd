@@ -51,5 +51,31 @@ func _check() -> void:
         push_error("Reserved plots overlap or move after reload")
         quit(1)
         return
+    # B1 ramp profile, stable model identity, real NPC bay and gate animation.
+    var parking={"id":"NORTH_RESIDENCES","x":100.0,"z":200.0,"physical":true,"capacity":6,"occupied":2,"mySlot":2,"daysLeft":6,"gatePermit":true,"npcSlots":[1],"parkedNpcSlots":[1]}
+    scenery.sync({"parkingSites":[parking]})
+    var b1=scenery.models["parking:NORTH_RESIDENCES"]
+    if scenery.parking_holes().size()!=1 or not is_equal_approx(scenery.parking_height(Vector2(100,205)),0.0) or not is_equal_approx(scenery.parking_height(Vector2(100,197)),-1.6) or not is_equal_approx(scenery.parking_height(Vector2(100,180)),-3.2):
+        push_error("Physical parking ramp height or ground hole is incorrect")
+        quit(1)
+        return
+    if b1.bays.size()!=6 or not b1.parked.has(1):
+        push_error("B1 bays or parked NPC vehicle missing")
+        quit(1)
+        return
+    scenery.animate(.6,Vector3(100,1.05,205),true)
+    if b1.gate_progress<.99:
+        push_error("Authorized vehicle gate did not open")
+        quit(1)
+        return
+    parking["gatePermit"]=false
+    parking["parkedNpcSlots"]=[]
+    scenery.sync({"parkingSites":[parking]})
+    scenery.animate(.6,Vector3(100,1.05,205),true)
+    if scenery.models["parking:NORTH_RESIDENCES"]!=b1 or b1.gate_progress>.01 or not b1.parked.is_empty():
+        push_error("B1 state did not update in place")
+        quit(1)
+        return
+    scenery.sync({})
     print("GeoPropertyScenerySmoke: ALL CHECKS PASSED")
     quit(0)
