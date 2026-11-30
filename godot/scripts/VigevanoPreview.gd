@@ -3028,7 +3028,9 @@ func _update_daylight() -> void:
     if detail_materials.has("glass_warm"):
         var warm: StandardMaterial3D=detail_materials["glass_warm"]
         warm.emission_energy_multiplier=1.1*(1.0-smoothstep(.03,.25,sun_amount))
-    _local_lights(sun_amount<=0.20 and room.is_empty())
+    var lamp_strength:=1.0-smoothstep(.12,.33,sun_amount)
+    for lamp in lamp_pool:lamp.light_energy=1.65*lamp_strength
+    _local_lights(lamp_strength>.01 and room.is_empty())
     var season:=str(weather.get("season","SPRING"))
     var foliage:=Color("#657e4c")
     match season:
