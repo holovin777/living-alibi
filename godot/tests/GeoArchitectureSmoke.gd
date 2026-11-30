@@ -36,6 +36,17 @@ func _initialize() -> void:
     textures.surface(mat,brick,.6,normal,.55)
     if not mat.normal_enabled or mat.normal_texture!=normal or normal.get_width()!=brick.get_width() or not normal.get_image().has_mipmaps():
         push_error("Brick normal map missing or incomplete");quit(1);return
+    var vegetation=Architecture.new()
+    var tree_record={"id":"street-tree-17","point":[20,30]}
+    vegetation.tree(tree_record)
+    var duplicate=Architecture.new()
+    duplicate.tree(tree_record)
+    if vegetation.batches.get("bark",PackedVector3Array()).size()<200 or vegetation.batches.get("leaves",PackedVector3Array()).size()<400 or vegetation.batches!=duplicate.batches:
+        push_error("Branched tree geometry must be stable and complete");quit(1);return
+    var accessory=Architecture.new()
+    accessory.facade({"id":"modern-block","kind":"apartments","height":12.8,"points":[[700,700],[718,700],[718,716],[700,716]]})
+    if not accessory.batches.has("gutter") or not accessory.batches.has("ac_case") or accessory.facade_accessories>Architecture.MAX_FACADE_ACCESSORIES:
+        push_error("Facade accessory geometry missing or unbounded");quit(1);return
     var highway=Architecture.new()
     highway.road({"a":[0,0],"b":[20,0],"width":8,"kind":"trunk"})
     if highway.batches.get("mark",PackedVector3Array()).size()!=12 or highway.batches.has("pavement"):
