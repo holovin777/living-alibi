@@ -113,6 +113,7 @@ final class LocalDialogue {
         context.put("npcDistrict","Fictional Vigevano institutional scene");
         context.put("sentenceStage",JusticeLife.view(town,clock).status());
         context.put("minutesRemaining",JusticeLife.view(town,clock).minutesRemaining());
+        context.put("verifiedCustodyExplanation",JusticeLife.custodyExplanation(town,clock,!"en".equals(language)));
         context.put("playerRole","Person serving a sentence or detained, never a visitor");
         context.put("outdoorRecreationHours","09:00–11:00 and 15:00–17:00 during PRISON stage only");
         context.put("institutionalContext","You are a fictional duty officer, not a prisoner. The player is in custody, not visiting. You cannot extend or shorten their sentence or promise additional recreation time. Listen to ordinary personal conversation and respond naturally, including opinions and everyday topics. Answer the current question first. Distinguish questions about your own work from the prisoner’s sentence. If the player introduced themselves, use their disclosed name occasionally. Never repeat an earlier response just because the conversation is in prison. Do not invent personal facts, legal advice, institutional procedures, or promises. Do not mention keyboard controls or the game menu. Do not prefix your answer with a speaker name.");
