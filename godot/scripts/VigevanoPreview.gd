@@ -2919,6 +2919,8 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         for p in points:polygon.append(Vector2(float(p[0]),float(p[1])))
         var triangles := Geometry2D.triangulate_polygon(polygon)
         if triangles.is_empty():continue
+        var custom_tower: bool=detail.bramante_tower(feature)
+        if custom_tower:h=30.5
         for i in range(points.size()):
             var a := _point(points[i],0)
             var b := _point(points[(i+1)%points.size()],0)
@@ -2926,6 +2928,7 @@ func _build_chunk(key: String,data: Dictionary) -> void:
             _quad(walls,a,b,b+Vector3.UP*h,a+Vector3.UP*h)
             # Both faces are solid, including on the exterior irrespective of OSM winding.
             _quad(walls,b,a,a+Vector3.UP*h,b+Vector3.UP*h)
+        if custom_tower:continue
         detail.facade(feature,ducale)
         for run in feature.get("ducale_porticoes",{}).values():
             for column in run["columns"]:

@@ -76,5 +76,16 @@ func _initialize() -> void:
         if is_equal_approx(vertex.z,2.6):front_found=true
     if not front_found or Architecture.material("ducale_upper").albedo_color==Color.WHITE:
         push_error("Upper storey must align with the front columns and have a material");quit(1);return
+    var tower=Architecture.new()
+    var tower_feature={"id":"200362886","kind":"yes","height":6.4,"points":[[0,0],[10,0],[10,10],[0,10]]}
+    if not tower.bramante_tower(tower_feature) or tower.bramante_tower({"id":"ordinary","points":tower_feature["points"]}):
+        push_error("Bramante tower must use the mapped landmark only");quit(1);return
+    if not tower.batches.has("tower_copper") or not tower.batches.has("castle_brick") or not tower.batches.has("iron"):
+        push_error("Bramante silhouette incomplete");quit(1);return
+    var peak:=0.0
+    for kind in tower.batches:
+        for v in tower.batches[kind]:peak=maxf(peak,v.y)
+    if not is_equal_approx(peak,55.72):
+        push_error("Bramante tower height regression");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)

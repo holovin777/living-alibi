@@ -23,6 +23,8 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Torre del Bramante uses the mapped OSM way [200362886](https://www.openstreetmap.org/way/200362886), with a footprint-matched shaft, stepped brick volumes, swallowtail-inspired battlements, clock markings, bell openings and a copper-colored cupola. The heritage inventory gives 55.72 m above the castle court: https://www.lombardiabeniculturali.it/architetture/schede/PV230-00284/. The flat world currently uses that height from local ground; the actual square-to-court elevation difference, surveyed widths, stairs and tower interiors remain unimplemented. The generic visual tower is suppressed when the dedicated model is generated, while the existing footprint collision is retained.
+
 Accepted open portico runs now carry a projecting upper facade above the front columns, with arched windows, stone sills, medallions, cornices, closed end faces and a roof cap. The rear wall and exported column footprints remain authoritative for ground-level collision. This is a visual approximation; upper-storey interiors and surveyed roof profiles are not implemented. `GeoArchitectureSmoke` checks that the added wall aligns with the front and stays above walking height.
 
 ## Milestone 1 — georeferenced blockout

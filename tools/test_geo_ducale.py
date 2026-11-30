@@ -19,6 +19,11 @@ class DucaleTest(unittest.TestCase):
         self.assertEqual(1,enrich(city))
         self.assertEqual(previous,repr(next(iter(building["ducale_porticoes"].values()))))
 
+    def test_bramante_is_not_a_shop_arcade(self):
+        city=fixture()
+        city["chunks"]["0,0"]["buildings"][0]["id"]="200362886"
+        self.assertEqual(0,enrich(city))
+
     def test_motor_lane_blocks_extension(self):
         city=fixture(True)
         self.assertEqual(0,enrich(city))

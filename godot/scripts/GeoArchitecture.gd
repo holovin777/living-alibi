@@ -337,6 +337,99 @@ func _church_front(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: flo
         _quad("duomo_cream",r,r+Vector3.UP*.15,v+Vector3.UP*.15,v)
     _medallion(top+Vector3.UP*rise*.43+normal*.07,tangent,normal,minf(rise*.31,upper_width*.09))
 
+# OSM way 200362886 is Torre del Bramante. No guessed placement or
+# duplicate footprint. Heights above the flat game terrain are provisional.
+static func is_bramante(feature: Dictionary) -> bool:
+    return str(feature.get("id",""))=="200362886"
+
+func _tower_ring(at: Vector3,tangent: Vector3,normal: Vector3,w: float,dep: float,y: float,merlons: bool) -> void:
+    _box("castle_stone",at+Vector3.UP*y,Vector3(w+.38,.30,dep+.38),tangent,normal)
+    if not merlons:return
+    for side in range(4):
+        var axis:=tangent if side%2==0 else normal
+        var outward:=normal if side%2==0 else tangent
+        if side>=2:outward=-outward
+        var length:=w if side%2==0 else dep
+        var thickness:=dep if side%2==0 else w
+        var n:=maxi(2,roundi(length/1.35))
+        for i in range(n):
+            var center:=at+outward*(thickness*.5)+axis*((float(i)+.5)/n-.5)*length+Vector3.UP*(y+.65)
+            var bw:=length/n*.62
+            _box("castle_brick",center,Vector3(bw,.90,.44),axis,outward)
+            # Two raised tips give the swallowtail silhouette.
+            for sign in [-1.0,1.0]:
+                var tip:=center+axis*float(sign)*bw*.32+Vector3.UP*.58
+                _box("castle_brick",tip,Vector3(bw*.30,.26,.44),axis,outward)
+
+func bramante_tower(feature: Dictionary) -> bool:
+    if not is_bramante(feature):return false
+    var points: Array=feature["points"]
+    if points.size()<3:return false
+    var tangent:=Vector3.RIGHT
+    var longest:=0.0
+    for i in range(points.size()):
+        var v:=Vector3(float(points[(i+1)%points.size()][0])-float(points[i][0]),0,float(points[(i+1)%points.size()][1])-float(points[i][1]))
+        if v.length_squared()>longest:
+            longest=v.length_squared()
+            tangent=v.normalized()
+    var normal:=Vector3(-tangent.z,0,tangent.x)
+    var lo:=Vector2(INF,INF)
+    var hi:=Vector2(-INF,-INF)
+    for p in points:
+        var v:=Vector3(float(p[0]),0,float(p[1]))
+        var uv:=Vector2(v.dot(tangent),v.dot(normal))
+        lo=lo.min(uv)
+        hi=hi.max(uv)
+    var span:=hi-lo
+    if minf(span.x,span.y)<2.0:return false
+    var center:=tangent*(lo.x+hi.x)*.5+normal*(lo.y+hi.y)*.5
+    var w:=span.x
+    var dep:=span.y
+    # The lower shaft follows the exact OSM polygon.
+    for i in range(points.size()):
+        var p:=Vector3(float(points[i][0]),0,float(points[i][1]))
+        var q:=Vector3(float(points[(i+1)%points.size()][0]),0,float(points[(i+1)%points.size()][1]))
+        _quad("castle_brick",p,q,q+Vector3.UP*30.5,p+Vector3.UP*30.5)
+    _box("castle_brick",center+Vector3.UP*29.6,Vector3(w*1.08,2.0,dep*1.08),tangent,normal)
+    _tower_ring(center,tangent,normal,w*1.08,dep*1.08,31.0,true)
+    _box("castle_brick",center+Vector3.UP*37.5,Vector3(w*.72,13.0,dep*.72),tangent,normal)
+    _tower_ring(center,tangent,normal,w*.76,dep*.76,44.0,true)
+    _box("castle_brick",center+Vector3.UP*48.0,Vector3(w*.56,8.0,dep*.56),tangent,normal)
+    _tower_ring(center,tangent,normal,w*.64,dep*.64,52.0,false)
+    for side in range(4):
+        var axis:=tangent if side%2==0 else normal
+        var outward:=normal if side%2==0 else tangent
+        if side>=2:outward=-outward
+        var width:=w if side%2==0 else dep
+        var thickness:=dep if side%2==0 else w
+        # Arched corbels beneath the first terrace.
+        var n:=maxi(3,roundi(width/1.1))
+        for i in range(n):
+            var foot:=center+outward*(thickness*.51)+axis*((float(i)+.5)/n-.5)*width+Vector3.UP*27.4
+            _duomo_arch("castle_shadow",foot,axis,outward,width/n*.62,1.6,.045)
+        var clock:=center+outward*(thickness*.36+.035)+Vector3.UP*37.0
+        var radius:=minf(width*.23,2.5)
+        for i in range(12):
+            var angle:=TAU*float(i)/12.0
+            var radial:=axis*sin(angle)+Vector3.UP*cos(angle)
+            var cross:=axis*cos(angle)-Vector3.UP*sin(angle)
+            var mark:=clock+radial*radius
+            _quad("iron",mark-cross*.07,mark+cross*.07,mark+cross*.07-radial*.27,mark-cross*.07-radial*.27)
+        for angle in [0.65,2.8]:
+            var radial:=axis*sin(float(angle))+Vector3.UP*cos(float(angle))
+            var cross:=axis*cos(float(angle))-Vector3.UP*sin(float(angle))
+            var hand:=clock+outward*.025
+            _quad("iron",hand-cross*.075,hand+cross*.075,hand+radial*radius*.72+cross*.035,hand+radial*radius*.72-cross*.035)
+        var bell:=center+outward*(thickness*.28+.045)+Vector3.UP*45.2
+        _duomo_arch("castle_shadow",bell,axis,outward,minf(width*.31,2.6),4.8,.12)
+        for i in range(3):
+            _rect("iron",bell+outward*.035+Vector3.UP*(1.0+float(i)*.40),axis,minf(width*.26,2.2),.075)
+    var r:=minf(w,dep)*.24
+    _stone_profile("castle_brick",center,[Vector2(52.0,r),Vector2(53.0,r)],tangent,normal)
+    _stone_profile("tower_copper",center,[Vector2(53.0,r),Vector2(53.5,r*1.08),Vector2(54.2,r*.92),Vector2(54.8,r*.59),Vector2(55.2,r*.23),Vector2(55.45,r*.18)],tangent,normal)
+    _stone_profile("castle_stone",center,[Vector2(55.40,.12),Vector2(55.56,.18),Vector2(55.72,0.0)],tangent,normal)
+    return true
+
 func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array()) -> void:
     var points: Array=feature["points"]
     var h:=float(feature["height"])
@@ -600,6 +693,10 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="duomo_glass":mat.albedo_color=Color("#49616a")
     if kind=="ducale_column":mat.albedo_color=Color("#c9b9a4")
     if kind=="ducale_fresco":mat.albedo_color=Color("#a66b50")
+    if kind=="castle_brick":mat.albedo_color=Color("#a56f56")
+    if kind=="castle_stone":mat.albedo_color=Color("#b9a18a")
+    if kind=="castle_shadow":mat.albedo_color=Color("#42322d")
+    if kind=="tower_copper":mat.albedo_color=Color("#668c80")
     if kind=="ducale_upper":mat.albedo_color=Color("#d4b381")
     if kind=="ducale_roof":mat.albedo_color=Color("#935d46")
     if kind=="ducale_ochre":mat.albedo_color=Color("#d4b381")
