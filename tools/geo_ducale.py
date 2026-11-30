@@ -12,7 +12,7 @@ from pathlib import Path
 from geo_passages import inside, intersects, cells, clean
 from collections import defaultdict
 
-VERSION = 4
+VERSION = 5
 DEPTH = 2.6
 HALF_COLUMN = 0.29
 
@@ -123,6 +123,40 @@ def castle_stair_candidates(city):
             records.setdefault(osm_id,{})[segment]={"a":a,"b":b,"walk":segment in walk,"width":road["width"]}
     return [{"osm_id":osm_id,"segments":list(segments.values())} for osm_id,segments in sorted(records.items())]
 
+def square_lamps(city):
+    """Prefer actual OSM positions. Otherwise place clearly provisional lamps
+    near the edges of the square, away from routes, buildings and benches."""
+    square=clean(city.get("land",{}).get("square-33439855",{}).get("points",[]))
+    if len(square)<3:
+        return []
+    chunks=city["chunks"]
+    center=[sum(p[i] for p in square)/len(square) for i in (0,1)]
+    mapped=[dict(r,mapped=True) for c in chunks.values() for r in c.get("mapped_lamps",[]) if inside(r["point"],square)]
+    if mapped:
+        return sorted(mapped,key=lambda r:r["id"])
+    nearby=[c for c in chunks.values() if any(math.dist(p,center)<140 for b in c.get("buildings",[]) for p in b["points"]) or any(math.dist(r["a"],center)<140 or math.dist(r["b"],center)<140 for r in c.get("roads",[]))]
+    buildings=[b["points"] for c in nearby for b in c.get("buildings",[])]
+    buildings += [col for c in nearby for b in c.get("buildings",[]) for run in b.get("ducale_porticoes",{}).values() for col in run["columns"]]
+    roads=[r for c in nearby for r in c.get("roads",[]) if r.get("kind") not in ("pedestrian",) or r.get("id")!="33439855"]
+    obstacles=[r["point"] for c in chunks.values() for kind in ("trees","benches") for r in c.get(kind,[]) if math.dist(r["point"],center)<150]
+    result=[]
+    for edge,(a,b) in enumerate(zip(square,square[1:]+square[:1])):
+        length=math.dist(a,b)
+        if length<18:continue
+        for k in range(1,max(2,int(length/17))):
+            count=max(2,int(length/17))
+            mid=[a[j]+(b[j]-a[j])*k/count for j in (0,1)]
+            v=[center[j]-mid[j] for j in (0,1)]
+            norm=math.hypot(*v)
+            if norm<3:continue
+            at=[round(mid[j]+v[j]*2.4/norm,2) for j in (0,1)]
+            if not inside(at,square):continue
+            if any(inside(at,poly) or min(distance_segment(at,x,y) for x,y in zip(poly,poly[1:]+poly[:1]))<1.5 for poly in buildings if len(poly)>=3):continue
+            if any(distance_segment(at,r["a"],r["b"])<float(r["width"])*.5+1.2 for r in roads):continue
+            if any(math.dist(at,p)<2 for p in obstacles) or any(math.dist(at,r["point"])<10 for r in result):continue
+            result.append({"id":f"ducale-provisional-{edge}-{k}","point":at,"mapped":False})
+    return result[:18]
+
 def main():
     source=Path(sys.argv[1])
     city=json.loads(source.read_text(encoding="utf-8"))
@@ -131,6 +165,8 @@ def main():
     runs=enrich(city)
     city["ducale_portico_version"]=VERSION
     city["ducale_stair_candidates"]=castle_stair_candidates(city)
+    city["ducale_lamps"]=square_lamps(city)
+    print(f"Piazza Ducale: {len(city['ducale_lamps'])} historical lamp placements.",flush=True)
     tmp=source.with_suffix(".ducale.tmp")
     tmp.write_text(json.dumps(city,separators=(",",":")),encoding="utf-8")
     tmp.replace(source)

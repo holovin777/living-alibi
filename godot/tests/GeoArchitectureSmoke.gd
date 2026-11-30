@@ -117,5 +117,11 @@ func _initialize() -> void:
     path["b"]=[30,30]
     if landscape.castle_path(path,precinct) or landscape.castle_path(path,PackedVector2Array()):
         push_error("Castle path crosses unmapped precinct boundary");quit(1);return
+    var lamp=Architecture.new()
+    lamp.ducale_lamp({"point":[10,20]})
+    if not lamp.batches.has("ducale_iron") or not lamp.batches.has("lamp") or lamp.lamp_positions.size()!=1:
+        push_error("Historical lamp geometry or light missing");quit(1);return
+    if lamp.lamp_positions[0].y<3.5 or Architecture.material("ducale_iron").metallic<.5:
+        push_error("Historical lamp height or cast-iron material incorrect");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)

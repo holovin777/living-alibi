@@ -22,7 +22,7 @@ void fragment(){
     float aa=max(0.025,length(fwidth(p))*0.5);
     float rock=1.0-smoothstep(-aa,aa,edge);
     float detail=1.0-smoothstep(0.3,1.2,length(fwidth(p)));
-    vec3 stone=mix(vec3(0.18,0.19,0.19),vec3(0.43,0.40,0.35),noise);
+    vec3 stone=mix(vec3(0.12,0.135,0.14),vec3(0.30,0.31,0.30),noise);
     float crown=1.0-smoothstep(-0.21,0.0,edge);
     stone*=0.86+0.19*crown;
     ALBEDO=mix(vec3(0.35,0.33,0.30),mix(vec3(0.20,0.19,0.18),stone,rock),detail);
@@ -35,10 +35,12 @@ void fragment(){
     float inner=abs(length(vec2(cx,q.y))-radius*0.77);
     float line=min(abs(q.y),abs(abs(q.y)-square_width*0.43));
     float transverse=abs(abs(q.x)-square_length*0.44);
-    float mark=min(min(ring,inner),min(line,transverse));
+    float theta=atan(q.y,cx);
+    float rosette=abs(length(vec2(cx,q.y))-radius*(0.54+0.18*cos(theta*8.0)));
+    float mark=min(min(min(ring,inner),rosette),min(line,transverse));
     float blend=1.0-smoothstep(0.18,0.28,mark);
     // Preserve individual stone texture within the pale ornamental bands.
-    vec3 pale=mix(vec3(0.48,0.44,0.36),vec3(0.78,0.73,0.63),noise);
+    vec3 pale=mix(vec3(0.55,0.54,0.50),vec3(0.83,0.82,0.77),noise);
     vec3 pale_setts=mix(vec3(0.61,0.56,0.48),mix(vec3(0.25,0.23,0.20),pale,rock),detail);
     ALBEDO=mix(ALBEDO,pale_setts,blend);
     ROUGHNESS=0.94;

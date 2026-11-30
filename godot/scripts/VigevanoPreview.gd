@@ -2999,6 +2999,10 @@ func _build_chunk(key: String,data: Dictionary) -> void:
     _street_signs(node,data.get("roads",[]),data.get("buildings",[]))
     for record in data.get("trees",[]):detail.tree(record)
     for record in data.get("benches",[]):detail.bench(record)
+    for record in city.get("ducale_lamps",[]):
+        var point: Array=record["point"]
+        var lamp_cell: String="%s,%s" % [floori(float(point[0])/chunk_size),floori(float(point[1])/chunk_size)]
+        if lamp_cell==key:detail.ducale_lamp(record)
     node.set_meta("lamp_positions",detail.lamp_positions)
     for record in data.get("rail",[]):_strip(rails,record,0.035)
     _surface(node,walls,wall_material,true,false)

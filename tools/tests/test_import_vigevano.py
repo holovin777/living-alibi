@@ -65,6 +65,17 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(1,result["counts"]["buildings"])
             self.assertFalse(any(b["id"]=="440049146" for c in result["chunks"].values() for b in c["buildings"]))
 
+    def test_mapped_lamp(self):
+        import xml.etree.ElementTree as ET
+        with tempfile.TemporaryDirectory() as directory:
+            src=Path(directory)/"lamp.osm"
+            tree=ET.parse(ROOT/"tools/tests/vigevano_fixture.osm")
+            n=ET.SubElement(tree.getroot(),"node",{"id":"98765","lat":str(module.ORIGIN[0]),"lon":str(module.ORIGIN[1])})
+            ET.SubElement(n,"tag",{"k":"highway","v":"street_lamp"})
+            tree.write(src,encoding="utf-8")
+            city=module.convert(src,Path(directory)/"map.json")
+            self.assertEqual([{"id":"98765","point":[0.0,0.0]}],[x for c in city["chunks"].values() for x in c.get("mapped_lamps",[])])
+
     def test_geometry(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"map.json"
@@ -77,7 +88,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(4, len(buildings[0]["points"]))
             self.assertAlmostEqual(0, result["spawn"][1])
             self.assertEqual(2, result["schema"])
-            self.assertEqual(12, result["detail_version"])
+            self.assertEqual(13, result["detail_version"])
             self.assertEqual(1, result["counts"]["benches"])
             self.assertEqual(1, result["counts"]["trees"])
             self.assertGreater(result["counts"]["water_segments"], 0)

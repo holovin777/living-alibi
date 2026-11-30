@@ -1,5 +1,5 @@
 import unittest
-from geo_ducale import enrich, castle_stair_candidates
+from geo_ducale import enrich, castle_stair_candidates, square_lamps
 
 def fixture(motor=False):
     nodes={"a":[-8,2.6],"b":[8,2.6]}
@@ -42,6 +42,12 @@ class DucaleTest(unittest.TestCase):
         self.assertFalse(result[0]["segments"][0]["walk"])
         city["graph"]["edges"][0]["walk"]=True
         self.assertTrue(castle_stair_candidates(city)[0]["segments"][0]["walk"])
+
+    def test_square_lamps_prefer_mapped_positions(self):
+        city=fixture()
+        city["land"]["square-33439855"]["points"]=[[0,0],[100,0],[100,40],[0,40]]
+        city["chunks"]["0,0"]["mapped_lamps"]=[{"id":"actual","point":[20,20]}]
+        self.assertEqual([{"id":"actual","point":[20,20],"mapped":True}],square_lamps(city))
 
     def test_motor_lane_blocks_extension(self):
         city=fixture(True)

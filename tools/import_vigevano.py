@@ -22,7 +22,7 @@ REGIONS = {"central": BBOX, "wide": WIDE_BBOX}
 CHUNK = 128
 SOURCE = "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright"
 SCHEMA = 2
-DETAIL_VERSION = 12
+DETAIL_VERSION = 13
 WATER_WIDTH = {"river": 30, "canal": 5, "stream": 2, "ditch": 1, "drain": 1.5}
 ROAD_WIDTH = {"motorway": 12, "trunk": 10, "primary": 8, "secondary": 7,
               "tertiary": 6, "residential": 5, "service": 3, "living_street": 4,
@@ -49,7 +49,7 @@ endpoint_failures = {}
 
 def download_tile(bounds, directory):
     bbox = ",".join(f"{value:.7f}" for value in bounds)
-    query = f'[out:xml][timeout:35];(way["building"]({bbox});way["historic"="castle"]({bbox});way["highway"]({bbox});way["railway"]({bbox});way["waterway"~"^(river|canal|stream|ditch|drain)$"]({bbox});way["natural"="tree_row"]({bbox});way["landuse"~"^(farmland|meadow|forest|orchard|vineyard|grass)$"]({bbox});way["natural"~"^(wood|grassland|water)$"]({bbox});way["leisure"="park"]({bbox});node["natural"="tree"]({bbox});node["amenity"="bench"]({bbox});node["highway"~"^(traffic_signals|crossing)$"]({bbox}););out body;>;out skel qt;'
+    query = f'[out:xml][timeout:35];(way["building"]({bbox});way["historic"="castle"]({bbox});way["highway"]({bbox});way["railway"]({bbox});way["waterway"~"^(river|canal|stream|ditch|drain)$"]({bbox});way["natural"="tree_row"]({bbox});way["landuse"~"^(farmland|meadow|forest|orchard|vineyard|grass)$"]({bbox});way["natural"~"^(wood|grassland|water)$"]({bbox});way["leisure"="park"]({bbox});node["natural"="tree"]({bbox});node["amenity"="bench"]({bbox});node["highway"="street_lamp"]({bbox});node["highway"~"^(traffic_signals|crossing)$"]({bbox}););out body;>;out skel qt;'
     tmp = directory / "response.osm"
     # Prefer the European mirror after any failures in this process.
     endpoints = sorted(OVERPASS_ENDPOINTS, key=lambda endpoint: endpoint_failures.get(endpoint, 0))
@@ -292,7 +292,7 @@ def convert(source, output, bounds=BBOX, region="central"):
 
     def add(kind, feature, point):
         key = f"{math.floor(point[0]/CHUNK)},{math.floor(point[1]/CHUNK)}"
-        chunk(key)[kind].append(feature)
+        chunk(key).setdefault(kind,[]).append(feature)
 
     # Register each polygon once and index overlapping chunks by its bounding box.
     # Keep indexing bounded to the chosen extract, even when OSM ways extend far outside.
@@ -326,6 +326,9 @@ def convert(source, output, bounds=BBOX, region="central"):
             point = nodes[n.attrib["id"]]
             add("benches", {"id": n.attrib["id"], "point": point}, point)
             counts["benches"] += 1
+        if n.attrib["id"] in nodes and tags.get("highway")=="street_lamp":
+            point=nodes[n.attrib["id"]]
+            add("mapped_lamps", {"id":n.attrib["id"],"point":point},point)
 
     for way in root.findall("way"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}

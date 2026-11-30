@@ -694,6 +694,33 @@ func _bridge_edges(a: Vector3,b: Vector3,direction: Vector3,side: Vector3,width:
             var at:=a.lerp(b,float(i)/posts)+offset
             _box("iron",at+Vector3.UP*0.58,Vector3(0.10,1.12,0.10),direction,side)
 
+# Historical cast-iron stand inspired by the square's 1911 fixtures.
+# Globe layout is a procedural approximation, not a surveyed casting.
+func ducale_lamp(record: Dictionary) -> void:
+    var at:=Vector3(float(record["point"][0]),.031,float(record["point"][1]))
+    var tangent:=Vector3.RIGHT
+    var normal:=Vector3.BACK
+    var profile=[Vector2(0,.28),Vector2(.10,.28),Vector2(.15,.22),Vector2(.45,.19),Vector2(.52,.23),Vector2(.58,.14),Vector2(.90,.11),Vector2(1.0,.15),Vector2(1.09,.08),Vector2(3.25,.065),Vector2(3.37,.13),Vector2(3.48,.13),Vector2(3.55,.07)]
+    _stone_profile("ducale_iron",at,profile,tangent,normal)
+    for sign_value in [-1.0,1.0]:
+        var sign_num:=float(sign_value)
+        for n in range(12):
+            var angle:=PI*float(n)/12.0
+            var next_angle:=PI*float(n+1)/12.0
+            var p:=at+Vector3(sign_num*(.39-.39*cos(angle)),3.32+.26*sin(angle),0)
+            var q:=at+Vector3(sign_num*(.39-.39*cos(next_angle)),3.32+.26*sin(next_angle),0)
+            var mid: Vector3=(p+q)*.5
+            # Small rounded cast segments retain the curved ornamental silhouette.
+            _foliage("ducale_iron",mid,Vector3(.085,.085,.085))
+        _box("ducale_iron",at+Vector3(sign_num*.78,3.49,0),Vector3(.075,.34,.075),tangent,normal)
+        var globe:=at+Vector3(sign_num*.78,3.83,0)
+        _foliage("lamp",globe,Vector3(.19,.22,.19))
+        _stone_profile("ducale_iron",globe,[Vector2(-.27,.13),Vector2(-.19,.17),Vector2(-.14,.11)],tangent,normal)
+    var central:=at+Vector3.UP*4.02
+    _foliage("lamp",central,Vector3(.23,.25,.23))
+    _stone_profile("ducale_iron",at,[Vector2(3.48,.10),Vector2(3.72,.10),Vector2(3.79,.19),Vector2(3.83,.14)],tangent,normal)
+    lamp_positions.append(central-Vector3.UP*.2)
+
 func bench(record: Dictionary) -> void:
     var at:=Vector3(float(record["point"][0]),0,float(record["point"][1]))
     var angle:=float(posmod(str(record.get("id","")).hash(),4))*PI/2.0
@@ -755,6 +782,9 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="duomo_stone":mat.albedo_color=Color("#bcb0a0")
     if kind=="duomo_recess":mat.albedo_color=Color("#a48a77")
     if kind=="duomo_glass":mat.albedo_color=Color("#49616a")
+    if kind=="ducale_iron":
+        mat.albedo_color=Color("#303630")
+        mat.metallic=.65
     if kind=="ducale_column":mat.albedo_color=Color("#c9b9a4")
     if kind=="ducale_fresco":mat.albedo_color=Color("#a66b50")
     if kind=="castle_terracotta":mat.albedo_color=Color("#b87951")
