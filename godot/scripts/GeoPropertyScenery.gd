@@ -11,6 +11,7 @@ var missing_site:=false
 var missing_yard:=false
 var commercial_anchors: Dictionary={}
 var commercial_signature:=0
+const UndergroundParking=preload("res://scripts/GeoUndergroundParking.gd")
 var garage_gate: Node3D
 var garage_gate_shape: CollisionShape3D
 var garage_target_open:=false
@@ -177,6 +178,19 @@ func _sync_parking_sites(records: Array) -> void:
     for record in records:
         var id: String="parking:"+str(record.get("id",""))
         wanted[id]=true
+        if bool(record.get("physical",false)):
+            var physical_signature:=hash([record.get("x"),record.get("z"),true])
+            if signatures.get(id)!=physical_signature or not models.has(id):
+                _remove(id)
+                var garage:=UndergroundParking.new()
+                garage.position=Vector3(float(record.get("x",0)),0,float(record.get("z",0)))
+                garage.set_meta("physical",true)
+                add_child(garage)
+                garage.build()
+                models[id]=garage
+                signatures[id]=physical_signature
+            models[id].update_record(record)
+            continue
         var signature:=hash(record)
         if signatures.get(id)==signature and models.has(id):continue
         _remove(id)
@@ -197,6 +211,23 @@ func _sync_parking_sites(records: Array) -> void:
         if int(record.get("mySlot",0))>0:_sign(root,Vector3(-2.8,0,3.55),"POSTO %s · %s giorni" % [record.get("mySlot"),record.get("daysLeft",0)])
     for id in models.keys():
         if str(id).begins_with("parking:") and not wanted.has(id):_remove(id)
+
+func parking_holes() -> Array[Rect2]:
+    var holes: Array[Rect2]=[]
+    for id in models:
+        var model: Node3D=models[id]
+        if model.has_meta("physical"):
+            holes.append(Rect2(Vector2(model.position.x-5.5,model.position.z-11),Vector2(11,16)))
+    return holes
+
+func parking_height(at: Vector2) -> float:
+    for id in models:
+        var model: Node3D=models[id]
+        if model.has_meta("physical"):
+            var local:=at-Vector2(model.position.x,model.position.z)
+            var h:=UndergroundParking.floor_height(local)
+            if h<0:return h
+    return 0.0
 
 func _sync_resident_garages(records: Array) -> void:
     var wanted: Dictionary={}
@@ -353,8 +384,11 @@ func _site(root: Node3D,record: Dictionary) -> void:
         _box(root,Vector3(0,0.95,2.65),Vector3(5.65,0.13,0.10),Color("#d4a049"))
     _sign(root,Vector3(0,2.25 if stage<2 else 4.7,2.65),"VIA VERDI · %s/3" % stage)
 
-func animate(delta: float) -> void:
+func animate(delta: float,viewer: Vector3=Vector3(INF,INF,INF),driving: bool=false) -> void:
     elapsed+=delta
+    for id in models:
+        var model: Node3D=models[id]
+        if model.has_meta("physical"):model.animate_gate(delta,viewer,driving)
     if is_instance_valid(garage_gate) and is_instance_valid(garage_gate_shape):
         garage_gate_progress=move_toward(garage_gate_progress,1.0 if garage_target_open else 0.0,delta*1.6)
         garage_gate.scale.y=lerpf(1.0,.085,smoothstep(0.0,1.0,garage_gate_progress))

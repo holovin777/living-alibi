@@ -934,15 +934,55 @@ final class GeoProjection {
         return List.copyOf(result.subList(0,Math.min(6,result.size())));
     }
     private final Map<String,Optional<Point>> garagePlots=new HashMap<>();
+    private final Set<TownLife.Place> physicalParking=new HashSet<>();
     Point garagePlot(String property,TownLife.Place district){
         // Resolve all finite properties in a fixed order, independent of the viewer.
         if(garagePlots.isEmpty()){
             reserveGarage("visitor",HousingLife.HOUSE_DISTRICT);
             for(var listing:HomeMarketLife.LISTINGS)reserveGarage(listing.id(),listing.district());
-            for(var p:ResidentialParkingLife.DISTRICTS)reserveGarage("parking-"+p.name(),p);
+            for(var p:ResidentialParkingLife.DISTRICTS)reserveParking(p);
         }
         String id=property.startsWith("visitor:")?"visitor":property;
         return garagePlots.getOrDefault(id+":"+district.name(),Optional.empty()).orElse(null);
+    }
+    boolean physicalParking(TownLife.Place district){
+        garagePlot("parking-"+district.name(),district);
+        return physicalParking.contains(district);
+    }
+    private void reserveParking(TownLife.Place district){
+        String property="parking-"+district.name();
+        Point home=point(district);
+        // Keep the entire driveable footprint clear of surface buildings/roads.
+        // Fall back to the original abstract entrance where no suitable plot fits.
+        for(int radius:new int[]{26,36,48,60,75,90,110,130})for(int step=0;step<24;step++){
+            double angle=step*Math.PI/12;
+            Point at=new Point(home.x+radius*Math.cos(angle),home.z+radius*Math.sin(angle));
+            Point entry=GeoGarage.entrance(at);
+            String node=motorNode(entry);
+            if(node==null||motorNodes.get(node).distance(entry)>26||nearest(at)!=district||nearest(entry)!=district)continue;
+            boolean clear=true;
+            Point roadPoint=motorNodes.get(node);
+            for(int i=0;i<=12;i++)if(!freeSpace.clear(entry.lerp(roadPoint,i/12.0),1.2)){clear=false;break;}
+            for(int z=-30;z<=6&&clear;z+=2)for(int x=-10;x<=10;x+=2){
+                Point sample=new Point(at.x+x,at.z+z);
+                if(nearest(sample)!=district||!freeSpace.clear(sample,1.6)){clear=false;break;}
+                Grid cell=grid(sample);
+                for(int dx=-1;dx<=1&&clear;dx++)for(int dz=-1;dz<=1&&clear;dz++)
+                    for(var road:crossingRoads.getOrDefault(new Grid(cell.x+dx,cell.z+dz),List.of())){
+                        double rx=road.b.x-road.a.x,rz=road.b.z-road.a.z,len=rx*rx+rz*rz;
+                        double f=len==0?0:Math.max(0,Math.min(1,((sample.x-road.a.x)*rx+(sample.z-road.a.z)*rz)/len));
+                        if(sample.distance(road.a.lerp(road.b,f))<5){clear=false;break;}
+                    }
+                if(!clear)break;
+            }
+            if(!clear)continue;
+            Point middle=new Point(at.x,at.z-12);
+            if(garagePlots.values().stream().flatMap(Optional::stream).anyMatch(other->other.distance(middle)<36))continue;
+            garagePlots.put(property+":"+district.name(),Optional.of(at));
+            physicalParking.add(district);
+            return;
+        }
+        reserveGarage(property,district);
     }
     private void reserveGarage(String property,TownLife.Place district){
         garagePlots.computeIfAbsent(property+":"+district.name(),key->{

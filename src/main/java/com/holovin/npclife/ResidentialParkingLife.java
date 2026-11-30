@@ -39,7 +39,7 @@ final class ResidentialParkingLife {
     static void release(TownLife.Town t,TownLife.Place p,int i){set(t,p,i,"holder",0);set(t,p,i,"until",0);set(t,p,i,"stored",0);}
     static boolean stored(TownLife.Town t){
         var p=t.player.carPlace;if(p==null)return false;
-        int i=slot(t,p,player(t));return i>=0&&get(t,p,i,"stored")>0;
+        int i=slot(t,p,player(t));return i>=0&&get(t,p,i,"stored")==1; // 1: legacy abstract; 2: physically parked
     }
     static boolean npcStored(TownLife.Town t,TownLife.Citizen c){
         return NpcHomeParkingLife.atHomeParking(t,c)&&slot(t,c.home,c.generationIndex)>=0;
@@ -54,7 +54,7 @@ final class ResidentialParkingLife {
         for(var p:DISTRICTS)for(int i=0;i<CAPACITY;i++){
             int h=get(t,p,i,"holder");if(h==0)continue;
             if(h<0){
-                if(h!=player(t)||(!stored(t)&&get(t,p,i,"until")<=s.day))release(t,p,i);
+                if(h!=player(t)||(!(t.player.carPlace==p&&get(t,p,i,"stored")>0)&&get(t,p,i,"until")<=s.day))release(t,p,i);
                 continue;
             }
             var c=DemographyLife.byIndex(t,h);
