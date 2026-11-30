@@ -721,6 +721,27 @@ func ducale_lamp(record: Dictionary) -> void:
     _stone_profile("ducale_iron",at,[Vector2(3.48,.10),Vector2(3.72,.10),Vector2(3.79,.19),Vector2(3.83,.14)],tangent,normal)
     lamp_positions.append(central-Vector3.UP*.2)
 
+# Outdoor cafe cluster, inside the same footprint used by Java free space.
+func ducale_table(record: Dictionary) -> void:
+    var at:=Vector3(float(record["point"][0]),.032,float(record["point"][1]))
+    var tangent:=Vector3.RIGHT
+    var normal:=Vector3.BACK
+    _stone_profile("ducale_iron",at,[Vector2(0,.21),Vector2(.05,.21),Vector2(.09,.13),Vector2(.15,.045),Vector2(.71,.045),Vector2(.73,.17)],tangent,normal)
+    _stone_profile("cafe_table",at,[Vector2(.73,.39),Vector2(.77,.40),Vector2(.79,.39),Vector2(.79,0)],tangent,normal)
+    for sign_value in [-1.0,1.0]:
+        var sign_num:=float(sign_value)
+        var chair:=at+Vector3(sign_num*.64,0,0)
+        for x in [-.15,.15]:
+            for z in [-.15,.15]:
+                _box("ducale_iron",chair+Vector3(float(x),.22,float(z)),Vector3(.034,.44,.034),tangent,normal)
+        _box("cafe_seat",chair+Vector3.UP*.45,Vector3(.36,.05,.36),tangent,normal)
+        _box("ducale_iron",chair+Vector3(sign_num*.17,.65,0),Vector3(.035,.45,.34),tangent,normal)
+        _box("cafe_seat",chair+Vector3(sign_num*.19,.76,0),Vector3(.045,.21,.34),tangent,normal)
+    for offset in [-.17,.17]:
+        var cup:=at+Vector3(float(offset),.79,0)
+        _stone_profile("cafe_cup",cup,[Vector2(0,.075),Vector2(.012,.075),Vector2(.012,.043),Vector2(.055,.05),Vector2(.061,.035)],tangent,normal)
+        _stone_profile("cafe_coffee",cup,[Vector2(.058,.036),Vector2(.058,0)],tangent,normal)
+
 func bench(record: Dictionary) -> void:
     var at:=Vector3(float(record["point"][0]),0,float(record["point"][1]))
     var angle:=float(posmod(str(record.get("id","")).hash(),4))*PI/2.0
@@ -782,6 +803,10 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="duomo_stone":mat.albedo_color=Color("#bcb0a0")
     if kind=="duomo_recess":mat.albedo_color=Color("#a48a77")
     if kind=="duomo_glass":mat.albedo_color=Color("#49616a")
+    if kind=="cafe_table":mat.albedo_color=Color("#e2d5bd")
+    if kind=="cafe_seat":mat.albedo_color=Color("#806448")
+    if kind=="cafe_cup":mat.albedo_color=Color("#f1eee4")
+    if kind=="cafe_coffee":mat.albedo_color=Color("#35221b")
     if kind=="ducale_iron":
         mat.albedo_color=Color("#303630")
         mat.metallic=.65

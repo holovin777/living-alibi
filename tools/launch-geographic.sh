@@ -33,7 +33,7 @@ MAP="data/vigevano-wide"
 echo "Living Alibi: full Vigevano map ($MAP.json)"
 command -v python3 >/dev/null || { echo "Python 3 required."; exit 1; }
 valid_map() {
-    [[ -s "$MAP.json" ]] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"] == 2 and d.get("detail_version",0) == 13 and d.get("region") == sys.argv[2] and d.get("chunks") and d.get("graph",{}).get("edges")' "$MAP.json" "$REGION" 2>/dev/null
+    [[ -s "$MAP.json" ]] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"] == 2 and d.get("detail_version",0) == 14 and d.get("region") == sys.argv[2] and d.get("chunks") and d.get("graph",{}).get("edges")' "$MAP.json" "$REGION" 2>/dev/null
 }
 if ! valid_map || [[ "$REFRESH" == true ]]; then
     imported=false

@@ -3003,6 +3003,20 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         var point: Array=record["point"]
         var lamp_cell: String="%s,%s" % [floori(float(point[0])/chunk_size),floori(float(point[1])/chunk_size)]
         if lamp_cell==key:detail.ducale_lamp(record)
+    for table in city.get("ducale_tables",[]):
+        var point: Array=table["point"]
+        var table_cell: String="%s,%s" % [floori(float(point[0])/chunk_size),floori(float(point[1])/chunk_size)]
+        if table_cell!=key:continue
+        detail.ducale_table(table)
+        # Same conservative occupied rectangle as the Java FOOTPRINT record.
+        var furniture:=StaticBody3D.new()
+        var collision:=CollisionShape3D.new()
+        var shape:=BoxShape3D.new()
+        shape.size=Vector3(1.8,.82,1.8)
+        collision.shape=shape
+        furniture.position=Vector3(float(point[0]),.442,float(point[1]))
+        furniture.add_child(collision)
+        node.add_child(furniture)
     node.set_meta("lamp_positions",detail.lamp_positions)
     for record in data.get("rail",[]):_strip(rails,record,0.035)
     _surface(node,walls,wall_material,true,false)

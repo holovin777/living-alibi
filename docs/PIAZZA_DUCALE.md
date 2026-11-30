@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Outdoor cafe pass: importer detail version 14 collects mapped cafe/bar/restaurant nodes unless explicitly tagged outdoor_seating=no. Ducale enrichment v6 proposes at most four two-seat tables per mapped business, constrained to the square and away from existing graph routes, buildings, arcade columns, lamps, trees and benches. Furniture geometry (iron legs, chairs, cups and coffee) is batched in Godot; the same conservative 1.8m footprint is exported to Java and a static collision box is installed locally. These are provisional layouts, not a survey of licensed terraces. No business names or locations are fabricated when the cache has no POIs. An OSM refresh may be needed for old extracts. No NPC seating, cafe service, purchases, opening hours or employee assignment has been added in this pass.
+
+
 Historic square lighting and paving: detail version 13 imports OSM street-lamp nodes; Ducale enrichment v5 uses mapped lights within the square, or conservatively proposes edge positions away from routes, buildings, columns, trees and benches when none are mapped. The procedural cast-iron three-globe fixture is inspired by the 1911 supports described by https://www.vigevanowelcome.it/luoghi-vigevano/piazza-ducale/ and municipal lighting plan https://comune.vigevano.pv.it/wp-content/uploads/sites/182/2025/10/PRIC-Progettazione-1.pdf. It uses the existing streamed nighttime light pool; fixture shapes and provisional placements are not surveyed and are visual-only. The paving shader now uses darker and lighter river-pebble colors and an approximate radial rosette, not an exact tracing of Moretti's pavement. Cached extracts may lack street-lamp nodes; refresh is optional, not required for provisional lighting. Café furniture and its collisions remain a separate pass.
 
 

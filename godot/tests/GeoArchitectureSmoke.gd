@@ -123,5 +123,13 @@ func _initialize() -> void:
         push_error("Historical lamp geometry or light missing");quit(1);return
     if lamp.lamp_positions[0].y<3.5 or Architecture.material("ducale_iron").metallic<.5:
         push_error("Historical lamp height or cast-iron material incorrect");quit(1);return
+    var cafe=Architecture.new()
+    cafe.ducale_table({"point":[10,20]})
+    for kind in ["ducale_iron","cafe_table","cafe_seat","cafe_cup","cafe_coffee"]:
+        if not cafe.batches.has(kind) or cafe.batches[kind].is_empty():
+            push_error("Outdoor cafe furniture missing: "+kind);quit(1);return
+        for v in cafe.batches[kind]:
+            if absf(v.x-10)>.901 or absf(v.z-20)>.901:
+                push_error("Cafe furniture escapes its shared footprint");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)

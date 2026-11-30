@@ -1,5 +1,5 @@
 import unittest
-from geo_ducale import enrich, castle_stair_candidates, square_lamps
+from geo_ducale import enrich, castle_stair_candidates, square_lamps, square_cafe_tables
 
 def fixture(motor=False):
     nodes={"a":[-8,2.6],"b":[8,2.6]}
@@ -48,6 +48,17 @@ class DucaleTest(unittest.TestCase):
         city["land"]["square-33439855"]["points"]=[[0,0],[100,0],[100,40],[0,40]]
         city["chunks"]["0,0"]["mapped_lamps"]=[{"id":"actual","point":[20,20]}]
         self.assertEqual([{"id":"actual","point":[20,20],"mapped":True}],square_lamps(city))
+
+    def test_cafe_tables_need_mapped_site_and_clear_space(self):
+        city=fixture()
+        self.assertEqual([],square_cafe_tables(city))
+        city["chunks"]["0,0"]["cafe_sites"]=[{"id":"real","point":[0,0],"outdoor_seating":"yes"}]
+        tables=square_cafe_tables(city)
+        self.assertTrue(tables)
+        self.assertEqual(tables,square_cafe_tables(city))
+        self.assertTrue(all(t["cafe_id"]=="real" and len(t["footprint"])==4 for t in tables))
+        city["chunks"]["0,0"]["cafe_sites"][0]["outdoor_seating"]="no"
+        self.assertEqual([],square_cafe_tables(city))
 
     def test_motor_lane_blocks_extension(self):
         city=fixture(True)

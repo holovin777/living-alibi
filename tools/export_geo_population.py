@@ -41,6 +41,8 @@ def export(source, destination):
         rows.append("LIMIT\t%.2f\t%.2f\t%.2f\t%.2f" % ((west-lon)*factor,(lat-north)*111132,(east-lon)*factor,(lat-south)*111132))
     crossing_points = {tuple(c["point"]) for chunk in city["chunks"].values() for c in chunk.get("controls", []) if c.get("kind") == "crossing"}
     rows.extend("CROSSING\t%.2f\t%.2f" % point for point in sorted(crossing_points))
+    for table in city.get("ducale_tables", []):
+        rows.append("FOOTPRINT\t"+table["id"]+"\t"+"\t".join("%.2f"%v for p in table["footprint"] for v in p))
     seen = set()
     for chunk in city["chunks"].values():
         for b in chunk["buildings"]:

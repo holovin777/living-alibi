@@ -12,7 +12,7 @@ from pathlib import Path
 from geo_passages import inside, intersects, cells, clean
 from collections import defaultdict
 
-VERSION = 5
+VERSION = 6
 DEPTH = 2.6
 HALF_COLUMN = 0.29
 
@@ -157,6 +157,54 @@ def square_lamps(city):
             result.append({"id":f"ducale-provisional-{edge}-{k}","point":at,"mapped":False})
     return result[:18]
 
+def square_cafe_tables(city):
+    """Provisional furniture near mapped cafes, never fictional POIs.
+    A shared 1.8m square footprint includes two chairs and the table.
+    Reject sites which would obstruct mapped routes or existing scenery.
+    """
+    square=clean(city.get("land",{}).get("square-33439855",{}).get("points",[]))
+    if len(square)<3:
+        return []
+    chunks=city["chunks"]
+    center=[sum(p[i] for p in square)/len(square) for i in (0,1)]
+    buildings=[b for c in chunks.values() for b in c.get("buildings",[]) if any(math.dist(p,center)<150 for p in b["points"])]
+    polys=[b["points"] for b in buildings]+[col for b in buildings for run in b.get("ducale_porticoes",{}).values() for col in run["columns"]]
+    obstacles=[r["point"] for c in chunks.values() for kind in ("trees","benches") for r in c.get(kind,[]) if math.dist(r["point"],center)<150]
+    obstacles.extend(r["point"] for r in city.get("ducale_lamps",[]))
+    graph=city["graph"]
+    nodes=graph["nodes"]
+    routes=[(nodes[e["a"]],nodes[e["b"]],float(e.get("width",2))) for e in graph["edges"] if (e.get("walk") or e.get("drive_ab") or e.get("drive_ba")) and min(math.dist(nodes[e["a"]],center),math.dist(nodes[e["b"]],center))<180]
+    sites=[r for c in chunks.values() for r in c.get("cafe_sites",[]) if r.get("outdoor_seating")!="no" and min(distance_segment(r["point"],a,b) for a,b in zip(square,square[1:]+square[:1]))<15]
+    result=[]
+    for site in sorted(sites,key=lambda r:r["id"]):
+        count=0
+        origin=site["point"]
+        candidates=[]
+        for edge,(a,b) in enumerate(zip(square,square[1:]+square[:1])):
+            length=math.dist(a,b)
+            if length<5:continue
+            n=max(1,int(length/2.8))
+            for k in range(n):
+                mid=[a[j]+(b[j]-a[j])*(k+.5)/n for j in (0,1)]
+                v=[center[j]-mid[j] for j in (0,1)]
+                norm=math.hypot(*v)
+                if norm<5:continue
+                for offset in (4.2,6.8):
+                    at=[round(mid[j]+v[j]*offset/norm,2) for j in (0,1)]
+                    distance=math.dist(at,origin)
+                    if distance<14:candidates.append((distance,edge,k,offset,at))
+        for _,edge,k,offset,at in sorted(candidates):
+            if count>=4 or len(result)>=32:break
+            x,z=at
+            poly=[[round(x+dx,2),round(z+dz,2)] for dx,dz in ((-.9,-.9),(.9,-.9),(.9,.9),(-.9,.9))]
+            if not all(inside(v,square) for v in poly):continue
+            if any(inside(at,p) or min(distance_segment(at,a,b) for a,b in zip(p,p[1:]+p[:1]))<2.1 for p in polys if len(p)>=3):continue
+            if any(distance_segment(at,a,b)<max(2.5,w/2+1.6) for a,b,w in routes):continue
+            if any(math.dist(at,q)<2.4 for q in obstacles) or any(math.dist(at,r["point"])<2.8 for r in result):continue
+            result.append({"id":f"cafe-{site['id']}-{count}","cafe_id":site["id"],"point":at,"footprint":poly,"mapped_outdoor":site.get("outdoor_seating")=="yes"})
+            count+=1
+    return result
+
 def main():
     source=Path(sys.argv[1])
     city=json.loads(source.read_text(encoding="utf-8"))
@@ -166,6 +214,8 @@ def main():
     city["ducale_portico_version"]=VERSION
     city["ducale_stair_candidates"]=castle_stair_candidates(city)
     city["ducale_lamps"]=square_lamps(city)
+    city["ducale_tables"]=square_cafe_tables(city)
+    print(f"Piazza Ducale: {len(city['ducale_tables'])} provisional cafe tables.",flush=True)
     print(f"Piazza Ducale: {len(city['ducale_lamps'])} historical lamp placements.",flush=True)
     tmp=source.with_suffix(".ducale.tmp")
     tmp.write_text(json.dumps(city,separators=(",",":")),encoding="utf-8")
