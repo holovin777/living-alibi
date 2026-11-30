@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Terrace service: F while seated shows the server-provided espresso, water and simple bread snack menu. Java validates proximity to a free chair approach, weather, adult/walking state, opening hours, present barista, inventory and funds before transferring money and decrementing stock. The current service is provided by the existing fictional Bar Centrale account (not real mapped business accounts). The server validates the approach rather than a persisted seating reservation. Service is immediate in persistent mode and advances five minutes in nonpersistent mode. No physical waiter approach, tray animation or delayed delivery has been implemented yet.
+
+
 Player terrace seating: E near the aisle side of an available outdoor chair changes the first-person camera to the seated eye height and faces the table, reusing the home seating controls. E, Space, movement or G stands up; the physical body stays at the aisle to avoid embedding the capsule in the conservative furniture collider. The client checks the authoritative nearby NPC snapshot for occupied seats and stands automatically if the seat becomes occupied, the weather closes the terrace, the player is displaced or the connection is lost. This is local visual seating, not a server reservation, and does not yet make purchases at the actual mapped business. The helper is exercised in the presentation smoke test.
 
 

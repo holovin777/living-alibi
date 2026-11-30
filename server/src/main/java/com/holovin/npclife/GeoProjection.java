@@ -415,6 +415,11 @@ final class GeoProjection {
         }
         return guests;
     }
+    boolean nearFreeTerraceSeat(TownLife.Town t,WorldState s,Point player){
+        if(!freeSpace.clear(player,.30))return false;
+        var occupied=new HashSet<>(squareGuests(t,s).values());
+        return cafeSeats.stream().anyMatch(seat->!occupied.contains(seat)&&seat.approach().distance(player)<.62);
+    }
     // Multiple commuters can share the same route and tick. Assign distinct
     // nearby positions in stable identity order, also used by speech validation.
     void separatePedestrians(List<Actor> actors){separatePedestrians(actors,null);}
@@ -986,6 +991,8 @@ final class GeoProjection {
         if(rebirth){availableActions.clear();availableActions.addAll(GeoLocalActions.filter(GeoLife.choices(t,s,this),room,privateRoom,room!=null&&point(room).distance(player)<=12));}
         if(confined){availableActions.clear();availableActions.addAll(GeoCustody.choices(t,s));}
         availableActions.addAll(GeoLocalActions.extras(t,s,room,privateRoom,room!=null&&point(room).distance(player)<=12,room==null&&GeoLocalActions.encounter(t,s,nearby.subList(0,Math.min(96,nearby.size())),player)));
+        if(room==null&&!confined&&cafeSeats.stream().anyMatch(seat->seat.approach().distance(viewer)<.62))
+            availableActions.addAll(GeoTerraceService.choices(t,s,nearFreeTerraceSeat(t,s,viewer)));
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(96,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
             p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),

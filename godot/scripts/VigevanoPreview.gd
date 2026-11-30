@@ -1326,7 +1326,7 @@ func _update_navigation() -> void:
     if room.is_empty() and nearby_fire is Dictionary and float(nearby_fire.get("intensity",0))>0.02 and pos.distance_to(Vector2(float(nearby_fire.get("x",0)),float(nearby_fire.get("z",0))))<=280:
         hint+=" · "+GeoLang.choose("Smoke nearby: active fire","Fumo nelle vicinanze: incendio")
     if room.is_empty() and not driving:
-        if seated and not terrace_seat.is_empty():hint=GeoLang.choose("E or Space: stand up · T: speak","E o Spazio: alzati · T: parla")
+        if seated and not terrace_seat.is_empty():hint=GeoLang.choose("F: order · E or Space: stand · T: speak","F: ordina · E o Spazio: alzati · T: parla")
         elif not _near_terrace_seat(pos).is_empty():hint+=" · "+GeoLang.choose("E: sit at terrace","E: siediti al tavolino")
     if not movement_notice.is_empty():hint=movement_notice
     if driving:
@@ -2373,6 +2373,27 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
             actions_panel.hide()
             Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
         action_list.add_child(close_venue)
+        _reset_action_scroll()
+        actions_panel.show()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        return
+    if seated and not terrace_seat.is_empty() and not work_only:
+        title.text="Terrazza · Bar Centrale"
+        info.text=GeoLang.choose("Order at the table","Ordina al tavolino")
+        var available:=0
+        for action in residents.world.get("actions",[]):
+            var id:=str(action.get("id",""))
+            if id.begins_with("local-terrace-"):
+                _add_custody_button(id,str(action.get("label",id)))
+                available+=1
+        if available==0:
+            WorkPanel.label(action_list,GeoLang.choose("Service unavailable: check staff, stock and opening hours.","Servizio non disponibile: controlla personale, scorte e orario."))
+        var close_terrace:=Button.new()
+        close_terrace.text=GeoLang.choose("Close","Chiudi")
+        close_terrace.pressed.connect(func():
+            actions_panel.hide()
+            Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+        action_list.add_child(close_terrace)
         _reset_action_scroll()
         actions_panel.show()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
