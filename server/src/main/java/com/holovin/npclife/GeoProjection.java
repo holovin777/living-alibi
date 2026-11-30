@@ -961,6 +961,8 @@ final class GeoProjection {
             String node=motorNode(entry);
             if(node==null||motorNodes.get(node).distance(entry)>26||nearest(at)!=district||nearest(entry)!=district)continue;
             boolean clear=true;
+            Point roadPoint=motorNodes.get(node);
+            for(int i=0;i<=12;i++)if(!freeSpace.clear(entry.lerp(roadPoint,i/12.0),1.2)){clear=false;break;}
             for(int z=-30;z<=6&&clear;z+=2)for(int x=-10;x<=10;x+=2){
                 Point sample=new Point(at.x+x,at.z+z);
                 if(nearest(sample)!=district||!freeSpace.clear(sample,1.6)){clear=false;break;}
