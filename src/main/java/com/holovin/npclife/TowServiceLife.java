@@ -15,6 +15,7 @@ final class TowServiceLife {
     static boolean pending(TownLife.Town t,String kind){return !kind.isEmpty()&&kind.equals(kind(t));}
     static void requireAvailable(TownLife.Town t,String kind){
         if(pending(t,kind))throw new IllegalArgumentException("Vehicle is awaiting recovery.");
+        if(kind.equals("car")&&ResidentialParkingLife.stored(t))throw new IllegalArgumentException("Retrieve the car from underground parking first.");
     }
     private static int fuel(TownLife.Town t,String kind){return kind.equals("car")?t.player.carFuel:LightMotorLife.get(t,kind,"fuel");}
     static int distance(TownLife.Place origin){return Math.max(1,CityExpansionLife.distance(origin,TownLife.Place.WORKSHOP));}
@@ -23,7 +24,7 @@ final class TowServiceLife {
     static int fee(TownLife.Place origin){return 12+2*units(origin);}
     static boolean canRequest(TownLife.Town t,WorldState s,String kind){
         var origin=VehicleDocumentsLife.parked(t,kind);
-        return origin!=null&&origin!=TownLife.Place.WORKSHOP&&origin==t.player.place&&kind(t).isEmpty()
+        return !(kind.equals("car")&&ResidentialParkingLife.stored(t))&&origin!=null&&origin!=TownLife.Place.WORKSHOP&&origin==t.player.place&&kind(t).isEmpty()
                 &&t.player.alive&&!RebirthLife.active(t)&&!JusticeLife.confined(t)&&t.player.travelRemaining==0&&!t.player.cycling
                 &&!IntercomLife.insideVisit(t,s.day,s.minute)&&s.minute>=360&&s.minute<1320
                 &&(fuel(t,kind)<1||VehicleDocumentsLife.condition(t,kind)<3)

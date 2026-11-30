@@ -9,9 +9,9 @@ final class GeoProperty {
     record Yard(GeoProjection.District anchor,GardenLife.Report garden,HenLife.Report hens,OrchardLife.Report orchard){}
     record Site(GeoProjection.District anchor,int stage,boolean active,boolean owned){}
     record CommercialSite(String id,GeoProjection.District anchor,int stage,boolean active){}
-    record Scenery(Yard yard,Site site,List<CommercialSite> commercial,GeoGarage.Site garage,List<GeoGarage.ResidentSite> residentGarages){
-        Scenery(Yard yard,Site site){this(yard,site,List.of(),null,List.of());}
-        Scenery(Yard yard,Site site,List<CommercialSite> commercial){this(yard,site,commercial,null,List.of());}
+    record Scenery(Yard yard,Site site,List<CommercialSite> commercial,GeoGarage.Site garage,List<GeoGarage.ResidentSite> residentGarages,List<GeoResidentialParking.Site> parkingSites){
+        Scenery(Yard yard,Site site){this(yard,site,List.of(),null,List.of(),List.of());}
+        Scenery(Yard yard,Site site,List<CommercialSite> commercial){this(yard,site,commercial,null,List.of(),List.of());}
     }
     static Scenery scenery(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point at,TownLife.Place room){
         if(room!=null)return new Scenery(null,null);
@@ -37,7 +37,7 @@ final class GeoProperty {
             projects.add(new CommercialSite("industrial:"+p.id(),map.district(TownLife.Place.FACTORY),p.stage(),p.stage()<3&&!p.owner().isEmpty()));
         for(var p:InfrastructureDevelopmentLife.view(t))if(p.approvedDay()>0)
             projects.add(new CommercialSite("utility:"+p.id(),map.district(TownLife.Place.valueOf(p.district())),p.stage(),p.stage()<3));
-        return new Scenery(yard,site,List.copyOf(projects),GeoGarage.site(t,map,at),GeoGarage.residentSites(t,map,at));
+        return new Scenery(yard,site,List.copyOf(projects),GeoGarage.site(t,map,at),GeoGarage.residentSites(t,map,at),GeoResidentialParking.sites(t,s,map,at));
     }
     static View view(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point at,TownLife.Place room){
         var p=t.player;var a=new ArrayList<GeoProjection.Choice>();

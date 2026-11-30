@@ -1326,6 +1326,11 @@ public final class GameSession implements AutoCloseable {
         if(action!=null&&action.startsWith("local-")){
             if(geoDrive!=null)throw new IllegalArgumentException("Exit the vehicle first.");
             var view=geoNearby(map,x,z);var copy=town.copy();var interior=view.interior();
+            if(action.startsWith("local-parking-")){
+                if(interior!=null)throw new IllegalArgumentException("Go outside to the parking entrance.");
+                String message=GeoResidentialParking.action(copy,state,map,new GeoProjection.Point(x,z),action);
+                return new GeoProjection.ActionResult(applyInternal(copy,0,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),false).message(),null);
+            }
             if(Set.of("local-garage-door","local-garage-park","local-garage-retrieve").contains(action)){
                 if(interior!=null)throw new IllegalArgumentException("Go outside to the garage.");
                 String message=GeoGarage.action(copy,state,map,new GeoProjection.Point(x,z),action);

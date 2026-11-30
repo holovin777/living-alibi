@@ -49,7 +49,7 @@ final class NpcHomeParkingLife {
             else {NpcTransportLife.set(t,c,"home-parking-slot",0);NpcTransportLife.set(t,c,"home-parking-district",0);}
         }
         for(var c:owners){
-            if(slot(t,c)>=0||garage(t,c)!=null)continue;
+            if(slot(t,c)>=0||garage(t,c)!=null||ResidentialParkingLife.slot(t,c.home,c.generationIndex)>=0)continue;
             var reserved=used.get(c.home);
             int n=reserved.nextClearBit(0);if(n>=CAPACITY)continue;
             reserved.set(n);NpcTransportLife.set(t,c,"home-parking-slot",n+1);

@@ -881,6 +881,7 @@ final class GeoProjection {
             if(district==null)continue;
             var exact=NpcTransportLife.parkingPose(t,c);
             if(NpcHomeParkingLife.atHomeParking(t,c)){
+                if(ResidentialParkingLife.npcStored(t,c)&&GeoResidentialParking.center(this,district)!=null)continue;
                 var garage=NpcHomeParkingLife.garage(t,c);
                 if(garage!=null&&garagePlot(garage.id(),garage.district())!=null)continue; // inside a closed private garage
                 int slot=NpcHomeParkingLife.slot(t,c);
@@ -938,6 +939,7 @@ final class GeoProjection {
         if(garagePlots.isEmpty()){
             reserveGarage("visitor",HousingLife.HOUSE_DISTRICT);
             for(var listing:HomeMarketLife.LISTINGS)reserveGarage(listing.id(),listing.district());
+            for(var p:ResidentialParkingLife.DISTRICTS)reserveGarage("parking-"+p.name(),p);
         }
         String id=property.startsWith("visitor:")?"visitor":property;
         return garagePlots.getOrDefault(id+":"+district.name(),Optional.empty()).orElse(null);
@@ -966,7 +968,7 @@ final class GeoProjection {
     }
     boolean carNear(TownLife.Town t,Point player){
         var p=t.player;
-        if(p.carPlace==null||p.place!=p.carPlace)return false;
+        if(p.carPlace==null||p.place!=p.carPlace||ResidentialParkingLife.stored(t))return false;
         var exact=VehicleParkingLife.view(t);
         if(exact!=null)return player.distance(new Point(exact.x(),exact.z()))<=5;
         Point at=point(p.carPlace);
@@ -1217,7 +1219,7 @@ final class GeoProjection {
         if(rebirth){availableActions.clear();availableActions.addAll(GeoLocalActions.filter(GeoLife.choices(t,s,this),room,privateRoom,room!=null&&point(room).distance(player)<=12));}
         if(confined){availableActions.clear();availableActions.addAll(GeoCustody.choices(t,s));}
         availableActions.addAll(GeoLocalActions.extras(t,s,room,privateRoom,room!=null&&point(room).distance(player)<=12,room==null&&GeoLocalActions.encounter(t,s,nearby.subList(0,Math.min(96,nearby.size())),player)));
-        if(room==null&&!confined)availableActions.addAll(GeoGarage.choices(t,s,this,viewer));
+        if(room==null&&!confined){availableActions.addAll(GeoGarage.choices(t,s,this,viewer));availableActions.addAll(GeoResidentialParking.choices(t,s,this,viewer));}
         if(privateRoom){
             var garageCenter=GeoGarage.center(t,this);
             if(garageCenter!=null&&!GeoGarage.parked(t,garageCenter))
@@ -1227,7 +1229,7 @@ final class GeoProjection {
             availableActions.addAll(GeoTerraceService.choices(t,s,nearFreeTerraceSeatId(t,s,viewer)));
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(96,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
-            p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),
-            p.bicycleParked==null?null:district(p.bicycleParked),p.carFuel,p.carCondition,p.jobId,List.copyOf(availableActions),GeoLocalActions.inventory(t),GeoGroceryBag.view(t),GeoLocalActions.marks(t),selectedCivilian,room==null?parkedBus(t,player):null,room==null?parkedTruck(t,player):null,room==null?parkedScooter(t,player):null,room==null?parkedMotorcycle(t,player):null,room==null?ownedLight(t,player,"scooter"):null,room==null?ownedLight(t,player,"motorcycle"):null,p.carPlace==null?"":VehicleRegistrationLife.personal(t,"car"),DrivingSchoolLife.view(t),RoadPoliceLife.view(t),VehicleDocumentsLife.view(t,s),RoadAccidentLife.view(t),TowServiceLife.view(t,s),AmbulanceLife.view(t,s),FireServiceLife.view(t,s),FireRecoveryLife.view(t),FireHousingLife.view(t),HomeInsuranceLife.view(t,s),HouseholdInsuranceLife.view(t,s),BusinessInsuranceLife.view(t,s),BusinessSolvencyLife.view(t),BusinessCreditLife.view(t),BusinessOwnershipLife.view(t),FireDutyLife.view(t,s),room==null?fireVisual(t,s):null,JusticeLife.view(t,s),JusticeLife.thefts(t),room==null?List.copyOf(visiblePatrols):List.of(),room==null?traffic.values().stream().sorted(Comparator.comparingInt((TrafficCar v)->Set.of("AMBULANCE","FIRE").contains(v.kind())?0:1).thenComparingDouble(v->new Point(v.x,v.z).distance(viewer))).limit(32).toList():List.of(),interior,weather(s),phone(t,s),!rebirth&&room==TownLife.Place.WORKSHOP?BusinessLife.status(t,s.day):null,GeoLife.view(t,s),GeoWork.view(t,s),room==TownLife.Place.OFFICE&&!privateRoom?GeoOffice.remarks(t,s,inside):List.of(),commerce,property,GeoProperty.scenery(t,s,this,player,room),room==null?nearbyEntrances(player):List.of(),CommercialPropertyLife.view(t,s.day),ResidentialDevelopmentLife.view(t),IndustrialExpansionLife.view(t),InfrastructureDevelopmentLife.view(t),TransportDevelopmentLife.view(t),MunicipalBusFleetLife.view(t,s),RegionalRailLife.view(t,s),PedestrianImpactLife.serial(t),linked==null||!PedestrianEmergencyLife.waiting(t,linked)?"NONE":emsPatient==linked&&PedestrianEmergencyLife.transporting(t)?"TRANSPORTING":"WAITING",VehicleParkingLife.view(t),VehicleDamageLife.view(t,VehicleDamageLife.own(t)),linked!=null&&linked.alive?district(linked.home):p.ownsHouse?district(HousingLife.HOUSE_DISTRICT):HousingLife.active(p,s.day,s.minute)?district(HousingLife.DISTRICT):null,GeoLife.householdStatus(t),workshopBays,room==TownLife.Place.WORKSHOP&&!confined?WorkshopBusinessLife.view(t):null);
+            p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null||ResidentialParkingLife.stored(t)?null:district(p.carPlace),
+            p.bicycleParked==null?null:district(p.bicycleParked),p.carFuel,p.carCondition,p.jobId,List.copyOf(availableActions),GeoLocalActions.inventory(t),GeoGroceryBag.view(t),GeoLocalActions.marks(t),selectedCivilian,room==null?parkedBus(t,player):null,room==null?parkedTruck(t,player):null,room==null?parkedScooter(t,player):null,room==null?parkedMotorcycle(t,player):null,room==null?ownedLight(t,player,"scooter"):null,room==null?ownedLight(t,player,"motorcycle"):null,p.carPlace==null?"":VehicleRegistrationLife.personal(t,"car"),DrivingSchoolLife.view(t),RoadPoliceLife.view(t),VehicleDocumentsLife.view(t,s),RoadAccidentLife.view(t),TowServiceLife.view(t,s),AmbulanceLife.view(t,s),FireServiceLife.view(t,s),FireRecoveryLife.view(t),FireHousingLife.view(t),HomeInsuranceLife.view(t,s),HouseholdInsuranceLife.view(t,s),BusinessInsuranceLife.view(t,s),BusinessSolvencyLife.view(t),BusinessCreditLife.view(t),BusinessOwnershipLife.view(t),FireDutyLife.view(t,s),room==null?fireVisual(t,s):null,JusticeLife.view(t,s),JusticeLife.thefts(t),room==null?List.copyOf(visiblePatrols):List.of(),room==null?traffic.values().stream().sorted(Comparator.comparingInt((TrafficCar v)->Set.of("AMBULANCE","FIRE").contains(v.kind())?0:1).thenComparingDouble(v->new Point(v.x,v.z).distance(viewer))).limit(32).toList():List.of(),interior,weather(s),phone(t,s),!rebirth&&room==TownLife.Place.WORKSHOP?BusinessLife.status(t,s.day):null,GeoLife.view(t,s),GeoWork.view(t,s),room==TownLife.Place.OFFICE&&!privateRoom?GeoOffice.remarks(t,s,inside):List.of(),commerce,property,GeoProperty.scenery(t,s,this,player,room),room==null?nearbyEntrances(player):List.of(),CommercialPropertyLife.view(t,s.day),ResidentialDevelopmentLife.view(t),IndustrialExpansionLife.view(t),InfrastructureDevelopmentLife.view(t),TransportDevelopmentLife.view(t),MunicipalBusFleetLife.view(t,s),RegionalRailLife.view(t,s),PedestrianImpactLife.serial(t),linked==null||!PedestrianEmergencyLife.waiting(t,linked)?"NONE":emsPatient==linked&&PedestrianEmergencyLife.transporting(t)?"TRANSPORTING":"WAITING",ResidentialParkingLife.stored(t)?null:VehicleParkingLife.view(t),VehicleDamageLife.view(t,VehicleDamageLife.own(t)),linked!=null&&linked.alive?district(linked.home):p.ownsHouse?district(HousingLife.HOUSE_DISTRICT):HousingLife.active(p,s.day,s.minute)?district(HousingLife.DISTRICT):null,GeoLife.householdStatus(t),workshopBays,room==TownLife.Place.WORKSHOP&&!confined?WorkshopBusinessLife.view(t):null);
     }
 }
