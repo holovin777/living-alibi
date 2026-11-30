@@ -84,6 +84,15 @@ class GeoProjectionTest {
         npc.activity="SLEEPING";
         assertTrue(map.view(t,s,player,null,null,anchor).residents().stream().noneMatch(a->a.id().equals(npc.id)));
     }
+    @Test void terraceRoundRejectsBlockedOrDistantWalks()throws Exception{
+        var graph=folder.resolve("terrace-round.tsv");
+        Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\nFOOTPRINT\twall\t4\t-2\t6\t-2\t6\t2\t4\t2\n");
+        var map=new GeoProjection(graph);
+        var start=new GeoProjection.Point(0,0);
+        assertFalse(map.terraceRouteClear(start,new GeoProjection.Point(10,0)));
+        assertFalse(map.terraceRouteClear(start,new GeoProjection.Point(60,0)));
+        assertTrue(map.terraceRouteClear(start,new GeoProjection.Point(0,10)));
+    }
     @Test void terraceSeatsRemainDistinctInsideFurnitureFootprint()throws Exception{
         var graph=folder.resolve("terrace.tsv");
         Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\nCAFE_TABLE\ttable\t5\t5\nFOOTPRINT\ttable\t4.1\t4.1\t5.9\t4.1\t5.9\t5.9\t4.1\t5.9\n");

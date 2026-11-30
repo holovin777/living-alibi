@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Terrace waiter rounds: when at least two real Bar Centrale baristas are on duty, one worker can be projected outdoors with the existing identity, apron and a tray with cups. The other remains inside. A deterministic 24-minute round approaches a safe table-side point, pauses, and returns; outdoor projection is suppressed in bad weather and when the worker is sick, traveling or injured. The entire straight route from the mapped service entrance must be collision-free and no more than 45m, so no rounds appear if that logical cafe is not near a reachable terrace. Indoor projection excludes the same worker during the round. Godot interpolates the target using its collision-aware pedestrian motion. This is a visual service round, not a new job contract or a timed delivery of a specific order; payment remains the immediate server-validated action introduced previously.
+
+
 Terrace service: F while seated shows the server-provided espresso, water and simple bread snack menu. Java validates proximity to a free chair approach, weather, adult/walking state, opening hours, present barista, inventory and funds before transferring money and decrementing stock. The current service is provided by the existing fictional Bar Centrale account (not real mapped business accounts). The server validates the approach rather than a persisted seating reservation. Service is immediate in persistent mode and advances five minutes in nonpersistent mode. No physical waiter approach, tray animation or delayed delivery has been implemented yet.
 
 

@@ -234,6 +234,23 @@ func update_residents(pos: Vector2,delta: float) -> void:
             leg_r.rotation.x=-1.15
             left.rotation.x=-.35
             right.rotation.x=-.4-.55*maxf(0.0,sin(float(record["phase"])*.35))
+        elif pose=="TERRACE_WAIT":
+            if direction.length()>.06:
+                var step: Vector3=_walk_step(node,goal,delta,record)
+                node.position+=step
+                if step.length_squared()>.000001:
+                    node.rotation.y=atan2(-step.x,-step.z)
+                    leg_l.rotation.x=wave*.3
+                    leg_r.rotation.x=-wave*.3
+                else:
+                    leg_l.rotation.x=0
+                    leg_r.rotation.x=0
+            else:
+                node.rotation.y=lerp_angle(node.rotation.y,float(record.get("heading",0)),minf(1.0,delta*6.0))
+                leg_l.rotation.x=0
+                leg_r.rotation.x=0
+            left.rotation.x=-1.15
+            right.rotation.x=-1.15
         elif alert>0.0 and id!=conversation_id and room.is_empty():
             var origin: Vector2=record.get("alert_origin",pos)
             var toward:=origin-Vector2(node.position.x,node.position.z)
@@ -454,6 +471,11 @@ func _appearance(record: Dictionary,person: Dictionary) -> void:
     if work in ["PAPERS","TEACHING"]:traffic._box(equipment,Vector3(0.25,0.035,0.20),Vector3(0.23,0.88,-0.32),Color("#f4ead6"))
     elif work=="WRENCH":traffic._box(equipment,Vector3(0.07,0.05,0.25),Vector3(0.27,0.91,-0.32),Color("#9ca5ac"))
     elif work=="BREAD":traffic._box(equipment,Vector3(0.24,0.12,0.16),Vector3(0.22,0.92,-0.32),Color("#b58443"))
+    elif work=="TRAY":
+        traffic._box(equipment,Vector3(.52,.035,.32),Vector3(0,1.10,-.43),Color("#45484b"))
+        for x in [-.13,.13]:
+            traffic._box(equipment,Vector3(.15,.022,.15),Vector3(x,1.135,-.43),Color("#e3ded0"))
+            traffic._box(equipment,Vector3(.09,.09,.09),Vector3(x,1.19,-.43),Color("#f6f0df"))
     elif work=="COFFEE":traffic._box(equipment,Vector3(0.13,0.14,0.13),Vector3(0.22,0.94,-0.32),Color("#e3ded0"))
     elif work=="CRATE":traffic._box(equipment,Vector3(0.36,0.22,0.25),Vector3(0,0.85,-0.32),Color("#ac875a"))
 

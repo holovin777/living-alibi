@@ -15,9 +15,12 @@ final class CafeLife {
         return c.alive&&c.employed&&c.workplace==TownLife.Place.CAFE&&"Barista".equals(c.occupation);
     }
     static long staffCount(TownLife.Town t){return t.people.values().stream().filter(CafeLife::staff).count();}
+    static boolean onDuty(TownLife.Town t,WorldState s,TownLife.Citizen c){
+        return staff(c)&&c.place==TownLife.Place.CAFE&&c.travelRemaining==0&&"WORKING".equals(c.activity)
+            &&!EmploymentLife.sick(c,s.day)&&!NpcJusticeLife.confined(t,c,s);
+    }
     static long onDuty(TownLife.Town t,WorldState s){
-        return t.people.values().stream().filter(CafeLife::staff)
-            .filter(c->c.place==TownLife.Place.CAFE&&c.travelRemaining==0&&"WORKING".equals(c.activity)&&!EmploymentLife.sick(c,s.day)&&!NpcJusticeLife.confined(t,c,s)).count();
+        return t.people.values().stream().filter(c->onDuty(t,s,c)).count();
     }
     static boolean open(TownLife.Town t,WorldState s){
         return s.minute>=OPEN&&s.minute<CLOSE&&!FireRecoveryLife.closed(t,TownLife.Place.CAFE)

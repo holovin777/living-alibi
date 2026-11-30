@@ -420,16 +420,64 @@ final class GeoProjection {
         var occupied=new HashSet<>(squareGuests(t,s).values());
         return cafeSeats.stream().anyMatch(seat->!occupied.contains(seat)&&seat.approach().distance(player)<.62);
     }
+    // The side of a table is not its occupied chair approach. Keep a waiter
+    // outside the furniture footprint and reject unsafe routes in both directions.
+    boolean terraceRouteClear(Point from,Point to){
+        double distance=from.distance(to);
+        if(distance>45||distance<.5||!safeLeisureCrossing(from,to))return false;
+        int steps=Math.max(1,(int)Math.ceil(distance/.25));
+        for(int step=0;step<=steps;step++)
+            if(!freeSpace.clear(from.lerp(to,step/(double)steps),.35))return false;
+        return true;
+    }
+    record TerraceRound(Point origin,Point target,Point table){}
+    List<TerraceRound> terraceRounds(Point origin){
+        if(origin==null)return List.of();
+        var result=new ArrayList<TerraceRound>();
+        for(var seat:cafeSeats){
+            if(!seat.id().endsWith(":-1"))continue;
+            var table=new Point(seat.point().x()+.64,seat.point().z());
+            for(int side:new int[]{-1,1}){
+                var target=new Point(table.x(),table.z()+side*1.55);
+                if(terraceRouteClear(origin,target)){
+                    result.add(new TerraceRound(origin,target,table));break;
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+    Actor terraceWaiter(TownLife.Town t,WorldState s){
+        if(cafeSeats.isEmpty()||s.minute<CafeLife.OPEN||s.minute>=CafeLife.CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE))return null;
+        var weather=WeatherLife.at(s.day,s.minute);
+        if(weather.raining()||weather.snowing())return null;
+        // Leave at least one on-duty employee inside the cafe.
+        var staff=t.people.values().stream().filter(c->CafeLife.onDuty(t,s,c)&&!RebirthLife.linkedAdult(t,c)
+            &&!NpcTransportLife.displaced(t,c,s)&&!PedestrianImpactLife.fallen(t,s,c)&&!PedestrianEmergencyLife.waiting(t,c))
+            .sorted(Comparator.comparing(c->c.id)).limit(2).toList();
+        if(staff.size()<2||!entranceAvailable(TownLife.Place.CAFE))return null;
+        var rounds=terraceRounds(point(TownLife.Place.CAFE));
+        if(rounds.isEmpty())return null;
+        int minute=s.minute-CafeLife.OPEN;
+        int phase=minute%24;
+        if(phase>=22)return null;
+        var round=rounds.get(Math.floorMod(minute/24+s.day,rounds.size()));
+        double fraction=phase<9?phase/9.0:phase<13?1:(22-phase)/9.0;
+        var at=round.origin().lerp(round.target(),fraction);
+        var look=phase<9?round.target():phase<13?round.table():round.origin();
+        double heading=Math.atan2(-(look.x()-at.x()),-(look.z()-at.z()));
+        var worker=staff.getLast();
+        return new Actor(worker.id,at.x(),at.z(),"WORKING",false,"TERRACE_WAIT",heading,"TRAY","CAFE_APRON",GameSession.appearanceStage(worker));
+    }
     // Multiple commuters can share the same route and tick. Assign distinct
     // nearby positions in stable identity order, also used by speech validation.
     void separatePedestrians(List<Actor> actors){separatePedestrians(actors,null);}
     void separatePedestrians(List<Actor> actors,Actor conversation){
         actors.sort(Comparator.comparingInt((Actor a)->conversation!=null&&a.id().equals(conversation.id())?0:1).thenComparing(Actor::id));
         var occupied=new ArrayList<Point>();
-        for(var a:actors)if(a.pose().equals("TERRACE_SIT"))occupied.add(new Point(a.x(),a.z()));
+        for(var a:actors)if(a.pose().equals("TERRACE_SIT")||a.pose().equals("TERRACE_WAIT"))occupied.add(new Point(a.x(),a.z()));
         for(int i=0;i<actors.size();i++){
             var a=actors.get(i);
-            if(a.pose().equals("TERRACE_SIT"))continue;
+            if(a.pose().equals("TERRACE_SIT")||a.pose().equals("TERRACE_WAIT"))continue;
             var origin=new Point(a.x(),a.z());
             Point chosen=null;
             for(int step=0;step<=120;step++){
@@ -909,6 +957,7 @@ final class GeoProjection {
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
         var emsPatient=PedestrianEmergencyLife.patient(t);
         var squareGuests=room==null?squareGuests(t,s):Map.<String,CafeSeat>of();
+        var waiter=terraceWaiter(t,s);
         for(var c:t.people.values()){
             if(!c.alive){
                 if(PedestrianImpactLife.fallen(t,s,c)&&c!=linked){var at=new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c));if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,"DECEASED",false,"FALLEN",0,"","",GameSession.appearanceStage(c)));}
@@ -918,6 +967,10 @@ final class GeoProjection {
             if(c==linked)continue;
             if(c.travelRemaining>0)commuting++;
             if(room!=null)continue;
+            if(waiter!=null&&c.id.equals(waiter.id())){
+                if(new Point(waiter.x(),waiter.z()).distance(player)<=220)nearby.add(waiter);
+                continue;
+            }
             // Stationary residents cannot render or drive near a distant anchor.
             if(c.travelRemaining==0&&!PedestrianImpactLife.fallen(t,s,c)&&!NpcTransportLife.displaced(t,c,s)
                     &&point(c.place).distance(player)>260)continue;
@@ -975,7 +1028,7 @@ final class GeoProjection {
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();
-        var inside=confined?custodyActors(t,s):room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->linked==null||!a.id().equals(linked.id)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
+        var inside=confined?custodyActors(t,s):room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->(linked==null||!a.id().equals(linked.id))&&(waiter==null||!a.id().equals(waiter.id()))).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
         var visit=IntercomLife.apartment(t,s.day,s.minute);
         boolean privateRoom=room!=null&&(residential(room)||linkedHome);
         var interior=confined?new Interior(GeoCustody.roomId(t,s),GeoCustody.inYard(t,s)?"Piccolini · Exercise yard / Cortile":GeoCustody.prison(t,s)?"Piccolini · Prison cell / Cella":"Police custody / Custodia",point(room).x,point(room).z,inside.size()):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room==TownLife.Place.PORTICI?"Tattoo studio / Studio tatuaggi":room.label,point(room).x,point(room).z,inside.size());
