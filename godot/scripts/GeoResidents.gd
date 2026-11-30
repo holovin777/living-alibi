@@ -186,6 +186,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
             node.position+=exit_offset
             node.position.y=_ground_y(Vector2(node.position.x,node.position.z))
             direction=goal-node.position
+        if str(record.get("last_visual_pose",""))=="TERRACE_SERVE" and pose!="TERRACE_SERVE":node.rotation.x=0
         record["last_visual_pose"]=pose
         if pose=="FALLEN":
             if room.is_empty() and Vector2(node.position.x,node.position.z).distance_to(pos)<35.0:
@@ -234,7 +235,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
             leg_r.rotation.x=-1.15
             left.rotation.x=-.35
             right.rotation.x=-.4-.55*maxf(0.0,sin(float(record["phase"])*.35))
-        elif pose=="TERRACE_WAIT":
+        elif pose in ["TERRACE_WAIT","TERRACE_SERVE"]:
             if direction.length()>.06:
                 var step: Vector3=_walk_step(node,goal,delta,record)
                 node.position+=step
@@ -251,6 +252,10 @@ func update_residents(pos: Vector2,delta: float) -> void:
                 leg_r.rotation.x=0
             left.rotation.x=-1.15
             right.rotation.x=-1.15
+            if pose=="TERRACE_SERVE" and direction.length()<=.10:
+                right.rotation.x=-1.15-.35*maxf(0.0,wave)
+                node.rotation.x=.08*maxf(0.0,wave)
+            else:node.rotation.x=0
         elif alert>0.0 and id!=conversation_id and room.is_empty():
             var origin: Vector2=record.get("alert_origin",pos)
             var toward:=origin-Vector2(node.position.x,node.position.z)
@@ -471,11 +476,18 @@ func _appearance(record: Dictionary,person: Dictionary) -> void:
     if work in ["PAPERS","TEACHING"]:traffic._box(equipment,Vector3(0.25,0.035,0.20),Vector3(0.23,0.88,-0.32),Color("#f4ead6"))
     elif work=="WRENCH":traffic._box(equipment,Vector3(0.07,0.05,0.25),Vector3(0.27,0.91,-0.32),Color("#9ca5ac"))
     elif work=="BREAD":traffic._box(equipment,Vector3(0.24,0.12,0.16),Vector3(0.22,0.92,-0.32),Color("#b58443"))
-    elif work=="TRAY":
+    elif work.begins_with("TRAY"):
         traffic._box(equipment,Vector3(.52,.035,.32),Vector3(0,1.10,-.43),Color("#45484b"))
-        for x in [-.13,.13]:
-            traffic._box(equipment,Vector3(.15,.022,.15),Vector3(x,1.135,-.43),Color("#e3ded0"))
-            traffic._box(equipment,Vector3(.09,.09,.09),Vector3(x,1.19,-.43),Color("#f6f0df"))
+        if work in ["TRAY","TRAY_ESPRESSO"]:
+            var cups: Array=[-.13,.13] if work=="TRAY" else [0.0]
+            for x in cups:
+                traffic._box(equipment,Vector3(.15,.022,.15),Vector3(x,1.135,-.43),Color("#e3ded0"))
+                traffic._box(equipment,Vector3(.09,.09,.09),Vector3(x,1.19,-.43),Color("#f6f0df"))
+        elif work=="TRAY_WATER":
+            traffic._box(equipment,Vector3(.075,.20,.075),Vector3(0,1.22,-.43),Color("#84b3c8"))
+        elif work=="TRAY_BREAD":
+            traffic._box(equipment,Vector3(.23,.026,.16),Vector3(0,1.14,-.43),Color("#e8e2d5"))
+            traffic._box(equipment,Vector3(.19,.10,.12),Vector3(0,1.20,-.43),Color("#b58443"))
     elif work=="COFFEE":traffic._box(equipment,Vector3(0.13,0.14,0.13),Vector3(0.22,0.94,-0.32),Color("#e3ded0"))
     elif work=="CRATE":traffic._box(equipment,Vector3(0.36,0.22,0.25),Vector3(0,0.85,-0.32),Color("#ac875a"))
 

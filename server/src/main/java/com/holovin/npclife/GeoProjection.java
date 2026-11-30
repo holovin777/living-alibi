@@ -452,6 +452,19 @@ final class GeoProjection {
         }
         return List.copyOf(result);
     }
+    TerraceRound terraceOrderRound(Point origin,String seatId){
+        if(origin==null||seatId==null)return null;
+        for(var seat:cafeSeats){
+            if(!seat.id().equals(seatId))continue;
+            double side=seat.id().endsWith(":-1")?-1:1;
+            var table=new Point(seat.point().x()-side*.64,seat.point().z());
+            for(int offset:new int[]{-1,1}){
+                var target=new Point(table.x(),table.z()+offset*1.55);
+                if(terraceRouteClear(origin,target))return new TerraceRound(origin,target,table);
+            }
+        }
+        return null;
+    }
     Actor terraceWaiter(TownLife.Town t,WorldState s){
         if(cafeSeats.isEmpty()||s.minute<CafeLife.OPEN||s.minute>=CafeLife.CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE))return null;
         var weather=WeatherLife.at(s.day,s.minute);
@@ -461,18 +474,43 @@ final class GeoProjection {
             &&!NpcTransportLife.displaced(t,c,s)&&!PedestrianImpactLife.fallen(t,s,c)&&!PedestrianEmergencyLife.waiting(t,c))
             .sorted(Comparator.comparing(c->c.id)).limit(2).toList();
         if(staff.size()<2||!entranceAvailable(TownLife.Place.CAFE))return null;
-        var rounds=terraceRounds(point(TownLife.Place.CAFE));
-        if(rounds.isEmpty())return null;
-        int minute=s.minute-CafeLife.OPEN;
-        int phase=minute%24;
-        if(phase>=22)return null;
-        var round=rounds.get(Math.floorMod(minute/24+s.day,rounds.size()));
-        double fraction=phase<9?phase/9.0:phase<13?1:(22-phase)/9.0;
+        var origin=point(TownLife.Place.CAFE);
+        var order=GeoTerraceService.pending(t,s);
+        var cleanup=GeoTerraceService.cleanup(t,s);
+        TerraceRound round;
+        double fraction;
+        String work="TRAY",pose="TERRACE_WAIT";
+        Point look;
+        if(order!=null){
+            round=terraceOrderRound(origin,order.seat());
+            if(round==null)return null;
+            int elapsed=GeoTerraceService.now(s)-order.ready();
+            if(elapsed<-2)return null;
+            fraction=Math.max(0,Math.min(1,(elapsed+2)/2.0));
+            look=elapsed<0?round.target():round.table();
+            work="TRAY_"+order.item().toUpperCase(Locale.ROOT);
+            if(elapsed>=0)pose="TERRACE_SERVE";
+        }else if(cleanup!=null){
+            round=terraceOrderRound(origin,cleanup.seat());
+            if(round==null)return null;
+            int elapsed=GeoTerraceService.now(s)-cleanup.start();
+            fraction=elapsed==0?1:Math.max(0,1-(elapsed-1)/2.0);
+            look=elapsed==0?round.table():round.origin();
+            work="TRAY_EMPTY";
+            if(elapsed==0)pose="TERRACE_SERVE";
+        }else{
+            var rounds=terraceRounds(origin);
+            if(rounds.isEmpty())return null;
+            int minute=s.minute-CafeLife.OPEN,phase=minute%24;
+            if(phase>=22)return null;
+            round=rounds.get(Math.floorMod(minute/24+s.day,rounds.size()));
+            fraction=phase<9?phase/9.0:phase<13?1:(22-phase)/9.0;
+            look=phase<9?round.target():phase<13?round.table():round.origin();
+        }
         var at=round.origin().lerp(round.target(),fraction);
-        var look=phase<9?round.target():phase<13?round.table():round.origin();
         double heading=Math.atan2(-(look.x()-at.x()),-(look.z()-at.z()));
         var worker=staff.getLast();
-        return new Actor(worker.id,at.x(),at.z(),"WORKING",false,"TERRACE_WAIT",heading,"TRAY","CAFE_APRON",GameSession.appearanceStage(worker));
+        return new Actor(worker.id,at.x(),at.z(),"WORKING",false,pose,heading,work,"CAFE_APRON",GameSession.appearanceStage(worker));
     }
     // Multiple commuters can share the same route and tick. Assign distinct
     // nearby positions in stable identity order, also used by speech validation.
@@ -480,10 +518,10 @@ final class GeoProjection {
     void separatePedestrians(List<Actor> actors,Actor conversation){
         actors.sort(Comparator.comparingInt((Actor a)->conversation!=null&&a.id().equals(conversation.id())?0:1).thenComparing(Actor::id));
         var occupied=new ArrayList<Point>();
-        for(var a:actors)if(a.pose().equals("TERRACE_SIT")||a.pose().equals("TERRACE_WAIT"))occupied.add(new Point(a.x(),a.z()));
+        for(var a:actors)if(a.pose().equals("TERRACE_SIT")||a.pose().equals("TERRACE_WAIT")||a.pose().equals("TERRACE_SERVE"))occupied.add(new Point(a.x(),a.z()));
         for(int i=0;i<actors.size();i++){
             var a=actors.get(i);
-            if(a.pose().equals("TERRACE_SIT")||a.pose().equals("TERRACE_WAIT"))continue;
+            if(a.pose().equals("TERRACE_SIT")||a.pose().equals("TERRACE_WAIT")||a.pose().equals("TERRACE_SERVE"))continue;
             var origin=new Point(a.x(),a.z());
             Point chosen=null;
             for(int step=0;step<=120;step++){

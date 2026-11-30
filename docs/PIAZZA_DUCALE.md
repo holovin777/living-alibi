@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Order-specific waiter projection: a pending terrace order takes priority over the ordinary rounds and targets its exact table from the saved chair ID. During the last two preparation minutes the worker carries the selected espresso, water or bread prop; while ready the worker faces the table and performs a simple serving gesture. Collection stores a short-lived cleanup/return marker for the same table; the tray becomes empty and the worker returns to the entrance. This remains an approximation: the server's economic collection is not conditional on the visual worker's arrival, and no separate dirty table mesh or actual cleaning prop is created. The visual trip requires at least two eligible baristas and a verified straight route under 45m; otherwise the existing menu works without the waiter animation.
+
+
 Terrace order lifecycle: ordering creates a saved pending record scoped to the player's incarnation and exact chair ID. The seat is excluded from NPC allocation until the order expires, is cancelled or is collected. Preparation takes three simulated minutes; the player reopens F and collects/pays when ready. The order expires 15 minutes after readiness. Collection revalidates staffing, stock, weather, funds, proximity and the exact seat, then atomically debits the player, consumes the item, credits the cafe and removes the pending record. Cancellation/expiry do not charge or consume inventory. No stock is reserved during preparation, so an order can become unavailable. The existing waiter round remains independent of the order and no specific physical delivery or table cleaning animation has been implemented. Persistent worlds advance normally; nonpersistent orders advance preparation time immediately.
 
 

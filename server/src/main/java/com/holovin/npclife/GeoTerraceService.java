@@ -21,7 +21,9 @@ final class GeoTerraceService {
         return offer.id().equals("espresso")?CafeLife.stock(t)>0:t.retailStock.getOrDefault(offer.id(),0)>0;
     }
     private static final String PREFIX="terrace:pending:";
-    static final int PREPARE=3, HOLD=15;
+    static final int PREPARE=3, HOLD=15, RETURN=3;
+    private static final String CLEANUP="terrace:cleanup:";
+    record Cleanup(String seat,int start){}
     record Pending(String seat,String item,int ready,String key){}
     static int now(WorldState s){return Math.addExact(Math.multiplyExact(s.day-1,1440),s.minute);}
     static String prefix(TownLife.Town t){return PREFIX+t.player.incarnation+":";}
@@ -35,6 +37,14 @@ final class GeoTerraceService {
             String item=suffix.substring(split+1);
             if(MENU.stream().noneMatch(o->o.id().equals(item)))continue;
             return new Pending(suffix.substring(0,split),item,entry.getValue(),entry.getKey());
+        }
+        return null;
+    }
+    static Cleanup cleanup(TownLife.Town t,WorldState s){
+        String prefix=CLEANUP+t.player.incarnation+":";
+        for(var entry:t.industryStocks.entrySet()){
+            if(entry.getKey().startsWith(prefix)&&now(s)>=entry.getValue()&&now(s)<entry.getValue()+RETURN)
+                return new Cleanup(entry.getKey().substring(prefix.length()),entry.getValue());
         }
         return null;
     }
@@ -91,6 +101,8 @@ final class GeoTerraceService {
         if(linked){c.money-=o.price();RebirthLife.synchronize(t);}else t.player.money-=o.price();
         t.employerFunds.put(CafeLife.ACCOUNT,cash);
         t.industryStocks.remove(order.key());
+        t.industryStocks.keySet().removeIf(k->k.startsWith(CLEANUP));
+        t.industryStocks.put(CLEANUP+t.player.incarnation+":"+order.seat(),now(s));
         return "Servito e pagato: "+o.label()+" · €"+o.price()+".";
     }
 }

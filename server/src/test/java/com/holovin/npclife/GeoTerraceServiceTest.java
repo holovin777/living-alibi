@@ -31,6 +31,7 @@ class GeoTerraceServiceTest {
         GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1");
         assertEquals(19,t.player.money);assertEquals(35,t.player.fatigue);
         assertEquals(0,CafeLife.stock(t));assertEquals(before+1,t.employerFunds.get(CafeLife.ACCOUNT));
+        assertEquals("table:-1",GeoTerraceService.cleanup(t.copy(),s).seat());
         assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1"));
         t.retailStock.put("water",2);
         GeoTerraceService.perform(t,s,"local-terrace-water","table:-1");
