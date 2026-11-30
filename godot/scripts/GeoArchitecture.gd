@@ -589,6 +589,15 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
                         _box("iron",deck+normal*0.42+Vector3.UP*0.17,Vector3(1.65,.045,.045),tangent,normal)
                         for rail in range(5):
                             _box("iron",deck+normal*0.42+tangent*(rail-2)*0.38+Vector3.UP*0.48,Vector3(0.035,0.82,0.035),tangent,normal)
+                    if residential and floor_index>0 and floor_index<5 and posmod(id_hash+i*19+column*7+floor_index*13,8)==0 and facade_accessories<MAX_FACADE_ACCESSORIES:
+                        # Window boxes are above street level, not new obstacles.
+                        var planter:=at-Vector3.UP*(wh*.5+.17)+normal*.12
+                        _box("planter_clay",planter,Vector3(.88,.16,.22),tangent,normal)
+                        for plant in range(5):
+                            var stem:=planter+tangent*(float(plant)-2.0)*.16+Vector3.UP*.13
+                            _box("leaves",stem,Vector3(.13,.14,.12),tangent,normal)
+                            _box("flower_red" if posmod(id_hash+plant,2)==0 else "flower_pink",stem+Vector3.UP*.09,Vector3(.10,.065,.09),tangent,normal)
+                        facade_accessories+=1
                     if residential and not historic and floor_index>0 and posmod(id_hash+i*23+column*7+floor_index*11,9)==0 and facade_accessories<MAX_FACADE_ACCESSORIES:
                         var ac:=at+tangent*.72-Vector3.UP*.76+normal*.13
                         _box("ac_case",ac,Vector3(.70,.40,.22),tangent,normal)
@@ -610,6 +619,16 @@ func _shopfront(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_hei
         var at:=center+tangent*((float(i)+0.5)*bay_width-width*0.5)+normal*0.025
         _rect("shop_glass",at,tangent,bay_width-0.10,glass_height)
         _rect("shop_frame",at+normal*0.02,tangent,bay_width-0.09,0.045)
+        # Opaque decorative display behind the painted glass facade.
+        # The real shop interior is still a separate gameplay location.
+        if absf((float(i)+.5)*bay_width-width*.5)>.65:
+            var shelf:=at+normal*.026-Vector3.UP*(glass_height*.27)
+            _rect("display_back",shelf,tangent,bay_width*.82,glass_height*.37)
+            _rect("shop_frame",shelf-Vector3.UP*(glass_height*.19)+normal*.008,tangent,bay_width*.85,.045)
+            for product in range(3):
+                var color_kind: String=["display_cream","display_ochre","display_green"][posmod(id_hash+i+product,3)]
+                var package:=shelf+tangent*(float(product)-1.0)*bay_width*.23+normal*.012
+                _rect(color_kind,package,tangent,bay_width*.15,glass_height*.23)
     var door_at:=center+normal*0.055
     _rect("shop_frame",door_at,tangent,0.95,glass_height)
     _rect("shop_glass",door_at+normal*0.02,tangent,0.79,glass_height-0.12)
@@ -618,6 +637,12 @@ func _shopfront(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_hei
     var awning_kind: String="awning_red" if posmod(id_hash,2)==0 else "awning_green"
     _box(awning_kind,awning_at,Vector3(width,0.10,1.04),tangent,normal)
     _box(awning_kind,awning_at+normal*0.50-Vector3.UP*0.10,Vector3(width,0.18,0.06),tangent,normal)
+    for stripe in range(ceili(width/.5)):
+        var start: float=-width*.5+float(stripe)*.5
+        var strip_width:=minf(.22,width*.5-start)
+        if strip_width<=0.0:continue
+        var offset:=start+strip_width*.5
+        _rect("display_cream",awning_at+tangent*offset+normal*.535-Vector3.UP*.10,tangent,strip_width,.15)
     windows_count+=bays
 
 # Only nearly rectangular houses receive a gable. Irregular footprints retain the
@@ -771,6 +796,12 @@ func bench(record: Dictionary) -> void:
         _box("iron",at+tangent*float(sign_value)*0.65+Vector3.UP*0.25,Vector3(0.09,0.50,0.45),tangent,normal)
     _box("bark",at+Vector3.UP*0.50,Vector3(1.65,0.09,0.49),tangent,normal)
     _box("bark",at+Vector3.UP*0.83+normal*0.22,Vector3(1.65,0.29,0.09),tangent,normal)
+    # A compact bench-end waste basket occupies the existing furniture envelope.
+    if posmod(str(record.get("id","")).hash(),3)==0:
+        var basket:=at+tangent*.65+Vector3.UP*.70
+        _box("litter_bin",basket,Vector3(.32,.38,.32),tangent,normal)
+        _box("iron",basket+Vector3.UP*.20,Vector3(.35,.035,.35),tangent,normal)
+        _rect("litter_slot",basket+normal*.163+Vector3.UP*.08,tangent,.22,.07)
 
 func _foliage(kind: String,at: Vector3,radius: Vector3) -> void:
     var rings:=6
@@ -871,6 +902,15 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
     mat.roughness=0.87
+    if kind=="litter_bin":mat.albedo_color=Color("#53645a")
+    if kind=="litter_slot":mat.albedo_color=Color("#252b28")
+    if kind=="planter_clay":mat.albedo_color=Color("#9a5d40")
+    if kind=="flower_red":mat.albedo_color=Color("#ad303b")
+    if kind=="flower_pink":mat.albedo_color=Color("#dc88ab")
+    if kind=="display_back":mat.albedo_color=Color("#776b55")
+    if kind=="display_cream":mat.albedo_color=Color("#ddd1ad")
+    if kind=="display_ochre":mat.albedo_color=Color("#b8904d")
+    if kind=="display_green":mat.albedo_color=Color("#71856a")
     if kind=="gutter":
         mat.albedo_color=Color("#817b70")
         mat.metallic=.55

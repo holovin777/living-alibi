@@ -84,6 +84,28 @@ func _initialize() -> void:
     shop.facade({"id":"shop","kind":"retail","height":6.4,"points":[[0,0],[12,0],[12,8],[0,8]]})
     if not shop.batches.has("shop_glass") or not (shop.batches.has("awning_red") or shop.batches.has("awning_green")):
         push_error("Storefront detail missing");quit(1);return
+    for kind in ["display_back","display_cream","display_ochre","display_green"]:
+        if shop.batches.get(kind,PackedVector3Array()).is_empty():
+            push_error("Missing shop display detail: "+kind);quit(1);return
+    var flowers=Architecture.new()
+    flowers.facade({"id":"flower-block","kind":"apartments","height":12.8,"points":[[700,700],[724,700],[724,724],[700,724]]})
+    if not flowers.batches.has("planter_clay") or not flowers.batches.has("flower_red") or not flowers.batches.has("flower_pink"):
+        push_error("Residential window boxes missing");quit(1);return
+    for v in flowers.batches["planter_clay"]:
+        if v.y<2.0:
+            push_error("Window box obstructs pavement");quit(1);return
+    var furniture=Architecture.new()
+    var bin_id: String=""
+    for i in range(12):
+        if posmod(str(i).hash(),3)==0:
+            bin_id=str(i)
+            break
+    furniture.bench({"id":bin_id,"point":[0,0]})
+    if furniture.batches.get("litter_bin",PackedVector3Array()).is_empty():
+        push_error("Bench-end basket missing");quit(1);return
+    for v in furniture.batches["litter_bin"]:
+        if absf(v.x)>.83 or absf(v.z)>.83:
+            push_error("Basket leaves bench footprint");quit(1);return
     var capped=Architecture.new()
     capped.windows_count=Architecture.MAX_WINDOWS
     capped.facade({"id":"1","kind":"apartments","height":9.6,"points":[[0,0],[12,0],[12,10],[0,10]]})
