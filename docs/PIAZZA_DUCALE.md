@@ -185,3 +185,7 @@ A recognizable, correctly georeferenced and traversable contemporary square, wit
 ### City material and lighting refinement
 
 The geographic renderer now uses shared procedural normal maps for plaster, masonry, paving, wood and roof tiles. Castle brick has its own staggered mortar texture. Residential window illumination is deterministic per window and fades at dusk; it does not imply a resident is home. Street lamp intensity transitions gradually. Asphalt has world-space repairs, aggregate and damp patches; wetness increases during rain and recedes gradually afterward. Wet patches vary material roughness, not actual water depth or screen-space reflections. The Compatibility renderer, map geometry and Java simulation remain unchanged. Actual visual quality and frame rate on the target GPU still need in-game verification.
+
+### Vegetation and facade detail
+
+Street trees now use tapered polygonal trunks, three branches and asymmetric clustered crowns with stable size and silhouette variation. Ordinary residential facades gain downpipes and selected modern upper-floor air-conditioning units. Details use the existing shared material batches, with a per-chunk accessory cap, and do not alter mapped footprints or server collision. They are artistic approximations rather than surveyed objects. Real rendering performance remains to be measured.
