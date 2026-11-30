@@ -64,6 +64,7 @@ if ! valid_map || [[ "$REFRESH" == true ]]; then
         exit 1
     fi
 fi
+python3 tools/geo_ducale.py "$MAP.json"
 if [[ "$SERVER_ONLY" != true ]]; then
 if ! bash "$ROOT/tools/install-realistic-vehicles.sh" --auto; then
     echo "Some realistic vehicle assets are unavailable; using bundled models where needed." >&2
