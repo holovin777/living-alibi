@@ -12,6 +12,9 @@ var roof_material: StandardMaterial3D
 var flat_roof_material: StandardMaterial3D
 const Textures=preload("res://scripts/TownVisuals.gd")
 var surface_textures: Dictionary={}
+var relief_textures: Dictionary={}
+var road_wetness:=0.0
+var weather_visual_msec: int=0
 const Architecture=preload("res://scripts/GeoArchitecture.gd")
 const Landscape=preload("res://scripts/GeoLandscape.gd")
 const Terrain=preload("res://scripts/GeoTerrain.gd")
@@ -369,10 +372,12 @@ func _ready() -> void:
     wall_material=_material(Color("#cbb49b"))
     roof_material=_material(Color("#b47a60"))
     flat_roof_material=_material(Color("#96938b"))
-    for kind in ["stucco","terracotta","paving","wood","grass"]:
+    for kind in ["stucco","terracotta","paving","wood","grass","brick"]:
         surface_textures[kind]=Textures.texture(kind)
-    Textures.surface(roof_material,surface_textures["terracotta"],0.48)
-    Textures.surface(flat_roof_material,surface_textures["stucco"],0.30)
+    for kind in ["stucco","terracotta","paving","wood","brick"]:
+        relief_textures[kind]=Textures.relief(surface_textures[kind],0.85 if kind=="stucco" else 1.45)
+    Textures.surface(roof_material,surface_textures["terracotta"],0.48,relief_textures["terracotta"],.65)
+    Textures.surface(flat_roof_material,surface_textures["stucco"],0.30,relief_textures["stucco"],.28)
     var asphalt:=ShaderMaterial.new()
     asphalt.shader=preload("res://shaders/GeoAsphalt.gdshader")
     road_material=asphalt
@@ -2988,10 +2993,15 @@ func _update_daylight() -> void:
     var weather_kind:=str(weather.get("sky","CLEAR"))
     var overcast:=weather_kind!="CLEAR"
     var wet:=weather_kind=="RAIN"
-    (road_material as ShaderMaterial).set_shader_parameter("wetness",1.0 if wet else 0.0)
+    var now:=Time.get_ticks_msec()
+    var elapsed:=0.0 if weather_visual_msec==0 else clampf(float(now-weather_visual_msec)/1000.0,0.0,2.0)
+    if weather_visual_msec==0:road_wetness=1.0 if wet else 0.0
+    weather_visual_msec=now
+    road_wetness=move_toward(road_wetness,1.0 if wet else 0.0,elapsed*(.085 if wet else .025))
+    (road_material as ShaderMaterial).set_shader_parameter("wetness",road_wetness)
     daylight.rotation_degrees=Vector3(-12.0-sun_amount*55.0,-35.0+(hour-12.0)*7.0,0)
-    daylight.light_energy=(0.08+sun_amount*0.90)*(0.58 if overcast else 1.0)
-    daylight.light_color=Color("#e6bd94").lerp(Color("#fff4e3"),sun_amount)
+    daylight.light_energy=(0.045+sun_amount*1.03)*(0.58 if overcast else 1.0)
+    daylight.light_color=Color("#d0def5").lerp(Color("#ffc68e"),smoothstep(0.0,.22,sun_amount)).lerp(Color("#fff4e3"),smoothstep(.20,.85,sun_amount))
     sky_environment.background_color=Color("#263447").lerp(Color("#9da8b0") if overcast else Color("#a7c7de"),sun_amount)
     var daylight_blend:=smoothstep(0.0,0.40,sun_amount)
     var horizon:=Color("#edc49a").lerp(Color("#d3e3ef"),smoothstep(0.0,0.75,sun_amount))
@@ -3005,7 +3015,7 @@ func _update_daylight() -> void:
     automatic_lights=sun_amount<=0.25 or wet
     for beam in headlamps:beam.visible=headlight_mode==1 or (headlight_mode==0 and automatic_lights)
     sky_environment.ambient_light_color=Color("#a1b1ce").lerp(Color.WHITE,sun_amount)
-    sky_environment.ambient_light_energy=0.32+sun_amount*0.34
+    sky_environment.ambient_light_energy=0.29+sun_amount*0.34
     if str(room.get("id",""))=="PRISON_YARD":
         daylight.light_energy*=0.64
         sky_environment.ambient_light_energy*=0.65
@@ -3015,6 +3025,9 @@ func _update_daylight() -> void:
     if detail_materials.has("shop_glass"):
         var shop_glass: StandardMaterial3D=detail_materials["shop_glass"]
         shop_glass.emission_energy_multiplier=0.42 if sun_amount<0.20 else 0.08
+    if detail_materials.has("glass_warm"):
+        var warm: StandardMaterial3D=detail_materials["glass_warm"]
+        warm.emission_energy_multiplier=1.1*(1.0-smoothstep(.03,.25,sun_amount))
     _local_lights(sun_amount<=0.20 and room.is_empty())
     var season:=str(weather.get("season","SPRING"))
     var foliage:=Color("#657e4c")
@@ -3185,7 +3198,9 @@ func _detail_material(kind: String) -> StandardMaterial3D:
     var mat:=Architecture.material(kind)
     var texture_kind:=Architecture.texture_kind(kind)
     if surface_textures.has(texture_kind):
-        Textures.surface(mat,surface_textures[texture_kind],0.55 if texture_kind=="paving" else 0.32)
+        var scale: float=.55 if texture_kind=="paving" else (.60 if texture_kind=="brick" else .32)
+        var strength: float=.25 if texture_kind=="stucco" else .55
+        Textures.surface(mat,surface_textures[texture_kind],scale,relief_textures.get(texture_kind),strength)
     return mat
 
 func _street_signs(node: Node3D,records: Array,buildings: Array) -> void:
