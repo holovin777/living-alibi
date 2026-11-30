@@ -1,5 +1,5 @@
 import unittest
-from geo_ducale import enrich
+from geo_ducale import enrich, castle_stair_candidates
 
 def fixture(motor=False):
     nodes={"a":[-8,2.6],"b":[8,2.6]}
@@ -29,6 +29,19 @@ class DucaleTest(unittest.TestCase):
             city=fixture()
             city["chunks"]["0,0"]["buildings"][0]["id"]=osm_id
             self.assertEqual(0,enrich(city))
+
+    def test_stair_candidates_keep_blocked_route_state(self):
+        city=fixture()
+        chunk=city["chunks"]["0,0"]
+        chunk["buildings"][0]["id"]="200362886"
+        chunk["roads"]=[{"id":"stairs","kind":"steps","a":[-8,2.6],"b":[8,2.6],"width":3},
+                        {"id":"far","kind":"steps","a":[100,100],"b":[110,100],"width":2}]
+        city["graph"]["edges"]=[{"a":"a","b":"b","walk":False}]
+        result=castle_stair_candidates(city)
+        self.assertEqual(["stairs"],[r["osm_id"] for r in result])
+        self.assertFalse(result[0]["segments"][0]["walk"])
+        city["graph"]["edges"][0]["walk"]=True
+        self.assertTrue(castle_stair_candidates(city)[0]["segments"][0]["walk"])
 
     def test_motor_lane_blocks_extension(self):
         city=fixture(True)

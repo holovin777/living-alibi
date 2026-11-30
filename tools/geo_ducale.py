@@ -12,7 +12,7 @@ from pathlib import Path
 from geo_passages import inside, intersects, cells, clean
 from collections import defaultdict
 
-VERSION = 3
+VERSION = 4
 DEPTH = 2.6
 HALF_COLUMN = 0.29
 
@@ -96,6 +96,33 @@ def enrich(city):
             runs+=1
     return runs
 
+def castle_stair_candidates(city):
+    """Report mapped stair ways close to the tower, not invented elevation.
+    Preserve the road endpoints and any route blocking from the imported graph.
+    This is diagnostic metadata only until ground and tower passage are reconciled.
+    """
+    buildings=[b for chunk in city["chunks"].values() for b in chunk["buildings"]]
+    tower=[p for b in buildings if str(b.get("id")).split("-passage-")[0]=="200362886" for p in b["points"]]
+    if not tower:
+        return []
+    graph=city["graph"]
+    nodes=graph["nodes"]
+    def key(a,b):
+        return tuple(sorted((tuple(a),tuple(b))))
+    walk={key(nodes[e["a"]],nodes[e["b"]]) for e in graph["edges"] if e.get("walk")}
+    records={}
+    for chunk in city["chunks"].values():
+        for road in chunk.get("roads",[]):
+            if road.get("kind")!="steps":
+                continue
+            a,b=road["a"],road["b"]
+            if min(distance_segment(p,a,b) for p in tower)>45:
+                continue
+            osm_id=str(road["id"])
+            segment=key(a,b)
+            records.setdefault(osm_id,{})[segment]={"a":a,"b":b,"walk":segment in walk,"width":road["width"]}
+    return [{"osm_id":osm_id,"segments":list(segments.values())} for osm_id,segments in sorted(records.items())]
+
 def main():
     source=Path(sys.argv[1])
     city=json.loads(source.read_text(encoding="utf-8"))
@@ -103,10 +130,11 @@ def main():
         return
     runs=enrich(city)
     city["ducale_portico_version"]=VERSION
+    city["ducale_stair_candidates"]=castle_stair_candidates(city)
     tmp=source.with_suffix(".ducale.tmp")
     tmp.write_text(json.dumps(city,separators=(",",":")),encoding="utf-8")
     tmp.replace(source)
-    print(f"Piazza Ducale: {runs} provisional open portico runs (mapped clearance checked).",flush=True)
+    print(f"Piazza Ducale: {runs} provisional open portico runs; {len(city['ducale_stair_candidates'])} mapped staircase candidate ways near Bramante.",flush=True)
 
 if __name__=="__main__":
     main()
