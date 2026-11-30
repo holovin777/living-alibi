@@ -852,9 +852,9 @@ final class RebirthLife {
         if(!linkedAdult(t,c)||c.place!=TownLife.Place.CAFE||!awakePresent(c)||atHome(c))return null;
         boolean open=CafeLife.open(t,day,minute)&&!EmploymentLife.sick(c,day);
         var orders=List.of(
-                new CafeOption("espresso","Espresso",1,5,open&&minute+5<=1260&&c.money>=1&&c.fatigue>0&&CafeLife.stock(t)>0),
-                new CafeOption("water","Bottled water",1,5,open&&minute+5<=1260&&c.money>=1&&c.thirst>0&&CafeLife.shelf(t,CafeLife.ACCOUNT,"water")>0),
-                new CafeOption("bread","Bread snack",3,5,open&&minute+5<=1260&&c.money>=3&&c.hunger>0&&CafeLife.shelf(t,CafeLife.ACCOUNT,"bread")>0));
+                new CafeOption("espresso","Espresso",CafePricingLife.price(t,"espresso"),5,open&&minute+5<=1260&&c.money>=CafePricingLife.price(t,"espresso")&&c.fatigue>0&&CafeLife.stock(t)>0),
+                new CafeOption("water","Bottled water",CafePricingLife.price(t,"water"),5,open&&minute+5<=1260&&c.money>=CafePricingLife.price(t,"water")&&c.thirst>0&&CafeLife.shelf(t,CafeLife.ACCOUNT,"water")>0),
+                new CafeOption("bread","Bread snack",CafePricingLife.price(t,"bread"),5,open&&minute+5<=1260&&c.money>=CafePricingLife.price(t,"bread")&&c.hunger>0&&CafeLife.shelf(t,CafeLife.ACCOUNT,"bread")>0));
         return new Cafe("Bar Centrale","07:00–21:00",open,orders,
                 open&&minute+20<=1260&&c.fatigue>0&&EducationLife.get(t,c,"last-cafe-rest")<day,
                 open&&minute+10<=1260?conversationPartners(t,day).stream().map(p->new Conversation(p.id,p.name)).toList():List.of());
@@ -884,6 +884,7 @@ final class RebirthLife {
             case "bread" -> {CafeLife.takeShelf(t,CafeLife.ACCOUNT,"bread");c.hunger=Math.max(0,c.hunger-35);}
             default -> throw new IllegalArgumentException("Unknown order.");
         }
+        CafePricingLife.sale(t,action);
         return new HomeAction(order.minutes(),"Enjoyed "+order.label()+" for EUR "+order.price()+".");
     }
     record Medical(int health,boolean ill,int sickUntilDay,boolean canVisit,boolean atClinic,boolean open,

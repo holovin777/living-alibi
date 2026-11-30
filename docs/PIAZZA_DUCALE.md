@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Daily cafe pricing: staffed worlds start at wholesale cost plus one game euro. Once daily at 06:30, low previous-day sales lower the price, while at least eight sales combined with low stock or payroll reserves can raise it. Prices move at most one euro per review and remain within cost+1 to cost+3. Legacy small worlds keep their original prices. Indoor, terrace and autonomous guest sales use the same prices and increment persistent sales counters. NPCs preserve ten euros of cash; cautious guests avoid higher margins. Terrace orders save their accepted price and collect against that quote even if the menu changes. Older pending orders keep the original fixed price. This is a provisional demand heuristic, not a market equilibrium; only Bar Centrale uses the review.
+
+
 Independent cafe shelves: water and bread are now stored by employer account in the existing persistent stock ledger. A paid wholesale transfer moves actual inventory out of the market into the cafe, credits the market and debits the cafe. Capacities are 48 water and 32 bread; startup purchases up to eight portions each and regular purchases at the existing replenishment times. Indoor orders, terrace orders and autonomous customers now consume the cafe shelf, not the market shelf. The generic per-account shelf API is tested with a second independent test account, but only Bar Centrale is registered as a playable cafe. Wholesale costs and menu prices are provisional; competition, independent ownership of multiple mapped cafes and separate coffee inventory still need implementation.
 
 

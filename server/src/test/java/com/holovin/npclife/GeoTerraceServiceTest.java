@@ -26,6 +26,9 @@ class GeoTerraceServiceTest {
         assertEquals(1,CafeLife.stock(t));assertEquals(before,t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0));
         assertEquals("table:-1",GeoTerraceService.reservedSeat(t.copy(),s));
         assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1"));
+        t.industryStocks.put(StaffingLife.ENABLED,1);
+        t.industryStocks.put(CafePricingLife.key(CafeLife.ACCOUNT,"espresso","price"),4);
+        assertEquals(4,CafePricingLife.price(t,"espresso"));
         s.minute+=GeoTerraceService.PREPARE;
         assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-collect","table:1"));
         GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1");

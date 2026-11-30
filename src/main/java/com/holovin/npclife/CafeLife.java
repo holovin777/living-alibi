@@ -97,11 +97,13 @@ final class CafeLife {
             .sorted(java.util.Comparator.comparingLong((TownLife.Citizen c)->Math.floorMod((long)c.personalSeed+s.day*7919L,65521L)).thenComparing(c->c.id)).toList();
         for(var c:guests){
             if(remaining==0)break;
-            String item;int price;
-            if(c.thirst>=35&&shelf(t,ACCOUNT,"water")>0){item="water";price=1;}
-            else if(c.hunger>=40&&c.money>=13&&shelf(t,ACCOUNT,"bread")>0){item="bread";price=3;}
-            else if(c.fatigue>=25&&stock(t)>0){item="espresso";price=1;}
+            String item;
+            if(c.thirst>=35&&shelf(t,ACCOUNT,"water")>0){item="water";}
+            else if(c.hunger>=40&&c.money>=13&&shelf(t,ACCOUNT,"bread")>0){item="bread";}
+            else if(c.fatigue>=25&&stock(t)>0){item="espresso";}
             else continue;
+            int price=CafePricingLife.price(t,item);
+            if(c.money-price<10||price>CafePricingLife.cost(item)+1+(c.carefulness<60?2:0))continue;
             int funds=Math.addExact(t.employerFunds.getOrDefault(ACCOUNT,0),price);
             if(item.equals("espresso")){consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
             else{
@@ -110,6 +112,7 @@ final class CafeLife {
                 else c.hunger=Math.max(0,c.hunger-35);
             }
             c.money-=price;t.employerFunds.put(ACCOUNT,funds);
+            CafePricingLife.sale(t,item);
             t.industryStocks.put("cafe:visit:"+c.id,s.day);
             remaining--;served++;
         }
@@ -119,6 +122,7 @@ final class CafeLife {
         ensure(t);
         if(BusinessSolvencyLife.suspended(t,ACCOUNT))return;
         ensureShelves(t);
+        CafePricingLife.review(t,s);
         if((s.minute==480||s.minute==720||s.minute==960)&&FoodSupplyLife.once(t,"cafe-import",s.day,s.minute)){
             restock(t,24);
             buyShelf(t,ACCOUNT,"water",16);

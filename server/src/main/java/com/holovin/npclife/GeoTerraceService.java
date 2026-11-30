@@ -21,6 +21,9 @@ final class GeoTerraceService {
         return offer.id().equals("espresso")?CafeLife.stock(t)>0:CafeLife.shelf(t,CafeLife.ACCOUNT,offer.id())>0;
     }
     private static final String PREFIX="terrace:pending:";
+    private static final String QUOTE="terrace:quote:";
+    static String quoteKey(TownLife.Town t){return QUOTE+t.player.incarnation;}
+    static int quoted(TownLife.Town t,Offer o){return t.industryStocks.getOrDefault(quoteKey(t),o.price());}
     static final int PREPARE=3, HOLD=15, RETURN=3;
     private static final String CLEANUP="terrace:cleanup:";
     record Cleanup(String seat,int start){}
@@ -58,15 +61,15 @@ final class GeoTerraceService {
             if(!seat.equals(order.seat()))return List.of();
             var o=MENU.stream().filter(x->x.id().equals(order.item())).findFirst().orElseThrow();
             var result=new ArrayList<GeoProjection.Choice>();
-            if(now(s)>=order.ready()&&eligible(t,s)&&GeoLocalActions.money(t)>=o.price()&&stocked(t,o))
-                result.add(new GeoProjection.Choice("local-terrace-collect","Ricevi e paga "+o.label()+" · €"+o.price()));
+            if(now(s)>=order.ready()&&eligible(t,s)&&GeoLocalActions.money(t)>=quoted(t,o)&&stocked(t,o))
+                result.add(new GeoProjection.Choice("local-terrace-collect","Ricevi e paga "+o.label()+" · €"+quoted(t,o)));
             String status=now(s)<order.ready()?"Preparazione: "+(order.ready()-now(s))+" min":"Ordine in attesa";
             result.add(new GeoProjection.Choice("local-terrace-cancel",status+" · Annulla ordine"));
             return List.copyOf(result);
         }
         if(!eligible(t,s))return List.of();
-        return MENU.stream().filter(o->GeoLocalActions.money(t)>=o.price()&&stocked(t,o))
-            .map(o->new GeoProjection.Choice("local-terrace-"+o.id(),"Ordina "+o.label()+" · €"+o.price())).toList();
+        return MENU.stream().filter(o->GeoLocalActions.money(t)>=CafePricingLife.price(t,o.id())&&stocked(t,o))
+            .map(o->new GeoProjection.Choice("local-terrace-"+o.id(),"Ordina "+o.label()+" · €"+CafePricingLife.price(t,o.id()))).toList();
     }
     static String perform(TownLife.Town t,WorldState s,String id,String seat){
         if(choices(t,s,seat).stream().noneMatch(o->o.id().equals(id)))
@@ -74,6 +77,7 @@ final class GeoTerraceService {
         var order=pending(t,s);
         if(id.equals("local-terrace-cancel")){
             t.industryStocks.remove(order.key());
+            t.industryStocks.remove(quoteKey(t));
             return "Ordine annullato. Nessun addebito.";
         }
         if(!id.equals("local-terrace-collect")){
@@ -81,10 +85,13 @@ final class GeoTerraceService {
             // No debit or inventory consumption until collection. Revalidate both then.
             t.industryStocks.keySet().removeIf(k->k.startsWith(PREFIX));
             t.industryStocks.put(prefix(t)+seat+":"+o.id(),Math.addExact(now(s),PREPARE));
+            t.industryStocks.keySet().removeIf(k->k.startsWith(QUOTE));
+            t.industryStocks.put(quoteKey(t),CafePricingLife.price(t,o.id()));
             return "Ordine ricevuto: "+o.label()+". Preparazione: "+PREPARE+" min. Premi F per ritirare.";
         }
         var o=MENU.stream().filter(x->x.id().equals(order.item())).findFirst().orElseThrow();
-        int cash=Math.addExact(t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0),o.price());
+        int price=quoted(t,o);
+        int cash=Math.addExact(t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0),price);
         var c=RebirthLife.child(t);
         boolean linked=RebirthLife.linkedAdult(t,c);
         if(o.id().equals("espresso")){
@@ -98,11 +105,13 @@ final class GeoTerraceService {
                 if(linked)c.hunger=Math.max(0,c.hunger-35);else t.player.hunger=Math.max(0,t.player.hunger-35);
             }
         }
-        if(linked){c.money-=o.price();RebirthLife.synchronize(t);}else t.player.money-=o.price();
+        if(linked){c.money-=price;RebirthLife.synchronize(t);}else t.player.money-=price;
         t.employerFunds.put(CafeLife.ACCOUNT,cash);
+        CafePricingLife.sale(t,o.id());
         t.industryStocks.remove(order.key());
+        t.industryStocks.remove(quoteKey(t));
         t.industryStocks.keySet().removeIf(k->k.startsWith(CLEANUP));
         t.industryStocks.put(CLEANUP+t.player.incarnation+":"+order.seat(),now(s));
-        return "Servito e pagato: "+o.label()+" · €"+o.price()+".";
+        return "Servito e pagato: "+o.label()+" · €"+price+".";
     }
 }
