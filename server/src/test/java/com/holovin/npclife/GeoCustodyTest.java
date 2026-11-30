@@ -3,6 +3,25 @@ import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoCustodyTest {
+    @Test void fastForwardBatchesRespectBothCustodyStages(){
+        var s=new WorldState();s.day=2;s.minute=600;var t=TownLife.create(s);
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.fastForwardMinutes(t,s));
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        assertTrue(GeoCustody.choices(t,s).stream().anyMatch(a->a.id().equals("custody-fast-forward")));
+        assertEquals(60,GeoCustody.fastForwardMinutes(t,s));
+        s.minute=650;
+        assertEquals(10,GeoCustody.fastForwardMinutes(t,s));
+        s.minute=660;JusticeLife.tick(t,s,new ArrayList<>(),new ArrayList<>());
+        assertEquals("PRISON",JusticeLife.view(t,s).status());
+        assertEquals(60,GeoCustody.fastForwardMinutes(t,s));
+        s.day=3;s.minute=655;
+        assertEquals(5,GeoCustody.fastForwardMinutes(t,s));
+        s.minute=660;JusticeLife.tick(t,s,new ArrayList<>(),new ArrayList<>());
+        assertEquals("RELEASED",JusticeLife.view(t,s).status());
+        assertFalse(JusticeLife.confined(t));
+        assertTrue(GeoCustody.choices(t,s).isEmpty());
+        assertThrows(IllegalArgumentException.class,()->GeoCustody.fastForwardMinutes(t,s));
+    }
     @Test void linkedNeedsAndCooldownsPersistWithoutChargingMoney(){
         var s=new WorldState();s.day=2;s.minute=600;
         var t=TownLife.create(s);var c=PopulationGenerator.add(t,1).getFirst();
