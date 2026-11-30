@@ -30,6 +30,20 @@ func _check(traffic,graph: Dictionary) -> void:
     if cabin.speed_display.text!="32 km/h" or cabin.steering.rotation.z>=0.0:
         cabin.queue_free();push_error("Cabin instruments failed");quit(1);return
     cabin.queue_free()
+    var preview=preload("res://scripts/VigevanoPreview.gd")
+    # Simulate successive server positions 3 m apart and a stalled response.
+    # Presentation must never overshoot a confirmed endpoint.
+    var shown:=Vector3.ZERO
+    for target_x in [3.0,6.0,9.0]:
+        var start:=shown
+        for fraction in [0.0,.25,.5,.75,1.0,1.8]:
+            var next: Vector3=preview.drive_interpolated_position(start,Vector3(target_x,0,0),fraction)
+            if next.x<shown.x or next.x>target_x:
+                push_error("Authoritative vehicle interpolation overshot or moved backward");quit(1);return
+            shown=next
+    var reversed: Vector3=preview.drive_interpolated_position(shown,Vector3(8,0,0),2.0)
+    if reversed.x!=8.0:
+        push_error("Authoritative reversing must remain possible");quit(1);return
     traffic.configure(graph)
     var citizen: Node3D=traffic._person({"skin":3,"hair":2,"eye":1},"citizen-test")
     for limb in ["LegL/Knee","LegR/Knee","ArmL/Elbow","ArmR/Elbow","Hair","Mouth"]:
