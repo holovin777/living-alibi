@@ -742,6 +742,7 @@ final class TownLife {
         ConvictionLife.tick(town,marco);
         FuneralLife.tick(town,marco);
         HomeMarketLife.tick(town,marco.day,marco.minute);
+        NpcHomeParkingLife.tick(town,marco);
         EnterpriseGovernanceLife.tick(town,marco);
         TradeCreditLife.tick(town,marco);
         BusinessSolvencyLife.tick(town,marco);

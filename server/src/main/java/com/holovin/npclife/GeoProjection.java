@@ -870,11 +870,26 @@ final class GeoProjection {
     List<CivilianCar> parkedResidents(TownLife.Town t,Point player){
         var result=new ArrayList<CivilianCar>();
         var grouped=new EnumMap<TownLife.Place,List<TownLife.Citizen>>(TownLife.Place.class);
+        var reserved=new EnumMap<TownLife.Place,BitSet>(TownLife.Place.class);
+        for(var c:t.people.values()){
+            int slot=NpcHomeParkingLife.slot(t,c);
+            if(slot>=0)reserved.computeIfAbsent(c.home,k->new BitSet()).set(slot);
+        }
         for(var c:t.people.values()){
             if(c==RebirthLife.child(t)||!NpcTransportLife.owns(t,c)||NpcTransportLife.mode(t,c)==NpcTransportLife.CAR||VehicleTheftLife.missing(t,c))continue;
             var district=NpcTransportLife.parked(t,c);
             if(district==null)continue;
             var exact=NpcTransportLife.parkingPose(t,c);
+            if(NpcHomeParkingLife.atHomeParking(t,c)){
+                var garage=NpcHomeParkingLife.garage(t,c);
+                if(garage!=null&&garagePlot(garage.id(),garage.district())!=null)continue; // inside a closed private garage
+                int slot=NpcHomeParkingLife.slot(t,c);
+                if(slot>=0&&slot<parkingBays(district).size()){
+                    var pose=parkingBays(district).get(slot);
+                    if(player.distance(new Point(pose.x(),pose.z()))<=110)result.add(parkedResident(c,district,pose));
+                    continue;
+                }
+            }
             if(exact!=null){
                 if(player.distance(new Point(exact.x(),exact.z()))<=110)result.add(parkedResident(c,district,exact));
             }else if(point(district)!=null&&point(district).distance(player)<200)grouped.computeIfAbsent(district,k->new ArrayList<>()).add(c);
@@ -882,10 +897,13 @@ final class GeoProjection {
         for(var entry:grouped.entrySet()){
             var owners=entry.getValue();owners.sort(Comparator.comparingInt(c->c.generationIndex));
             var bays=parkingBays(entry.getKey());
-            for(int i=0;i<Math.min(owners.size(),bays.size());i++){
+            int next=0;
+            var occupied=reserved.getOrDefault(entry.getKey(),new BitSet());
+            for(int i=0;i<bays.size()&&next<owners.size();i++){
+                if(occupied.get(i))continue;
                 var pose=bays.get(i);var at=new Point(pose.x(),pose.z());
                 if(at.distance(player)>110||result.stream().anyMatch(v->at.distance(new Point(v.x(),v.z()))<4.5))continue;
-                result.add(parkedResident(owners.get(i),entry.getKey(),pose));
+                result.add(parkedResident(owners.get(next++),entry.getKey(),pose));
             }
         }
         result.sort(Comparator.comparingDouble(v->player.distance(new Point(v.x(),v.z()))));
@@ -916,7 +934,16 @@ final class GeoProjection {
     }
     private final Map<String,Optional<Point>> garagePlots=new HashMap<>();
     Point garagePlot(String property,TownLife.Place district){
-        return garagePlots.computeIfAbsent(property+":"+district.name(),key->{
+        // Resolve all finite properties in a fixed order, independent of the viewer.
+        if(garagePlots.isEmpty()){
+            reserveGarage("visitor",HousingLife.HOUSE_DISTRICT);
+            for(var listing:HomeMarketLife.LISTINGS)reserveGarage(listing.id(),listing.district());
+        }
+        String id=property.startsWith("visitor:")?"visitor":property;
+        return garagePlots.getOrDefault(id+":"+district.name(),Optional.empty()).orElse(null);
+    }
+    private void reserveGarage(String property,TownLife.Place district){
+        garagePlots.computeIfAbsent(property+":"+district.name(),key->{
             Point home=point(district);
             for(int radius:new int[]{22,26,30,36,42,48})for(int step=0;step<24;step++){
                 double angle=step*Math.PI/12;
@@ -932,10 +959,10 @@ final class GeoProjection {
                         double f=len==0?0:Math.max(0,Math.min(1,((at.x-road.a.x)*x+(at.z-road.a.z)*z)/len));
                         if(at.distance(road.a.lerp(road.b,f))<10)roadClear=false;
                     }
-                if(roadClear)return Optional.of(at);
+                if(roadClear&&garagePlots.values().stream().flatMap(Optional::stream).noneMatch(other->other.distance(at)<14))return Optional.of(at);
             }
             return Optional.empty();
-        }).orElse(null);
+        });
     }
     boolean carNear(TownLife.Town t,Point player){
         var p=t.player;

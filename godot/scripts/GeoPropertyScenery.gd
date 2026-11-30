@@ -169,6 +169,32 @@ func sync(data: Dictionary) -> void:
         else:_site(root,record)
     _sync_commercial(data.get("commercial",[]))
     _sync_garage(data.get("garage"))
+    _sync_resident_garages(data.get("residentGarages",[]))
+
+func _sync_resident_garages(records: Array) -> void:
+    var wanted: Dictionary={}
+    for record in records:
+        var id: String="resident-garage:"+str(record.get("id",""))
+        wanted[id]=true
+        var signature:=hash([record.get("x"),record.get("z")])
+        if signatures.get(id)==signature and models.has(id):continue
+        _remove(id)
+        var root:=Node3D.new()
+        root.position=Vector3(float(record.get("x",0)),.06,float(record.get("z",0)))
+        add_child(root)
+        models[id]=root
+        signatures[id]=signature
+        var walls:=Color("#c6baa5")
+        _box(root,Vector3(0,.01,0),Vector3(4.6,.12,7.0),Color("#777d7c"),true)
+        _box(root,Vector3(0,1.4,-3.45),Vector3(4.6,2.8,.22),walls,true)
+        for x in [-2.2,2.2]:_box(root,Vector3(x,1.4,0),Vector3(.22,2.8,7.0),walls,true)
+        _box(root,Vector3(0,2.9,0),Vector3(4.9,.25,7.3),Color("#545d60"),true)
+        _box(root,Vector3(0,1.4,3.43),Vector3(4.6,2.8,.2),walls,true)
+        _box(root,Vector3(0,1.24,3.56),Vector3(3.45,2.45,.13),Color("#697981"))
+        for index in range(9):_box(root,Vector3(0,.18+index*.255,3.65),Vector3(3.38,.022,.035),Color("#a1a9ab"))
+        _sign(root,Vector3(-2.75,0,3.55),"PRIVATO")
+    for id in models.keys():
+        if str(id).begins_with("resident-garage:") and not wanted.has(id):_remove(id)
 
 func _sync_garage(record: Variant) -> void:
     if not record is Dictionary:

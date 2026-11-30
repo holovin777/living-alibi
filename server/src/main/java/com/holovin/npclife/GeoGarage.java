@@ -40,9 +40,28 @@ final class GeoGarage {
         var pose=VehicleParkingLife.view(t);
         return pose!=null&&GeoDrive.overlaps(new GeoProjection.Point(pose.x(),pose.z()),pose.heading(),2.04,.96,gate(center));
     }
+    record ResidentSite(String id,double x,double z,boolean parked){}
+    static List<ResidentSite> residentSites(TownLife.Town t,GeoProjection map,GeoProjection.Point at){
+        var result=new ArrayList<ResidentSite>();
+        for(var l:HomeMarketLife.LISTINGS){
+            if(l.id().equals(HomeGarageLife.property(t))||t.industryStocks.getOrDefault(NpcHomeParkingLife.garageKey(l),0)<=0)continue;
+            var center=map.garagePlot(l.id(),l.district());
+            if(center==null||center.distance(at)>80)continue;
+            var owner=DemographyLife.byIndex(t,HomeMarketLife.owner(t,l));
+            boolean parked=owner!=null&&NpcHomeParkingLife.garage(t,owner)==l&&NpcHomeParkingLife.atHomeParking(t,owner);
+            result.add(new ResidentSite(l.id(),center.x(),center.z(),parked));
+        }
+        return List.copyOf(result);
+    }
     static List<GeoDrive.Obstacle> obstacles(TownLife.Town t,GeoProjection map,GeoProjection.Point at){
+        var result=new ArrayList<GeoDrive.Obstacle>();
         var center=center(t,map);
-        return center==null||at.distance(center)>30?List.of():obstacles(center,open(t),HomeGarageLife.tool(t,"jack"));
+        if(center!=null&&at.distance(center)<=30)result.addAll(obstacles(center,open(t),HomeGarageLife.tool(t,"jack")));
+        for(var site:residentSites(t,map,at)){
+            var point=new GeoProjection.Point(site.x(),site.z());
+            if(at.distance(point)<=30)result.addAll(obstacles(point,false,false));
+        }
+        return List.copyOf(result);
     }
     static GeoProjection.Point center(TownLife.Town t,GeoProjection map){
         if(!HomeGarageLife.installed(t))return null;
