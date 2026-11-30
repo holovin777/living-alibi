@@ -11,6 +11,10 @@ var missing_site:=false
 var missing_yard:=false
 var commercial_anchors: Dictionary={}
 var commercial_signature:=0
+var garage_gate: Node3D
+var garage_gate_shape: CollisionShape3D
+var garage_target_open:=false
+var garage_gate_progress:=0.0
 
 func configure(map: Dictionary) -> void:
     city=map
@@ -135,6 +139,9 @@ func _remove(id: String) -> void:
         models.erase(id)
     signatures.erase(id)
     if id=="yard":hens.clear()
+    if id=="garage":
+        garage_gate=null
+        garage_gate_shape=null
 
 func sync(data: Dictionary) -> void:
     missing_yard=false
@@ -167,7 +174,8 @@ func _sync_garage(record: Variant) -> void:
     if not record is Dictionary:
         _remove("garage")
         return
-    var signature:=hash(record)
+    garage_target_open=bool(record.get("open",false))
+    var signature:=hash([record.get("x"),record.get("z"),record.get("tools"),record.get("jack")])
     if signatures.get("garage")==signature and models.has("garage"):return
     _remove("garage")
     var root:=Node3D.new()
@@ -183,11 +191,22 @@ func _sync_garage(record: Variant) -> void:
     _box(root,Vector3(0,2.90,0),Vector3(4.9,.25,7.3),Color("#545d60"),true)
     for x in [-1.97,1.97]:_box(root,Vector3(x,1.4,3.43),Vector3(.48,2.8,.2),walls,true)
     _box(root,Vector3(0,2.65,3.43),Vector3(3.50,.3,.2),metal,true)
-    var opened: bool=bool(record.get("open",false))
-    var gate_y: float=2.57 if opened else 1.24
-    _box(root,Vector3(0,gate_y,3.43),Vector3(3.45,.22 if opened else 2.45,.13),metal,not opened)
-    if not opened:
-        for index in range(9):_box(root,Vector3(0,.18+index*.255,3.51),Vector3(3.38,.022,.035),Color("#a1a9ab"))
+    garage_gate=Node3D.new()
+    garage_gate.position=Vector3(0,2.46,3.43)
+    root.add_child(garage_gate)
+    _box(garage_gate,Vector3(0,-1.225,0),Vector3(3.45,2.45,.13),metal)
+    for index in range(9):_box(garage_gate,Vector3(0,-2.28+index*.255,.08),Vector3(3.38,.022,.035),Color("#a1a9ab"))
+    var gate_body:=StaticBody3D.new()
+    gate_body.position=Vector3(0,1.24,3.43)
+    garage_gate_shape=CollisionShape3D.new()
+    var gate_bounds:=BoxShape3D.new()
+    gate_bounds.size=Vector3(3.45,2.45,.13)
+    garage_gate_shape.shape=gate_bounds
+    gate_body.add_child(garage_gate_shape)
+    root.add_child(gate_body)
+    garage_gate_progress=1.0 if garage_target_open else 0.0
+    garage_gate.scale.y=lerpf(1.0,.085,garage_gate_progress)
+    garage_gate_shape.disabled=garage_target_open
     _box(root,Vector3(-1.45,.52,-2.75),Vector3(1.15,1.04,.74),Color("#4f5c64"),true)
     _box(root,Vector3(-1.45,1.07,-2.75),Vector3(1.25,.12,.82),Color("#a29a8c"),true)
     _box(root,Vector3(1.55,.93,-2.78),Vector3(.90,1.86,.68),Color("#8d3e37"),true)
@@ -199,7 +218,7 @@ func _sync_garage(record: Variant) -> void:
     light.light_energy=1.5
     light.omni_range=7
     root.add_child(light)
-    _sign(root,Vector3(-2.75,0,3.55),"GARAGE · "+("APERTO" if opened else "CHIUSO"))
+    _sign(root,Vector3(-2.75,0,3.55),"GARAGE")
 
 func _yard(root: Node3D,record: Dictionary) -> void:
     var garden: Dictionary=record["garden"]
@@ -283,6 +302,11 @@ func _site(root: Node3D,record: Dictionary) -> void:
 
 func animate(delta: float) -> void:
     elapsed+=delta
+    if is_instance_valid(garage_gate) and is_instance_valid(garage_gate_shape):
+        garage_gate_progress=move_toward(garage_gate_progress,1.0 if garage_target_open else 0.0,delta*1.6)
+        garage_gate.scale.y=lerpf(1.0,.085,smoothstep(0.0,1.0,garage_gate_progress))
+        var passable: bool=garage_target_open and garage_gate_progress>=.999
+        if garage_gate_shape.disabled!=passable:garage_gate_shape.set_deferred("disabled",passable)
     for i in range(hens.size()):
         var bird:=hens[i]
         var angle:=elapsed*0.65+i*TAU/3.0

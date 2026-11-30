@@ -79,6 +79,9 @@ final class GeoDrive {
         return arcadeStep(space,command,turn,elapsed,limit,List.of());
     }
     Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit,List<Obstacle> obstacles){
+        return arcadeStep(space,command,turn,elapsed,limit,obstacles,List.of());
+    }
+    Motion arcadeStep(GeoFreeSpace space,String command,int turn,double elapsed,double limit,List<Obstacle> obstacles,List<Obstacle> staticObstacles){
         buildingImpact=false;vehicleImpact=false;waitingForSignal=false;impactSpeed=0;
         // Ordinary server stalls must not repeatedly reset momentum. A truly
         // abandoned input still stops the vehicle; never integrate the full delay.
@@ -117,6 +120,13 @@ final class GeoDrive {
             var at=new GeoProjection.Point(freePosition.x()-Math.sin(mid)*longitudinal+Math.cos(mid)*side,freePosition.z()-Math.cos(mid)*longitudinal-Math.sin(mid)*side);
             if(distance>1e-8){
                 buildingImpact=!space.vehicleClear(at,yaw,halfLength(),halfWidth());
+                if(!buildingImpact)for(var obstacle:staticObstacles){
+                    if(overlaps(at,yaw,halfLength(),halfWidth(),obstacle)
+                        &&(!overlaps(freePosition,freeHeading,halfLength(),halfWidth(),obstacle)
+                        ||at.distance(obstacle.at)<=freePosition.distance(obstacle.at))){
+                        buildingImpact=true;break;
+                    }
+                }
                 for(var obstacle:obstacles){
                     if(at.distance(obstacle.at)>halfLength()+obstacle.halfLength+2)continue;
                     if(overlaps(at,yaw,halfLength(),halfWidth(),obstacle)

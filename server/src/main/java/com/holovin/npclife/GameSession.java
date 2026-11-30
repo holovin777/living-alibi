@@ -944,19 +944,22 @@ public final class GameSession implements AutoCloseable {
                     throw new IllegalArgumentException("The selected parked car is no longer nearby / L’auto parcheggiata selezionata non è più vicina.");
                 parkedAt=new GeoProjection.Point(civilian.x(),civilian.z());parkedHeading=civilian.heading();
             }else{
-                if(GeoGarage.parked(town,GeoGarage.center(town,map)))throw new IllegalArgumentException("Move your car out of the garage first.");
+                if(GeoGarage.parked(town,GeoGarage.center(town,map))&&!GeoGarage.open(town))throw new IllegalArgumentException("Open the garage first / Apri il garage.");
                 if(!map.carNear(town,point))throw new IllegalArgumentException("Approach your own parked car.");
                 var exact=VehicleParkingLife.view(town);
                 if(exact!=null){parkedAt=new GeoProjection.Point(exact.x(),exact.z());parkedHeading=exact.heading();}
                 else {var at=map.point(p.carPlace);parkedAt=new GeoProjection.Point(at.x()+2.5,at.z());}
             }
-            String node=map.motorNode(point);
-            if(node==null||map.motorNodes.get(node).distance(point)>30)throw new IllegalArgumentException("No motor road nearby.");
+            var garageCenter=GeoGarage.center(town,map);
+            boolean insideGarage=!stolen&&lightKind.isEmpty()&&GeoGarage.parked(town,garageCenter)&&GeoGarage.open(town);
+            var roadApproach=insideGarage?GeoGarage.entrance(garageCenter):point;
+            String node=map.motorNode(roadApproach);
+            if(node==null||map.motorNodes.get(node).distance(roadApproach)>30)throw new IllegalArgumentException("No motor road nearby.");
             var candidate=new GeoDrive(stolen,bus,truck,lightKind,node);
             candidate.to=map.motorEdges.get(node).get(0);
             double yaw=parkedHeading!=null?parkedHeading:candidate.heading(map);
             var spawn=map.freeSpace.spawn(parkedAt,yaw,candidate.halfLength(),candidate.halfWidth());
-            if(spawn==null)throw new IllegalArgumentException("Not enough room for the vehicle here.");
+            if(spawn==null||GeoGarage.obstacles(town,map,spawn).stream().anyMatch(o->GeoDrive.overlaps(spawn,yaw,candidate.halfLength(),candidate.halfWidth(),o)))throw new IllegalArgumentException("Not enough room for the vehicle here.");
             candidate.enableFree(spawn,yaw);
             if(stolen){
                 var copy=town.copy();var linked=openGeoMotor(copy,state.day);var clock=state.copy();var truth=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
@@ -1064,7 +1067,7 @@ public final class GameSession implements AutoCloseable {
         double budget,traveled;
         double impactVelocity=Math.abs(geoDrive.speed)*3.6;
         if(next.freePosition!=null){
-            var motion=next.arcadeStep(map.freeSpace,command,turn,elapsed,next.targetLimit(map)/3.6,now-driveObstaclesAt<1_600_000_000L?driveObstacles:List.of());
+            var motion=next.arcadeStep(map.freeSpace,command,turn,elapsed,next.targetLimit(map)/3.6,now-driveObstaclesAt<1_600_000_000L?driveObstacles:List.of(),GeoGarage.obstacles(town,map,next.position(map)));
             budget=motion.requested();traveled=motion.traveled();
             impactVelocity=Math.max(impactVelocity,next.impactSpeed);
         }else{
