@@ -53,7 +53,7 @@ final class GeoLocalActions {
         var self=RebirthLife.child(t);
         int health=RebirthLife.linkedAdult(t,self)?self.health:t.player.health;
         if(!JusticeLife.confined(t)&&!home&&close&&VenueLife.isVenue(room)&&!(room==TownLife.Place.SUPERMARKET&&RebirthLife.linkedAdult(t,self))){
-            for(var offer:VenueLife.offers(room))if(VenueLife.available(t,s,room,offer,money(t),health))
+            for(var offer:VenueLife.offers(t,room))if(VenueLife.available(t,s,room,offer,money(t),health))
                 result.add(new GeoProjection.Choice("local-venue-"+offer.id(),offer.label()+" · €"+offer.price()+" · "+offer.minutes()+" min"));
         }
         boolean prison=prison(t,s),salon=!JusticeLife.confined(t)&&salon(room,home,close)&&s.minute>=540&&s.minute<1080;
@@ -74,9 +74,10 @@ final class GeoLocalActions {
         var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
         if(id.startsWith("local-grocery-"))return GeoGroceryBag.perform(t,s,id,room,home,close);
         if(id.startsWith("local-venue-")){
-            var o=VenueLife.offers(room).stream().filter(v->id.equals("local-venue-"+v.id())).findFirst().orElseThrow();
+            var o=VenueLife.offers(t,room).stream().filter(v->id.equals("local-venue-"+v.id())).findFirst().orElseThrow();
             if(linked)c.money-=o.price();else t.player.money-=o.price();
             t.employerFunds.merge(VenueLife.account(room),o.price(),Math::addExact);
+            DiningManagementLife.sale(t,room,o.price());
             if(!o.stock().isEmpty()){
                 t.retailStock.merge(o.stock(),-1,Integer::sum);
                 if(room==TownLife.Place.SUPERMARKET&&linked&&(o.id().equals("bread")||o.id().equals("water"))){

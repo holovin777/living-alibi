@@ -760,6 +760,7 @@ final class TownLife {
         MunicipalBusFleetLife.tick(town,marco);
         RegionalRailLife.tick(town,marco);
         PopulationLife.tick(town,marco,truth,observations);
+        DiningManagementLife.tick(town,marco);
         PsychologyLife.tick(town,marco);
         SubstanceLife.tick(town,marco);
         ClinicalLife.tick(town,marco);

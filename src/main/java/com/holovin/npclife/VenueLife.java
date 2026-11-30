@@ -108,6 +108,9 @@ final class VenueLife {
             default->List.of();
         };
     }
+    static List<Offer> offers(TownLife.Town t,TownLife.Place p){
+        return offers(p).stream().map(o->new Offer(o.id(),o.label(),DiningManagementLife.price(t,p,o),o.minutes(),o.stock(),o.relief())).toList();
+    }
     static String guestKey(TownLife.Town t){var c=RebirthLife.child(t);return "hotel:guest:"+(RebirthLife.linkedAdult(t,c)?c.id:"visitor-"+t.player.incarnation);}
     static boolean available(TownLife.Town t,WorldState s,TownLife.Place p,Offer o,int money,int health){
         return open(p,s.minute)&&s.minute+o.minutes<=closes(p)&&money>=o.price&&onDuty(t,s,p)
@@ -121,12 +124,13 @@ final class VenueLife {
         if(t.industryStocks.getOrDefault(key,0)==s.day||c.money<15)return;
         if(!Set.of(PIZZERIA,GELATERIA,RESTAURANT,SUPERMARKET).contains(c.place)||c.hunger<35&&c.thirst<35)return;
         boolean served=false;
-        for(var o:offers(c.place)){
+        for(var o:offers(t,c.place)){
             if(!available(t,s,c.place,o,c.money-10,c.health))continue;
             if(o.stock.equals("water")&&c.thirst<35||!o.stock.equals("water")&&c.hunger<35)continue;
             t.retailStock.merge(o.stock,-1,Integer::sum);
             c.money-=o.price;t.employerFunds.merge(account(c.place),o.price,Math::addExact);
             if(o.stock.equals("water"))c.thirst=Math.max(0,c.thirst-o.relief);else c.hunger=Math.max(0,c.hunger-o.relief);
+            DiningManagementLife.sale(t,c.place,o.price());
             t.industryStocks.put(key,s.day);served=true;break;
         }
         if(c.hunger>=35||served)DiningChoiceLife.feedback(t,s,c,c.place,served);
