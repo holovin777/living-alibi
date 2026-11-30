@@ -88,7 +88,6 @@ final class CafeLife {
     static int customers(TownLife.Town t,WorldState s){
         if(s.minute%15!=0||s.minute<OPEN||s.minute>=CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE)||BusinessSolvencyLife.suspended(t,ACCOUNT))return 0;
         long duty=onDuty(t,s);
-        if(duty==0)return 0;
         int remaining=(int)Math.min(16,duty*4),served=0;
         var guests=t.people.values().stream().filter(c->c.alive&&c.age>=18&&c.place==TownLife.Place.CAFE
             &&c.travelRemaining==0&&"FREE_TIME".equals(c.activity)&&!RebirthLife.linkedAdult(t,c)
@@ -96,14 +95,29 @@ final class CafeLife {
             &&t.industryStocks.getOrDefault("cafe:visit:"+c.id,0)!=s.day)
             .sorted(java.util.Comparator.comparingLong((TownLife.Citizen c)->Math.floorMod((long)c.personalSeed+s.day*7919L,65521L)).thenComparing(c->c.id)).toList();
         for(var c:guests){
-            if(remaining==0)break;
             String item;
-            if(c.thirst>=35&&shelf(t,ACCOUNT,"water")>0){item="water";}
-            else if(c.hunger>=40&&c.money>=13&&shelf(t,ACCOUNT,"bread")>0){item="bread";}
-            else if(c.fatigue>=25&&stock(t)>0){item="espresso";}
+            if(c.thirst>=35)item="water";
+            else if(c.hunger>=40)item="bread";
+            else if(c.fatigue>=25)item="espresso";
             else continue;
+            if(duty==0){
+                CafeReputationLife.feedback(t,c,s.day,20,false);
+                continue;
+            }
+            if(remaining==0){
+                CafeReputationLife.feedback(t,c,s.day,40,false);
+                continue;
+            }
+            if(item.equals("espresso")?stock(t)<=0:shelf(t,ACCOUNT,item)<=0){
+                CafeReputationLife.feedback(t,c,s.day,30,false);
+                continue;
+            }
             int price=CafePricingLife.price(t,item);
-            if(c.money-price<10||price>CafePricingLife.cost(item)+1+(c.carefulness<60?2:0))continue;
+            if(c.money-price<10)continue;
+            if(price>CafePricingLife.cost(item)+1+(c.carefulness<60?2:0)){
+                CafeReputationLife.feedback(t,c,s.day,45,false);
+                continue;
+            }
             int funds=Math.addExact(t.employerFunds.getOrDefault(ACCOUNT,0),price);
             if(item.equals("espresso")){consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
             else{
@@ -113,6 +127,7 @@ final class CafeLife {
             }
             c.money-=price;t.employerFunds.put(ACCOUNT,funds);
             CafePricingLife.sale(t,item);
+            CafeReputationLife.success(t,c,s.day,item,price,guests.size()>duty*4);
             t.industryStocks.put("cafe:visit:"+c.id,s.day);
             remaining--;served++;
         }

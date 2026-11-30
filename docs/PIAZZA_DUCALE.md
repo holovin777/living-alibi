@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Cafe reputation: in staffing-enabled worlds actual autonomous customer outcomes update an account-specific reputation score (0–100) and a persistent personal affinity per NPC. Successful affordable purchases increase affinity, while absent staff, exhausted stock, overloaded service or rejected high prices can lower it. At most one negative and one positive observation per visitor per day are recorded. Completed purchases count as repeat visits. Voluntary cafe outings can be redirected to the historic centre depending on the resident's own memory and overall reputation; work, player control and explicit meetings are not redirected. Ratings are an internal service heuristic, not user-written public reviews. Only Bar Centrale participates; competition and a visible reputation panel are still pending. Existing small worlds retain their previous outing rules.
+
+
 Daily cafe pricing: staffed worlds start at wholesale cost plus one game euro. Once daily at 06:30, low previous-day sales lower the price, while at least eight sales combined with low stock or payroll reserves can raise it. Prices move at most one euro per review and remain within cost+1 to cost+3. Legacy small worlds keep their original prices. Indoor, terrace and autonomous guest sales use the same prices and increment persistent sales counters. NPCs preserve ten euros of cash; cautious guests avoid higher margins. Terrace orders save their accepted price and collect against that quote even if the menu changes. Older pending orders keep the original fixed price. This is a provisional demand heuristic, not a market equilibrium; only Bar Centrale uses the review.
 
 

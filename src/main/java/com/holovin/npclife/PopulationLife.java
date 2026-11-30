@@ -201,6 +201,8 @@ final class PopulationLife {
             else desired=TownLife.Place.PARK;
         } else if(eveningOuting(c,clock.day,minute)!=null)desired=eveningOuting(c,clock.day,minute);
         else desired=c.home;
+        if(desired==TownLife.Place.CAFE&&!working&&!child&&!manualControl&&askingPlace==null&&!PhoneLife.meetingWindow(town,c,clock))
+            desired=CafeReputationLife.leisure(town,c,clock,desired);
         if(childDuty)desired=c.home;
         NpcTransportLife.prepare(town,c,clock,events,observations);
         if(child&&FamilyDoorLife.lockedFor(town,c,clock.day,minute)&&desired!=TownLife.Place.SCHOOL)desired=c.home;
