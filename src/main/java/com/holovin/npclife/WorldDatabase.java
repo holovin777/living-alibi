@@ -18,13 +18,26 @@ final class WorldDatabase implements AutoCloseable {
     private final Map<Pair,List<Object>> savedRelationships=new HashMap<>();
     private final Map<Pair,KnowledgeLife.Belief> savedBeliefs=new HashMap<>();
     private final Set<Pair> savedSecrets=new HashSet<>();
-    private int peopleWrites,relationshipWrites,beliefWrites,secretWrites;
-    String writeStats(){return "people="+peopleWrites+", relationships="+relationshipWrites+", beliefs="+beliefWrites+", secrets="+secretWrites;}
+    private final Map<String,List<Object>> savedItems=new HashMap<>();
+    private final Map<String,Integer> savedRetail=new HashMap<>(),savedAccounts=new HashMap<>();
+    private Map<String,Integer> savedBag,savedPantry;
+    private int peopleWrites,relationshipWrites,beliefWrites,secretWrites,itemWrites,retailWrites,accountWrites,ingredientWrites;
+    private String saveProfile="";
+    String writeStats(){return "people="+peopleWrites+", relationships="+relationshipWrites+", beliefs="+beliefWrites+", secrets="+secretWrites
+            +", items="+itemWrites+", retail="+retailWrites+", accounts="+accountWrites+", ingredients="+ingredientWrites
+            +", phases_ms={"+saveProfile+"}";}
+    private static long phase(StringBuilder out,String name,long start){
+        long now=System.nanoTime();
+        if(!out.isEmpty())out.append(", ");
+        out.append(name).append('=').append((now-start)/1_000_000L);
+        return now;
+    }
     private static <K,V> boolean changed(Map<K,V> cache,K key,V value){
         return !Objects.equals(cache.put(key,value),value);
     }
     private void invalidateWriteCache(){
         savedPeople.clear();savedRelationships.clear();savedBeliefs.clear();savedSecrets.clear();committedIndustry.clear();
+        savedItems.clear();savedRetail.clear();savedAccounts.clear();savedBag=null;savedPantry=null;
     }
 
     WorldDatabase(Path file) throws Exception {
@@ -596,7 +609,8 @@ final class WorldDatabase implements AutoCloseable {
             List<TownLife.Observation> observations,List<SocialLife.Interaction> socialEvents) throws SQLException {
         // Marco, the other residents, world events, and their knowledge commit atomically.
         s.lastSavedEpoch=Instant.now().getEpochSecond();
-        peopleWrites=relationshipWrites=beliefWrites=secretWrites=0;
+        peopleWrites=relationshipWrites=beliefWrites=secretWrites=itemWrites=retailWrites=accountWrites=ingredientWrites=0;
+        var profile=new StringBuilder();long mark=System.nanoTime();
         db.setAutoCommit(false);
         try {
             String sql="""
@@ -627,45 +641,62 @@ final class WorldDatabase implements AutoCloseable {
                 for(var m:messages) {p.setString(1,NPC);p.setString(2,m.speaker());p.setString(3,m.text());p.setInt(4,m.day());p.setInt(5,m.minute());p.addBatch();}
                 if(!messages.isEmpty())p.executeBatch();
             }
+            mark=phase(profile,"clock_events",mark);
             if(town!=null) {
                 PropertyLife.ensureStarterItems(town,s);
                 persistTown(town,townEvents,observations);
+                mark=phase(profile,"people",mark);
                 persistSocial(town,socialEvents);
+                mark=phase(profile,"social",mark);
                 persistKnowledge(town);
                 persistDeception(town);
+                mark=phase(profile,"knowledge",mark);
                 persistInvestigations(town);
                 persistSearches(town);
+                mark=phase(profile,"investigations",mark);
                 persistEconomy(town);
                 persistLifeChanges(town);
+                mark=phase(profile,"economy_lives",mark);
                 persistProperty(town);
+                mark=phase(profile,"property",mark);
                 persistPlayer(town.player);
-                try(Statement st=db.createStatement()) {st.executeUpdate("DELETE FROM visitor_ingredients");}
-                try(PreparedStatement p=db.prepareStatement("INSERT INTO visitor_ingredients(location,product_id,quantity) VALUES(?,?,?)")) {
-                    for(String location:List.of("bag","pantry")) {
-                        var items=location.equals("bag")?town.player.bagItems:town.player.pantryItems;
-                        for(var item:items.entrySet()) {
-                            p.setString(1,location);p.setString(2,item.getKey());p.setInt(3,item.getValue());p.addBatch();
+                mark=phase(profile,"player",mark);
+                if(!Objects.equals(savedBag,town.player.bagItems)||!Objects.equals(savedPantry,town.player.pantryItems)){
+                    try(Statement st=db.createStatement()) {st.executeUpdate("DELETE FROM visitor_ingredients");}
+                    try(PreparedStatement p=db.prepareStatement("INSERT INTO visitor_ingredients(location,product_id,quantity) VALUES(?,?,?)")) {
+                        for(String location:List.of("bag","pantry")) {
+                            var items=location.equals("bag")?town.player.bagItems:town.player.pantryItems;
+                            for(var item:items.entrySet()) {
+                                p.setString(1,location);p.setString(2,item.getKey());p.setInt(3,item.getValue());p.addBatch();ingredientWrites++;
+                            }
                         }
+                        p.executeBatch();
                     }
-                    p.executeBatch();
+                    savedBag=new HashMap<>(town.player.bagItems);savedPantry=new HashMap<>(town.player.pantryItems);
                 }
                 persistLives(town);
                 persistNature(town);
                 persistCareerAccounts(town);
+                mark=phase(profile,"inventory_accounts",mark);
                 try(PreparedStatement p=db.prepareStatement("INSERT INTO retail_stock(product_id,quantity) VALUES(?,?) ON CONFLICT(product_id) DO UPDATE SET quantity=excluded.quantity")) {
                     for(var item:town.retailStock.entrySet()) {
+                        if(!changed(savedRetail,item.getKey(),item.getValue()))continue;
+                        retailWrites++;
                         p.setString(1,item.getKey());p.setInt(2,item.getValue());p.addBatch();
                     }
                     p.executeBatch();
                 }
                 persistTechnicalWork(town);
                 persistIndustry(town);
+                mark=phase(profile,"industry",mark);
                 persistBusiness(town);
                 persistCityUtilities(town);
                 ArchiveLife.begin(town,s.day,s.minute);
                 persistArchive(town);
+                mark=phase(profile,"business_archive",mark);
             }
             db.commit();
+            mark=phase(profile,"commit",mark);
             if(town!=null) {
                 // Cache only successfully committed values; a rollback must never mark dirty data clean.
                 committedIndustry.putAll(town.industryStocks);
@@ -677,7 +708,7 @@ final class WorldDatabase implements AutoCloseable {
                 town.pendingProperty.clear();
             }
         } catch(SQLException|RuntimeException ex) {invalidateWriteCache();db.rollback();throw ex;}
-        finally{db.setAutoCommit(true);}
+        finally{db.setAutoCommit(true);phase(profile,"cleanup",mark);saveProfile=profile.toString();}
     }
 
     List<Memory> memories(int limit) throws SQLException {
@@ -1135,6 +1166,8 @@ final class WorldDatabase implements AutoCloseable {
                 ON CONFLICT(account_id) DO UPDATE SET balance=excluded.balance
                 """)) {
             for(var entry:town.employerFunds.entrySet()) {
+                if(!changed(savedAccounts,entry.getKey(),entry.getValue()))continue;
+                accountWrites++;
                 p.setString(1,entry.getKey());
                 p.setInt(2,entry.getValue());
                 p.addBatch();
@@ -1834,6 +1867,9 @@ final class WorldDatabase implements AutoCloseable {
                     stored_space=excluded.stored_space,stolen=excluded.stolen
                     """)) {
                         for(var item:town.items.values()) {
+                            var value=Arrays.<Object>asList(item.type.name(),item.ownerId,item.holderId,item.storedSpace,item.stolen,item.value,item.createdDay);
+                            if(!changed(savedItems,item.id,value))continue;
+                            itemWrites++;
                             p.setString(1,item.id);p.setString(2,item.type.name());
                             p.setString(3,item.ownerId);p.setString(4,item.holderId);
                             p.setString(5,item.storedSpace);p.setInt(6,item.stolen?1:0);

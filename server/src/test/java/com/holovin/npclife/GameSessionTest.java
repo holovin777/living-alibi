@@ -13,6 +13,44 @@ class GameSessionTest {
     @TempDir Path directory;
 
     @Test
+    void databaseSkipsUnchangedInventoryAndPreservesUpdatesAcrossRestart() throws Exception {
+        Path file=directory.resolve("save-profile.db");
+        String product,account,itemId;
+        int balance,stock;
+        try(var db=new WorldDatabase(file)){
+            var clock=db.load();var town=db.loadTown(clock);
+            PopulationGenerator.add(town,12);
+            product=town.retailStock.keySet().stream().filter(k->!k.equals("bread")&&!k.equals("water")).findFirst().orElseThrow();
+            account=town.employerFunds.keySet().iterator().next();
+            town.player.bagItems.put(product,2);
+            db.save(clock,java.util.List.of(),java.util.List.of(),town,java.util.List.of(),java.util.List.of(),java.util.List.of());
+            itemId=town.items.keySet().iterator().next();
+            db.save(clock,java.util.List.of(),java.util.List.of(),town,java.util.List.of(),java.util.List.of(),java.util.List.of());
+            var stats=db.writeStats();
+            assertTrue(stats.contains("items=0, retail=0, accounts=0, ingredients=0"),stats);
+            assertTrue(stats.contains("phases_ms={")&&stats.contains("social=")&&stats.contains("commit="),stats);
+            var item=town.items.get(itemId);
+            item.stolen=!item.stolen;
+            stock=town.retailStock.merge(product,1,Integer::sum);
+            balance=town.employerFunds.merge(account,1,Integer::sum);
+            town.player.bagItems.clear();town.player.pantryItems.put(product,3);
+            // Save a changed world and verify the transaction's values on reload.
+            db.save(clock,java.util.List.of(),java.util.List.of(),town,java.util.List.of(),java.util.List.of(),java.util.List.of());
+            assertTrue(db.writeStats().contains("items=1, retail=1, accounts=1, ingredients=1"),db.writeStats());
+            var loaded=db.loadTown(db.load());
+            assertEquals(item.stolen,loaded.items.get(itemId).stolen);
+        }
+        try(var db=new WorldDatabase(file)){
+            var loaded=db.loadTown(db.load());
+            assertEquals(stock,loaded.retailStock.get(product));
+            assertEquals(balance,loaded.employerFunds.get(account));
+            assertFalse(loaded.player.bagItems.containsKey(product));
+            assertEquals(3,loaded.player.pantryItems.get(product));
+            assertNotNull(loaded.items.get(itemId));
+        }
+    }
+
+    @Test
     void schoolWorkVisualDistinguishesTeacherFromOtherResidents() {
         var clock=new WorldState();
         var town=TownLife.create(clock);
