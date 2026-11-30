@@ -36,9 +36,14 @@ final class GeoCustody {
         return t.people.values().stream().filter(c->c!=self&&NpcJusticeLife.confined(t,c,s))
             .sorted(java.util.Comparator.comparing(c->c.id)).limit(12).toList();
     }
+    static int fastForwardMinutes(TownLife.Town t,WorldState s){
+        // Commit each hour (or phase boundary) separately, with normal world ticks.
+        return JusticeLife.waitDuration(t,s,60);
+    }
     static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s){
         if(!JusticeLife.confined(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>();
+        result.add(new GeoProjection.Choice("custody-fast-forward","Fast-forward until release / Avanza fino alla liberazione"));
         if(prison(t,s))result.add(new GeoProjection.Choice("custody-population","Inmates: "+inmateCount(t,s)+" / Detenuti: "+inmateCount(t,s)));
         if(inYard(t,s)){
             result.add(new GeoProjection.Choice("custody-yard-return","Return to cell / Torna in cella"));
@@ -75,7 +80,7 @@ final class GeoCustody {
                 .sorted(java.util.Comparator.comparing(c->c.id)).findFirst().orElse(null);
     }
     static Activity perform(TownLife.Town t,WorldState s,String id){
-        if(!JusticeLife.confined(t)||choices(t,s).stream().noneMatch(a->a.id().equals(id))||id.equals("custody-wait"))
+        if(!JusticeLife.confined(t)||choices(t,s).stream().noneMatch(a->a.id().equals(id))||id.equals("custody-wait")||id.equals("custody-fast-forward"))
             throw new IllegalArgumentException("Activity unavailable in custody / Attività non disponibile.");
         if(id.equals("custody-population"))return new Activity(0,"Current inmate population / Detenuti presenti: "+inmateCount(t,s));
         if(id.equals("custody-yard-enter")){
