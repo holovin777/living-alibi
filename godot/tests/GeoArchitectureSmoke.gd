@@ -87,6 +87,12 @@ func _initialize() -> void:
         for v in tower.batches[kind]:peak=maxf(peak,v.y)
     if not is_equal_approx(peak,55.72):
         push_error("Bramante tower height regression");quit(1);return
+    var open_tower=Architecture.new()
+    if not open_tower.bramante_tower(tower_feature,3.2):
+        push_error("Open tower model missing");quit(1);return
+    for v in open_tower.batches["castle_brick"]:
+        if v.y<3.19:
+            push_error("Tower upper shaft blocks passage");quit(1);return
     var castle=Architecture.new()
     var castle_feature={"id":"200362884","kind":"castle","height":12.0,"points":[[0,0],[20,0],[20,8],[0,8]]}
     castle.facade(castle_feature)

@@ -2939,6 +2939,7 @@ func _build_chunk(key: String,data: Dictionary) -> void:
             _quad(walls,b,a,a+Vector3.UP*h,b+Vector3.UP*h)
         if custom_tower:continue
         detail.facade(feature,ducale)
+        if bool(feature.get("bramante_base",false)):continue
         for run in feature.get("ducale_porticoes",{}).values():
             for column in run["columns"]:
                 for i in range(column.size()):
@@ -2963,6 +2964,11 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         var bottom:=float(passage.get("clearance",3.2))
         var top:=float(passage.get("height",5.0))
         var tris:=Geometry2D.triangulate_polygon(outline)
+        if passage.has("bramante_original"):
+            if detail.bramante_tower(passage["bramante_original"],bottom):
+                for i in tris:
+                    passage_ceiling.append(Vector3(outline[i].x,bottom,outline[i].y))
+                continue
         for i in range(outline.size()):
             var p:=outline[i]
             var q:=outline[(i+1)%outline.size()]

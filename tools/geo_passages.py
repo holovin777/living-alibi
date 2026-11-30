@@ -100,6 +100,7 @@ def reconcile(chunks,nodes,edges,passages):
         for cell in cells(passage["points"]):
             candidates[cell].append(i)
     carved=0
+    tower_openings=[]
     for chunk in chunks.values():
         new=[]
         for feature in chunk["buildings"]:
@@ -109,6 +110,8 @@ def reconcile(chunks,nodes,edges,passages):
             if float(feature["height"])>=4.2:
                 for i in sorted(options):
                     path=passages[i]
+                    if path.get("tower_only") and str(feature["id"])!="200362886":
+                        continue
                     split=carve(poly,path["points"],path["width"])
                     if split:
                         break
@@ -116,9 +119,18 @@ def reconcile(chunks,nodes,edges,passages):
                 new.append(feature)
                 continue
             left,right,middle=split
+            tower=str(feature["id"])=="200362886"
+            clearance=3.2
             for suffix,part in (("a",left),("b",right)):
-                new.append(dict(feature,id=str(feature["id"])+"-passage-"+suffix,points=part))
-            chunk.setdefault("passage_roofs",[]).append({"points":middle,"height":float(feature["height"]),"clearance":3.2})
+                piece=dict(feature,id=str(feature["id"])+"-passage-"+suffix,points=part)
+                if tower:
+                    piece.update(height=clearance,kind="castle",bramante_base=True)
+                new.append(piece)
+            roof={"points":middle,"height":float(feature["height"]),"clearance":clearance}
+            if tower:
+                roof["bramante_original"]=feature
+                tower_openings.append(poly)
+            chunk.setdefault("passage_roofs",[]).append(roof)
             carved+=1
         chunk["buildings"]=new
     footprints=[]
@@ -136,6 +148,8 @@ def reconcile(chunks,nodes,edges,passages):
     for edge in edges:
         a,b=nodes[edge["a"]],nodes[edge["b"]]
         ids={i for cell in cells([a,b]) for i in index.get(cell,())}
+        if any(intersects(a,b,poly) for poly in tower_openings):
+            edge.update(drive_ab=False,drive_ba=False)
         if any(intersects(a,b,footprints[i]) for i in ids):
             if edge.get("walk") or edge.get("drive_ab") or edge.get("drive_ba"):
                 blocked+=1

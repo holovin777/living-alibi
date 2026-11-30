@@ -54,6 +54,8 @@ def export(source, destination):
                     rows.append("FOOTPRINT\t"+f"ducale-column-{bid}-{edge}-{i}"+"\t"+"\t".join("%.2f"%value for point in column for value in point))
             if len(polygon) >= 3:
                 rows.append("FOOTPRINT\t" + bid + "\t" + "\t".join("%.2f" % value for point in polygon for value in point))
+            if b.get("bramante_base") or bid == "200362886":
+                continue  # Preserve collision, but never assign a fictional shop/home here.
             x = sum(p[0] for p in polygon)/len(polygon)
             y = sum(p[1] for p in polygon)/len(polygon)
             cx, cy = math.floor(x/cell), math.floor(y/cell)

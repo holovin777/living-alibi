@@ -361,7 +361,7 @@ func _tower_ring(at: Vector3,tangent: Vector3,normal: Vector3,w: float,dep: floa
                 var tip:=center+axis*float(sign)*bw*.32+Vector3.UP*.58
                 _box("castle_brick",tip,Vector3(bw*.30,.26,.44),axis,outward)
 
-func bramante_tower(feature: Dictionary) -> bool:
+func bramante_tower(feature: Dictionary, shaft_bottom: float=0.0) -> bool:
     if not is_bramante(feature):return false
     var points: Array=feature["points"]
     if points.size()<3:return false
@@ -389,7 +389,7 @@ func bramante_tower(feature: Dictionary) -> bool:
     for i in range(points.size()):
         var p:=Vector3(float(points[i][0]),0,float(points[i][1]))
         var q:=Vector3(float(points[(i+1)%points.size()][0]),0,float(points[(i+1)%points.size()][1]))
-        _quad("castle_brick",p,q,q+Vector3.UP*30.5,p+Vector3.UP*30.5)
+        _quad("castle_brick",p+Vector3.UP*shaft_bottom,q+Vector3.UP*shaft_bottom,q+Vector3.UP*30.5,p+Vector3.UP*30.5)
     _box("castle_brick",center+Vector3.UP*29.6,Vector3(w*1.08,2.0,dep*1.08),tangent,normal)
     _tower_ring(center,tangent,normal,w*1.08,dep*1.08,31.0,true)
     _box("castle_brick",center+Vector3.UP*37.5,Vector3(w*.72,13.0,dep*.72),tangent,normal)
@@ -515,6 +515,9 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
         if length<0.02:continue
         var tangent: Vector3=(b-a)/length
         var normal:=Vector3(tangent.z,0,-tangent.x) if signed_area>=0 else Vector3(-tangent.z,0,tangent.x)
+        if bool(feature.get("bramante_base",false)):
+            _quad("castle_brick",a,b,b+Vector3.UP*h,a+Vector3.UP*h)
+            continue
         var castle:=castle_role(feature)
         if not castle.is_empty():
             _castle_edge(a,b,tangent,normal,h,castle,"-passage-" in str(feature.get("id","")))

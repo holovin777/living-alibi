@@ -22,7 +22,7 @@ REGIONS = {"central": BBOX, "wide": WIDE_BBOX}
 CHUNK = 128
 SOURCE = "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright"
 SCHEMA = 2
-DETAIL_VERSION = 10
+DETAIL_VERSION = 11
 WATER_WIDTH = {"river": 30, "canal": 5, "stream": 2, "ditch": 1, "drain": 1.5}
 ROAD_WIDTH = {"motorway": 12, "trunk": 10, "primary": 8, "secondary": 7,
               "tertiary": 6, "residential": 5, "service": 3, "living_street": 4,
@@ -393,6 +393,10 @@ def convert(source, output, bounds=BBOX, region="central"):
             walk, drive, direction = access(tags)
             if walk and tags.get("tunnel") == "building_passage":
                 passages.append({"points": points, "width": road_width(tags)})
+            elif walk and tags.get("highway") == "steps":
+                # The documented staircase through Bramante is the only untagged
+                # stair route eligible for footprint carving.
+                passages.append({"points": points, "width": road_width(tags), "tower_only": True})
             if walk or drive:
                 for a_id, b_id in zip(refs, refs[1:]):
                     distance = math.dist(nodes[a_id], nodes[b_id])

@@ -28,6 +28,24 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(2,len(chunks["0,0"]["buildings"]))
         self.assertEqual(3.2,chunks["0,0"]["passage_roofs"][0]["clearance"])
 
+    def test_bramante_stair_passage_is_selective(self):
+        from geo_passages import reconcile
+        nodes={"a":[-5,5],"b":[15,5]}
+        path={"points":[nodes["a"],nodes["b"]],"width":2.0,"tower_only":True}
+        for bid in ("200362886","ordinary"):
+            chunks={"0,0":{"buildings":[{"id":bid,"points":[[0,0],[10,0],[10,10],[0,10]],"height":8}]}}
+            edges=[{"a":"a","b":"b","walk":True,"drive_ab":True,"drive_ba":True}]
+            carved,blocked=reconcile(chunks,nodes,edges,[path])
+            if bid=="200362886":
+                self.assertEqual((1,0),(carved,blocked))
+                self.assertTrue(edges[0]["walk"])
+                self.assertFalse(edges[0]["drive_ab"])
+                self.assertFalse(edges[0]["drive_ba"])
+                self.assertTrue(all(b["bramante_base"] and b["height"]==3.2 for b in chunks["0,0"]["buildings"]))
+                self.assertEqual(bid,chunks["0,0"]["passage_roofs"][0]["bramante_original"]["id"])
+            else:
+                self.assertEqual((0,1),(carved,blocked))
+
     def test_geometry(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"map.json"
@@ -40,7 +58,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(4, len(buildings[0]["points"]))
             self.assertAlmostEqual(0, result["spawn"][1])
             self.assertEqual(2, result["schema"])
-            self.assertEqual(10, result["detail_version"])
+            self.assertEqual(11, result["detail_version"])
             self.assertEqual(1, result["counts"]["benches"])
             self.assertEqual(1, result["counts"]["trees"])
             self.assertGreater(result["counts"]["water_segments"], 0)
