@@ -149,6 +149,8 @@ var home_hands: Node3D
 var fridge_panel_open: bool=false
 var rest_overlay: ColorRect
 var rest_visual_timer: float=0.0
+const CafeSeats=preload("res://scripts/GeoCafeSeats.gd")
+var terrace_seat: Dictionary={}
 var seated: bool=false
 var seat_camera_offset:=Vector3.ZERO
 var saved_head_position:=Vector3.ZERO
@@ -510,7 +512,7 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventKey and event.pressed and not event.echo and not city_map.visible:
         var pos:=Vector2(walker.position.x,walker.position.z)
-        if seated and event.keycode in [KEY_E,KEY_SPACE,KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+        if seated and event.keycode in [KEY_E,KEY_SPACE,KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_G]:
             _stand_from_seat()
             get_viewport().set_input_as_handled()
             return
@@ -580,6 +582,11 @@ func _input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
             return
         if event.keycode==KEY_E:
+            var cafe_seat:=_near_terrace_seat(pos)
+            if not cafe_seat.is_empty():
+                _sit_on_terrace(cafe_seat)
+                get_viewport().set_input_as_handled()
+                return
             if str(room.get("id",""))=="HOME" and residents.connected and str(residents.world.get("life",{}).get("phase",""))=="CHILDHOOD":
                 var local:=pos-room_exit
                 if local.distance_to(Vector2(-4.5,0.6))<1.25:
@@ -764,7 +771,11 @@ func _physics_process(delta: float) -> void:
     if rest_visual_timer>0.0:
         rest_visual_timer=maxf(0.0,rest_visual_timer-delta)
         rest_overlay.color=Color(0,0,0,smoothstep(0.0,.45,rest_visual_timer)*(1.0-smoothstep(2.0,2.5,rest_visual_timer)))
-    if seated and str(room.get("id",""))!="HOME":_stand_from_seat()
+    if seated and terrace_seat.is_empty() and str(room.get("id",""))!="HOME":_stand_from_seat()
+    if seated and not terrace_seat.is_empty():
+        var chair: Vector2=terrace_seat["chair"]
+        if not room.is_empty() or driving or pedestrian_fall>0.0 or not residents.connected or not CafeSeats.allowed(residents.world,residents.minute) or CafeSeats.occupied(chair,residents.world.get("residents",[])) or Vector2(walker.position.x,walker.position.z).distance_to(terrace_seat["approach"])>1.3:
+            _stand_from_seat()
     if fridge_panel_open and (not actions_panel.visible or str(room.get("id",""))!="HOME"):
         fridge_panel_open=false
         if is_instance_valid(interior_node):interior_node.set_fridge_open(false)
@@ -1314,6 +1325,9 @@ func _update_navigation() -> void:
     var nearby_fire=residents.world.get("fireVisual")
     if room.is_empty() and nearby_fire is Dictionary and float(nearby_fire.get("intensity",0))>0.02 and pos.distance_to(Vector2(float(nearby_fire.get("x",0)),float(nearby_fire.get("z",0))))<=280:
         hint+=" · "+GeoLang.choose("Smoke nearby: active fire","Fumo nelle vicinanze: incendio")
+    if room.is_empty() and not driving:
+        if seated and not terrace_seat.is_empty():hint=GeoLang.choose("E or Space: stand up · T: speak","E o Spazio: alzati · T: parla")
+        elif not _near_terrace_seat(pos).is_empty():hint+=" · "+GeoLang.choose("E: sit at terrace","E: siediti al tavolino")
     if not movement_notice.is_empty():hint=movement_notice
     if driving:
         hint=GeoLang.choose("%d km/h · W gas · S reverse/brake · A/D steer · Space brake · G exit","%d km/h · W accelera · S retromarcia/freno · A/D sterza · Spazio freno · G scendi") % roundi(drive_speed)
@@ -2594,6 +2608,25 @@ func _home_fixture_label(id: String) -> String:
         "laundry":return GeoLang.choose("Washing machine","Lavatrice")
     return id
 
+func _near_terrace_seat(pos: Vector2) -> Dictionary:
+    if seated or driving or not room.is_empty() or not residents.connected or residents.action_pending or pedestrian_fall>0.0 or not walker.is_on_floor():return {}
+    if not CafeSeats.allowed(residents.world,residents.minute):return {}
+    return CafeSeats.nearest(city.get("ducale_tables",[]),pos,residents.world.get("residents",[]))
+
+func _sit_on_terrace(seat: Dictionary) -> void:
+    if seated:return
+    saved_head_position=head.position
+    var chair: Vector2=seat["chair"]
+    var eye:=terrain.point_at(chair,1.22)
+    seat_camera_offset=eye-walker.position
+    terrace_seat=seat
+    seated=true
+    walker.velocity=Vector3.ZERO
+    walker.rotation.y=float(seat["heading"])
+    head.position=walker.basis.inverse()*seat_camera_offset
+    residents.last_message=GeoLang.choose("Seated at the terrace · E or Space to stand","Seduto al tavolino · E o Spazio per alzarti")
+    _update_navigation()
+
 func _sit_at_fixture(id: String) -> void:
     if seated:return
     saved_head_position=head.position
@@ -2609,6 +2642,7 @@ func _sit_at_fixture(id: String) -> void:
 func _stand_from_seat() -> void:
     if not seated:return
     seated=false
+    terrace_seat.clear()
     head.position=saved_head_position
     _update_navigation()
 

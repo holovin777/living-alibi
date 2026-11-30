@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Player terrace seating: E near the aisle side of an available outdoor chair changes the first-person camera to the seated eye height and faces the table, reusing the home seating controls. E, Space, movement or G stands up; the physical body stays at the aisle to avoid embedding the capsule in the conservative furniture collider. The client checks the authoritative nearby NPC snapshot for occupied seats and stands automatically if the seat becomes occupied, the weather closes the terrace, the player is displaced or the connection is lost. This is local visual seating, not a server reservation, and does not yet make purchases at the actual mapped business. The helper is exercised in the presentation smoke test.
+
+
 Outdoor seating projection: the TSV export includes the two chair locations derivable from each previously placed terrace table. Java selects actual adult outdoor free-time residents near the historic-centre anchor, deterministically assigns at most one per chair, and checks an unobstructed approach with pedestrian crossing rules. Rain/snow, closed hours, displacement, emergency and player control exclude assignments. Godot uses the same actor IDs and seated pose; standing guests return to the aisle side of the furniture collision. This is a visual leisure assignment, not a persistent booking or a simulated purchase at the mapped real cafe. Guests may snap into a seat, and the actual coverage depends on the distance between the logical centre anchor and imported terrace coordinates. Waiter jobs and player sitting remain separate work.
 
 

@@ -20,5 +20,17 @@ func _check() -> void:
     sound.play_effect("door")
     if sound.effects.stream==null:
         push_error("Door sound missing");quit(1);return
+    var seats=preload("res://scripts/GeoCafeSeats.gd")
+    var tables=[{"id":"cafe-table","point":[10,20]}]
+    var chair=seats.nearest(tables,Vector2(8.55,20),[])
+    if chair.is_empty() or chair["chair"].distance_to(Vector2(9.36,20))>.001:
+        push_error("Terrace chair selection incorrect");quit(1);return
+    var occupied=[{"pose":"TERRACE_SIT","x":9.36,"z":20}]
+    if not seats.nearest(tables,Vector2(8.55,20),occupied).is_empty():
+        push_error("Occupied terrace chair offered");quit(1);return
+    if not seats.nearest(tables,Vector2(0,0),[]).is_empty():
+        push_error("Distant terrace chair offered");quit(1);return
+    if seats.allowed({"weather":{"raining":true}},600) or seats.allowed({},1260) or not seats.allowed({},600):
+        push_error("Terrace opening/weather restrictions failed");quit(1);return
     print("GeoPresentationSmoke: ALL CHECKS PASSED")
     quit(0)
