@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Restaurant kitchen: staffed worlds can prepare pasta al pomodoro, frittata and vegetable risotto using paid purchases of raw pasta/eggs/rice and vegetables from the existing market. Finished meals occupy a separate persistent inventory (12 per recipe). Present cooks prepare up to three portions per hour, bounded by ingredients, money and storage; player and NPC sales consume finished meals rather than raw groceries. Prices share the restaurant's daily adjustment relative to each recipe's baseline. The market represents the local supply chain, not direct farmer contracts. Legacy small worlds keep shared cafe food stock and are no longer charged startup cafe capital or shelf purchases; the separate cafe shelves initialize when staffing is activated. Existing already-transferred cash and goods are not reversed. Recipe costs and portions are provisional abstractions.
+
+
 Dining equipment investments: the existing employee-led daily review may buy a kitchen upgrade for the pizzeria or gelateria after at least eight sales in the review interval and reputation of at least 65. Each upgrade transfers 60/90/120 game euros to the industrial account and consumes two steel and one copper units from actual factory stock, leaving 96 credits of working capital. Upgrades are capped at three and at most once per seven days. Each adds eight prepared-food storage units and one portion per paid production hour; actual ingredients, wages and ingredient purchase costs remain necessary. State uses the persisted stock ledger. This is an abstract installed-equipment purchase, not a separate physical machine or delivery job. Restaurant pasta production, hiring, equipment wear and new branches are not implemented in this pass; the investment amounts are provisional gameplay values.
 
 

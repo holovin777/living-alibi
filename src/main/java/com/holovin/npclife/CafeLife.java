@@ -29,6 +29,14 @@ final class CafeLife {
     static int shelf(TownLife.Town t,String account,String item){
         return t.industryStocks.getOrDefault(shelfKey(account,item),0);
     }
+    static int serviceStock(TownLife.Town t,String item){
+        return StaffingLife.enabled(t)?shelf(t,ACCOUNT,item):t.retailStock.getOrDefault(item,0);
+    }
+    static void takeServiceStock(TownLife.Town t,String item){
+        if(StaffingLife.enabled(t)){takeShelf(t,ACCOUNT,item);return;}
+        if(serviceStock(t,item)<=0)throw new IllegalArgumentException("Cafe item sold out.");
+        t.retailStock.merge(item,-1,Math::addExact);
+    }
     static void takeShelf(TownLife.Town t,String account,String item){
         int n=shelf(t,account,item);
         if(n<=0)throw new IllegalArgumentException("Cafe item sold out.");
@@ -108,7 +116,7 @@ final class CafeLife {
                 CafeReputationLife.feedback(t,c,s.day,40,false);
                 continue;
             }
-            if(item.equals("espresso")?stock(t)<=0:shelf(t,ACCOUNT,item)<=0){
+            if(item.equals("espresso")?stock(t)<=0:serviceStock(t,item)<=0){
                 CafeReputationLife.feedback(t,c,s.day,30,false);
                 continue;
             }
@@ -121,7 +129,7 @@ final class CafeLife {
             int funds=Math.addExact(t.employerFunds.getOrDefault(ACCOUNT,0),price);
             if(item.equals("espresso")){consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
             else{
-                takeShelf(t,ACCOUNT,item);
+                takeServiceStock(t,item);
                 if(item.equals("water"))c.thirst=Math.max(0,c.thirst-40);
                 else c.hunger=Math.max(0,c.hunger-35);
             }
@@ -134,14 +142,12 @@ final class CafeLife {
         return served;
     }
     static void tick(TownLife.Town t,WorldState s){
-        ensure(t);
+        if(StaffingLife.enabled(t)){ensure(t);ensureShelves(t);}
         if(BusinessSolvencyLife.suspended(t,ACCOUNT))return;
-        ensureShelves(t);
         CafePricingLife.review(t,s);
         if((s.minute==480||s.minute==720||s.minute==960)&&FoodSupplyLife.once(t,"cafe-import",s.day,s.minute)){
             restock(t,24);
-            buyShelf(t,ACCOUNT,"water",16);
-            buyShelf(t,ACCOUNT,"bread",12);
+            if(StaffingLife.enabled(t)){buyShelf(t,ACCOUNT,"water",16);buyShelf(t,ACCOUNT,"bread",12);}
         }
     }
 }

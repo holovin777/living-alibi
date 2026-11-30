@@ -35,7 +35,7 @@ final class DiningChoiceLife {
         for(var p:List.of(PIZZERIA,GELATERIA,RESTAURANT)){
             if(FireRecoveryLife.closed(t,p)||!VenueLife.open(p,s.minute)||!VenueLife.onDuty(t,s,p))continue;
             for(var o:VenueLife.offers(t,p))
-                if(s.minute+o.minutes()<=VenueLife.closes(p)&&t.retailStock.getOrDefault(o.stock(),0)>0)
+                if(s.minute+o.minutes()<=VenueLife.closes(p)&&VenueLife.stock(t,p,o)>0)
                     result.add(new Menu(p,o.price(),o.relief(),o.stock(),rating(t,p)));
         }
         return List.copyOf(result);

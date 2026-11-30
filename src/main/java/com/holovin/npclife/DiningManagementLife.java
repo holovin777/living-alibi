@@ -13,7 +13,9 @@ final class DiningManagementLife {
     static int floor(TownLife.Place p){return switch(p){case PIZZERIA->5;case GELATERIA->2;case RESTAURANT->4;default->throw new IllegalArgumentException("Not a dining venue");};}
     static int price(TownLife.Town t,TownLife.Place p,VenueLife.Offer offer){
         if(!StaffingLife.enabled(t)||!PLACES.contains(p))return offer.price();
-        return Math.max(floor(p),Math.min(offer.price()+2,t.industryStocks.getOrDefault(key(p,"price"),offer.price())));
+        int baseline=VenueLife.offers(p).getFirst().price();
+        int adjustment=t.industryStocks.getOrDefault(key(p,"price"),baseline)-baseline;
+        return Math.max(floor(p),Math.min(offer.price()+2,offer.price()+adjustment));
     }
     static void sale(TownLife.Town t,TownLife.Place p,int amount){
         if(!StaffingLife.enabled(t)||!PLACES.contains(p))return;
@@ -31,7 +33,7 @@ final class DiningManagementLife {
             if(manager==null)continue;
             var offer=VenueLife.offers(p).getFirst();
             int old=price(t,p,offer),sold=t.industryStocks.getOrDefault(key(p,"sold"),0),next=old;
-            int stock=t.retailStock.getOrDefault(offer.stock(),0);
+            int stock=VenueLife.stock(t,p,offer);
             boolean tight=t.employerFunds.getOrDefault(VenueLife.account(p),0)<48;
             // No adjustment until at least one prior review interval has elapsed.
             if(t.industryStocks.getOrDefault(key(p,"decision-day"),0)>0){

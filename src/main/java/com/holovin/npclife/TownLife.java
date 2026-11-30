@@ -660,7 +660,6 @@ final class TownLife {
         NatureLife.ensureSources(t);
         CareerLife.ensureEmployers(t);
         RetailLife.ensure(t);
-        CafeLife.ensureShelves(t);
         BusinessLife.ensure(t);
         TechnicalWorkLife.ensure(t);
         IndustryLife.ensure(t);
@@ -703,7 +702,6 @@ final class TownLife {
     }
     static void tick(Town town,WorldState marco,List<Event> truth,List<Observation> observations,
                      List<SocialLife.Interaction> interactions) {
-        CafeLife.ensure(town);
         PlayerLife.tick(town.player,marco.minute);
         JusticeLife.tick(town,marco,truth,observations);
         ContactTimeLife.tick(town,marco.day,marco.minute);
@@ -789,6 +787,7 @@ final class TownLife {
         FactoryNetworkLife.tick(town,marco);
         AgriFoodLife.tick(town,marco);
         FoodSupplyLife.tick(town,marco);
+        RestaurantKitchenLife.tick(town,marco);
         ConstructionLife.tick(town,marco.day,marco.minute);
         if(marco.day%4==0)TransportDevelopmentLife.tick(town,marco);
         if(marco.day%2==0)InfrastructureDevelopmentLife.tick(town,marco);

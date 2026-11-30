@@ -79,7 +79,7 @@ final class GeoLocalActions {
             t.employerFunds.merge(VenueLife.account(room),o.price(),Math::addExact);
             DiningManagementLife.sale(t,room,o.price());
             if(!o.stock().isEmpty()){
-                t.retailStock.merge(o.stock(),-1,Integer::sum);
+                VenueLife.takeStock(t,room,o);
                 if(room==TownLife.Place.SUPERMARKET&&linked&&(o.id().equals("bread")||o.id().equals("water"))){
                     if(o.id().equals("bread"))c.food++;else c.water++;
                 }else if(room==TownLife.Place.SUPERMARKET&&!linked){

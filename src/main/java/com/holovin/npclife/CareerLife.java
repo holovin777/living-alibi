@@ -47,7 +47,6 @@ final class CareerLife {
     static void ensureEmployers(TownLife.Town town) {
         for(var offer:OFFERS)
             town.employerFunds.putIfAbsent(offer.id,offer.startingPayroll);
-        CafeLife.ensure(town);
         town.employerFunds.putIfAbsent(PostalLife.ACCOUNT,360);
         town.employerFunds.putIfAbsent(SecurityLife.INSURER,0);
         town.employerFunds.putIfAbsent(EmploymentContractLife.PENSION_ACCOUNT,0);

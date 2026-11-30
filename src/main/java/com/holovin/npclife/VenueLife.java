@@ -109,12 +109,24 @@ final class VenueLife {
         };
     }
     static List<Offer> offers(TownLife.Town t,TownLife.Place p){
+        if(p==RESTAURANT&&StaffingLife.enabled(t))
+            return RestaurantKitchenLife.RECIPES.stream().map(r->{
+                var offer=new Offer(r.id(),r.name(),r.price(),25,r.id(),r.relief());
+                return new Offer(offer.id(),offer.label(),DiningManagementLife.price(t,p,offer),offer.minutes(),offer.stock(),offer.relief());
+            }).toList();
         return offers(p).stream().map(o->new Offer(o.id(),o.label(),DiningManagementLife.price(t,p,o),o.minutes(),o.stock(),o.relief())).toList();
+    }
+    static int stock(TownLife.Town t,TownLife.Place p,Offer o){
+        return p==RESTAURANT&&StaffingLife.enabled(t)?RestaurantKitchenLife.stock(t,o.stock()):t.retailStock.getOrDefault(o.stock(),0);
+    }
+    static void takeStock(TownLife.Town t,TownLife.Place p,Offer o){
+        if(p==RESTAURANT&&StaffingLife.enabled(t))RestaurantKitchenLife.take(t,o.stock());
+        else t.retailStock.merge(o.stock(),-1,Integer::sum);
     }
     static String guestKey(TownLife.Town t){var c=RebirthLife.child(t);return "hotel:guest:"+(RebirthLife.linkedAdult(t,c)?c.id:"visitor-"+t.player.incarnation);}
     static boolean available(TownLife.Town t,WorldState s,TownLife.Place p,Offer o,int money,int health){
         return open(p,s.minute)&&s.minute+o.minutes<=closes(p)&&money>=o.price&&onDuty(t,s,p)
-            &&(o.stock.isEmpty()||t.retailStock.getOrDefault(o.stock,0)>0)
+            &&(o.stock.isEmpty()||stock(t,p,o)>0)
             &&(p!=PHARMACY||health<100&&(!RebirthLife.linkedAdult(t,RebirthLife.child(t))||EducationLife.get(t,RebirthLife.child(t),"last-first-aid")<s.day))
             &&(p!=HOTEL||t.industryStocks.getOrDefault(guestKey(t),0)<s.day&&t.industryStocks.getOrDefault("hotel:rooms:"+s.day,0)<8);
     }
@@ -127,7 +139,7 @@ final class VenueLife {
         for(var o:offers(t,c.place)){
             if(!available(t,s,c.place,o,c.money-10,c.health))continue;
             if(o.stock.equals("water")&&c.thirst<35||!o.stock.equals("water")&&c.hunger<35)continue;
-            t.retailStock.merge(o.stock,-1,Integer::sum);
+            takeStock(t,c.place,o);
             c.money-=o.price;t.employerFunds.merge(account(c.place),o.price,Math::addExact);
             if(o.stock.equals("water"))c.thirst=Math.max(0,c.thirst-o.relief);else c.hunger=Math.max(0,c.hunger-o.relief);
             DiningManagementLife.sale(t,c.place,o.price());

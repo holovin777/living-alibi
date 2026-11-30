@@ -59,6 +59,7 @@ final class StaffingLife {
     static boolean establish(TownLife.Town t,WorldState s,int target,int firstNew){
         if(target<MIN_POPULATION)return false;
         boolean changed=!enabled(t);t.industryStocks.put(ENABLED,1);
+        CafeLife.ensure(t);CafeLife.ensureShelves(t);
         if(firstNew<=0)return changed;
         var recruits=t.people.values().stream().filter(c->c.generationIndex>=firstNew&&eligible(t,c,s)).toList();
         Set<Integer> used=new HashSet<>();
