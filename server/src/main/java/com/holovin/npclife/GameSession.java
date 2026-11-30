@@ -1371,6 +1371,15 @@ public final class GameSession implements AutoCloseable {
             }
             return new GeoProjection.ActionResult(applyInternal(copy,duration,message,RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),JusticeLife.confined(copy)).message(),null);
         }
+        if("custody-fast-forward".equals(action)){
+            if(persistentWorld)throw new IllegalArgumentException("Fast-forward is available in the local world only. / Avanzamento rapido disponibile solo nel mondo locale.");
+            if(!JusticeLife.confined(town))throw new IllegalArgumentException("You are no longer in custody. / Non sei più in custodia.");
+            geoDrive=null;
+            geoConversation=null;
+            int duration=GeoCustody.fastForwardMinutes(town,state);
+            var reply=applyInternal(town.copy(),duration,"Time passed in custody.",RebirthLife.active(town),state.copy(),new ArrayList<>(),new ArrayList<>(),true,false);
+            return new GeoProjection.ActionResult(reply.message(),null);
+        }
         if(JusticeLife.confined(town)){
             geoDrive=null;
             if("custody-wait".equals(action))return new GeoProjection.ActionResult(waitMinutes(15).message(),null);
