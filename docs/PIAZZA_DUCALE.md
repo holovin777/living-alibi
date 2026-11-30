@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Workshop business accounting: existing technician and machinist accounts are used for hourly paid spare-part purchases (up to three, maintaining a six-unit shared technical stock target and a 30-credit cash reserve). Actual factory stock is transferred, never created. Workshop repair receipts, parts purchased/used, parts expenditure and completed vehicle jobs are recorded in a seven-day persistent history and exposed via workshopBusiness in the geographic interior view. The report covers the new vehicle queue only, not all technician-account transactions; it is not a full profit statement, and purchases are immediate wholesale transfers, not physical freight. The previous workshop projection compile regression is corrected by locating bay variables inside the geographic view rather than a different method. Owner controls, custom diagnostics and client report UI are not yet implemented.
+
+
 Workshop interior projection: the actual FIFO allocation is reused by both repair progression and a read-only bay snapshot exposed to the geographic client. Two compact lift bays now occupy the workshop side areas, with collision geometry, steel lift posts, vehicle models, plate/progress signs and actual assigned mechanic actors using the repair gesture. Empty bays show LIBERO; no arbitrary placeholder vehicles are spawned. The existing workshop/fire-station layout remains, with visitors moved to the central area. Vehicles are scaled to fit the shared fictional 14m interior; the lift is static, not operable, and mechanics use a simple arm gesture. This is a separate interior projection, not seamless real vehicle entry; exterior vehicles may still be projected elsewhere. Tests check the bay snapshot; the actual Godot scene and walkable clearances require runtime verification.
 
 

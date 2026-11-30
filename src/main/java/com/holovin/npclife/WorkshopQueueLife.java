@@ -51,6 +51,9 @@ final class WorkshopQueueLife {
         if(minutes<MINUTES){NpcTransportLife.set(t,c,"repair-minutes",minutes);return;}
         c.money-=PRICE;t.employerFunds.merge("technician",PRICE,Math::addExact);
         t.technicalMaterials.merge("spare-parts",-1,Math::addExact);
+        WorkshopBusinessLife.receipt(t,s,PRICE);
+        WorkshopBusinessLife.partUsed(t,s);
+        WorkshopBusinessLife.completed(t,s);
         NpcTransportLife.set(t,c,"condition",Math.min(100,NpcTransportLife.get(t,c,"condition")+30));
         NpcTransportLife.set(t,c,"repair-since",0);NpcTransportLife.set(t,c,"repair-minutes",0);
     }

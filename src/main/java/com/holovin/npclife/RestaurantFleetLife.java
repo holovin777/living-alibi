@@ -43,6 +43,8 @@ final class RestaurantFleetLife {
         if(!SupplyChainLife.pay(t,RestaurantSupplyLife.CARRIER,FuelLife.ACCOUNT,fuelCost))throw new IllegalStateException("Reserved fuel funds missing.");
         t.industryStocks.merge(FuelLife.STOCK,-fuel,Math::addExact);
         t.technicalMaterials.merge("spare-parts",-1,Math::addExact);
+        WorkshopBusinessLife.receipt(t,s,repair);
+        WorkshopBusinessLife.partUsed(t,s);
         int now=RestaurantSupplyLife.now(s),outbound=tow?TowServiceLife.duration(origin):TRAVEL;
         set(t,source,"service-start",now);set(t,source,"workshop-arrival",now+outbound);
         set(t,source,"service-day",s.day);set(t,source,"towed",tow?1:0);
@@ -63,6 +65,7 @@ final class RestaurantFleetLife {
         set(t,source,"last-work-minute",now);
         int work=get(t,source,"work-minutes")+1;set(t,source,"work-minutes",work);
         if(work>=REPAIR){
+            WorkshopBusinessLife.completed(t,s);
             set(t,source,"condition",Math.min(100,condition(t,source)+LogisticsLife.RESTORE));
             set(t,source,"service-return",now+TRAVEL);
         }
@@ -81,6 +84,7 @@ final class RestaurantFleetLife {
     }
     static void tick(TownLife.Town t,WorldState s){
         if(!StaffingLife.enabled(t))return;
+        WorkshopBusinessLife.tick(t,s);
         WorkshopQueueLife.tick(t,s);
         for(var source:RestaurantSupplyLife.SOURCES)
             if(s.minute>=480&&s.minute<1080&&s.minute%60==0)service(t,s,source);
