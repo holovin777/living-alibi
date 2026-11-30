@@ -322,6 +322,19 @@ func _rounded(parent: Node3D,dimensions: Vector3,at: Vector3,color: Color) -> Me
     parent.add_child(part)
     return part
 
+# Small details disappear at distance; the silhouette and major joints remain.
+func _person_detail(parent: Node3D,dimensions: Vector3,at: Vector3,color: Color) -> MeshInstance3D:
+    var part:=_rounded(parent,dimensions,at,color)
+    part.visibility_range_end=23.0
+    return part
+
+func _joint(parent: Node3D,joint_name: String,at: Vector3) -> Node3D:
+    var joint:=Node3D.new()
+    joint.name=joint_name
+    joint.position=at
+    parent.add_child(joint)
+    return joint
+
 func _person(profile: Dictionary={},identity: String="") -> Node3D:
     var root:=Node3D.new()
     var skins := [Color("#8e5a41"),Color("#b9845f"),Color("#c69574"),Color("#d8aa87"),Color("#edc4a6")]
@@ -335,17 +348,37 @@ func _person(profile: Dictionary={},identity: String="") -> Node3D:
     var shirt_index:=rng.randi_range(0,shirts.size()-1) if identity.is_empty() else posmod(identity.hash(),shirts.size())
     var shirt: Color=shirts[shirt_index]
     var trousers:=Color("#3d454c").lerp(Color("#716452"),float(posmod(identity.hash(),5))/10.0)
-    _rounded(root,Vector3(0.43,0.60,0.26),Vector3(0,1.08,0),shirt)
+    var style:=posmod(identity.hash(),5) if not identity.is_empty() else rng.randi_range(0,4)
+    _rounded(root,Vector3(0.43,0.54,0.26),Vector3(0,1.09,0),shirt)
+    _rounded(root,Vector3(.32,.23,.23),Vector3(0,.91,0),shirt)
+    _person_detail(root,Vector3(.23,.042,.022),Vector3(0,1.30,-.113),shirt.darkened(.22))
+    if style%2==0:
+        _person_detail(root,Vector3(.085,.11,.015),Vector3(.09,1.15,-.125),shirt.lightened(.14))
+    else:
+        _person_detail(root,Vector3(.020,.30,.015),Vector3(0,1.08,-.13),shirt.darkened(.25))
     _rounded(root,Vector3(0.33,0.27,0.24),Vector3(0,0.83,0),trousers)
     _rounded(root,Vector3(0.13,0.18,0.13),Vector3(0,1.37,0),skin)
     _rounded(root,Vector3(0.235*face,0.30,0.225),Vector3(0,1.53,0),skin)
     var top:=_rounded(root,Vector3(0.245*face,0.18,0.235),Vector3(0,1.62,0.014),hair)
     top.name="Hair"
     top.set_meta("base_color",hair)
+    # Stable hair silhouettes per identity. All pieces retain the aging color tag.
+    if style in [1,3]:
+        var back:=_rounded(root,Vector3(.245*face,.30,.13),Vector3(0,1.52,.083),hair)
+        back.name="HairBack"
+        back.set_meta("base_color",hair)
+    elif style==2:
+        top.scale.y*=.55
+        top.position.y+=.035
+    elif style==4:
+        var fringe:=_rounded(root,Vector3(.15*face,.085,.075),Vector3(.035,1.60,-.083),hair)
+        fringe.name="HairFringe"
+        fringe.set_meta("base_color",hair)
     for side in [-1.0,1.0]:
         _rounded(root,Vector3(0.055,0.095,0.055),Vector3(side*0.113*face,1.52,0),skin)
         _rounded(root,Vector3(0.037,0.024,0.016),Vector3(side*0.052*face,1.55,-0.097),Color("#e9dfd4"))
-        _rounded(root,Vector3(0.016,0.018,0.010),Vector3(side*0.052*face,1.55,-0.109),eye)
+        _person_detail(root,Vector3(0.016,0.018,0.010),Vector3(side*0.052*face,1.55,-0.109),eye)
+        _person_detail(root,Vector3(.007,.009,.006),Vector3(side*.052*face,1.55,-.115),Color("#252322"))
         _rounded(root,Vector3(0.040,0.014,0.012),Vector3(side*0.052*face,1.58,-0.096),hair)
     _rounded(root,Vector3(0.038,0.062,0.042*nose),Vector3(0,1.515,-0.108),skin)
     var mouth:=_rounded(root,Vector3(0.057,0.013,0.014),Vector3(0,1.465,-0.102),skin.darkened(0.43))
@@ -356,16 +389,37 @@ func _person(profile: Dictionary={},identity: String="") -> Node3D:
         leg.position=Vector3(side*0.105,0.78,0)
         root.add_child(leg)
         _rounded(leg,Vector3(0.17,0.45,0.19),Vector3(0,-0.20,0),trousers)
-        _rounded(leg,Vector3(0.14,0.40,0.15),Vector3(0,-0.52,0),trousers)
-        _rounded(leg,Vector3(0.15,0.13,0.29),Vector3(0,-0.715,-0.052),Color("#292c2d"))
+        var knee:=_joint(leg,"Knee",Vector3(0,-.37,0))
+        _rounded(knee,Vector3(0.14,0.40,0.15),Vector3(0,-0.15,0),trousers)
+        _rounded(knee,Vector3(0.15,0.13,0.29),Vector3(0,-0.345,-0.052),Color("#292c2d"))
+        _person_detail(knee,Vector3(.155,.025,.29),Vector3(0,-.39,-.052),Color("#6b6560"))
         var arm:=Node3D.new()
         arm.name="ArmL" if side<0 else "ArmR"
         arm.position=Vector3(side*0.23,1.28,0)
         root.add_child(arm)
         _rounded(arm,Vector3(0.15,0.26,0.16),Vector3(0,-0.10,0),shirt)
-        _rounded(arm,Vector3(0.12,0.27,0.13),Vector3(0,-0.30,0),skin)
-        _rounded(arm,Vector3(0.10,0.14,0.09),Vector3(0,-0.46,0),skin)
+        var elbow:=_joint(arm,"Elbow",Vector3(0,-.22,0))
+        _rounded(elbow,Vector3(.12,.27,.13),Vector3(0,-.08,0),shirt if style in [1,4] else skin)
+        _rounded(elbow,Vector3(.10,.14,.09),Vector3(0,-.24,0),skin)
     return root
+
+# Shared gait: cadence follows actual movement, not the server poll frequency.
+# Forward is -Z; positive knee flexion moves the foot backward.
+static func joint_pose(person: Node3D,phase: float,stride: float,seated: bool=false) -> void:
+    for side in ["L","R"]:
+        var knee:=person.get_node_or_null("Leg"+side+"/Knee") as Node3D
+        var elbow:=person.get_node_or_null("Arm"+side+"/Elbow") as Node3D
+        var cycle:=sin(phase+(PI if side=="R" else 0.0))
+        if knee!=null:knee.rotation.x=1.15 if seated else maxf(0.0,-cycle)*.55*stride
+        if elbow!=null:elbow.rotation.x=-.16-.37*stride*maxf(0.0,cycle)
+
+static func walk_pose(person: Node3D,phase: float,stride: float) -> void:
+    var swing:=sin(phase)
+    person.get_node("LegL").rotation.x=swing*.40*stride
+    person.get_node("LegR").rotation.x=-swing*.40*stride
+    person.get_node("ArmL").rotation.x=-swing*.29*stride
+    person.get_node("ArmR").rotation.x=swing*.29*stride
+    joint_pose(person,phase,stride)
 
 func count(mode: String) -> int:
     var n:=0
@@ -428,9 +482,8 @@ func _pose(actor: Dictionary,graph,delta: float) -> void:
     if actor["mode"]=="drive" and distance>0.0:VehicleModels.roll_tree(node,distance)
     node.rotation.y=atan2(-dir.x,-dir.y)
     if actor["mode"]=="walk":
-        actor["phase"]=float(actor["phase"])+delta*7.0
-        node.get_node("LegL").rotation.x=sin(float(actor["phase"]))*0.32
-        node.get_node("LegR").rotation.x=-sin(float(actor["phase"]))*0.32
+        actor["phase"]=float(actor["phase"])+distance*4.5
+        walk_pose(node,float(actor["phase"]),clampf(distance/maxf(delta,.001)/1.4,0.0,1.5))
 
 func _advance(actor: Dictionary,player: Vector2,delta: float) -> void:
     var graph=_graph(actor["mode"])

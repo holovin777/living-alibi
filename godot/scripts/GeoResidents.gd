@@ -29,6 +29,7 @@ var pending_action_label:=""
 var action_started_msec:int=0
 var awaiting_home_snapshot:=false
 const WALK_SPEED=1.55
+const CharacterMotion=preload("res://scripts/GeoTraffic.gd")
 const TALK_RANGE=6.0
 const SPEECH_TIMEOUT=145.0
 const HttpReply=preload("res://scripts/GeoHttpReply.gd")
@@ -176,6 +177,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
             node.rotation=Vector3(-PI/2.0,float(record.get("heading",0)),0)
             for limb in ["ArmL","ArmR","LegL","LegR"]:
                 node.get_node(limb).rotation.x=0.0
+            CharacterMotion.joint_pose(node,0.0,0.0)
             continue
         if str(record.get("last_visual_pose",""))=="SLEEP":node.rotation.x=0.0
         if str(record.get("last_visual_pose",""))=="TERRACE_SIT" and pose=="STAND":
@@ -223,6 +225,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var leg_r: Node3D=node.get_node("LegR")
         record["phase"]=float(record["phase"])+delta*3.0
         var wave:=sin(float(record["phase"]))
+        CharacterMotion.joint_pose(node,0.0,0.0,pose in ["TERRACE_SIT","CAFE_SIT","STUDY"])
         var alert: float=maxf(0.0,float(record.get("alert_time",0.0))-delta)
         record["alert_time"]=alert
         if pose=="TERRACE_SIT":
@@ -313,13 +316,14 @@ func update_residents(pos: Vector2,delta: float) -> void:
             if step.length_squared()<0.000001:
                 leg_l.rotation.x=0.0
                 leg_r.rotation.x=0.0
+                left.rotation.x=0.0
+                right.rotation.x=0.0
                 continue
-            node.rotation.y=atan2(-step.x,-step.z)
-            record["phase"]=float(record["phase"])+delta*3.0
-            node.get_node("LegL").rotation.x=sin(float(record["phase"]))*0.32
-            node.get_node("LegR").rotation.x=-sin(float(record["phase"]))*0.32
-            left.rotation.x=-wave*0.25
-            right.rotation.x=wave*0.25
+            node.rotation.y=lerp_angle(node.rotation.y,atan2(-step.x,-step.z),minf(1.0,delta*12.0))
+            var distance:=Vector2(step.x,step.z).length()
+            var gait: float=float(record.get("gait_phase",0.0))+distance*4.5
+            record["gait_phase"]=gait
+            CharacterMotion.walk_pose(node,gait,clampf(distance/maxf(delta,.001)/WALK_SPEED,0.0,1.5))
         else:
             leg_l.rotation.x=0
             leg_r.rotation.x=0
@@ -452,11 +456,13 @@ func _appearance(record: Dictionary,person: Dictionary) -> void:
     var width:=0.62 if stage=="PRESCHOOL" else (0.75 if stage=="CHILD" else (0.88 if stage=="TEEN" else 1.0))
     if stage=="SENIOR":height=0.95
     node.scale=Vector3(build*width,adult_height*height,build*width)
-    var hair:=node.get_node_or_null("Hair") as MeshInstance3D
-    if hair!=null:
-        var base: Color=hair.get_meta("base_color")
-        var shade:=base.lerp(Color("#d2d0c8"),0.75 if stage=="SENIOR" else (0.27 if stage=="MATURE" else 0.0))
-        hair.material_override=traffic._mat(shade)
+    if str(record.get("hair_stage",""))!=stage:
+        record["hair_stage"]=stage
+        for child in node.get_children():
+            if child is MeshInstance3D and child.has_meta("base_color"):
+                var base: Color=child.get_meta("base_color")
+                var shade:=base.lerp(Color("#d2d0c8"),0.75 if stage=="SENIOR" else (0.27 if stage=="MATURE" else 0.0))
+                child.material_override=traffic._mat(shade)
     var outfit:=str(person.get("outfitVisual",""))
     var work:=str(person.get("workVisual",""))
     var signature:=outfit+":"+work
