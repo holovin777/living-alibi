@@ -14,12 +14,15 @@ final class GeoCustodyDialogue {
     }
     static boolean reasonQuestion(String text){
         String n=NaturalDialogue.normalize(text);
+        if(oneOf(n,"motivo","il motivo","motivo della custodia","il motivo della custodia","motivo del mio arresto","motivo dell'arresto","motivo del fermo","motivo della detenzione","motivo della condanna","accusa","le accuse","reato","quale reato","perche","reason","reason for detention","reason for custody","reason for arrest","charges","why"))return true;
+        if(n.matches(".*\\b(motivo (della (custodia|detenzione|condanna)|del (fermo|mio arresto)|dell'arresto)|per quale motivo (sono|mi avete|mi trovo)|per quale reato|perche sono stat[oa] (arrestat[oa]|fermat[oa]|condannat[oa])|reason for (my )?(detention|arrest|custody|sentence))\\b.*"))return true;
         return n.matches(".*\\b(perche (sono|mi trovo) (qui|in custodia|in carcere|in prigione|detenut[oa]|arrestat[oa])|perche mi avete arrestat[oa]|perche mi avete fermat[oa]|cosa ho fatto|che cosa ho fatto|di cosa sono accusat[oa]|qual e l'accusa|qual e il motivo|why (am i|was i) (here|in custody|in jail|in prison|arrested|detained)|what did i do|what am i accused of|what are the charges)\\b.*");
     }
     static boolean releaseQuestion(String text){
         return oneOf(NaturalDialogue.normalize(text),"quando esco","quando posso uscire","quando mi liberano",
                 "quando mi rilasciate","quanto manca","quanto mi resta da scontare","quanto tempo devo restare qui",
-                "when can i leave","when will i be released","how much time is left","how long is my sentence");
+                "when can i leave","when will i be released","how much time is left","how long is my sentence",
+                "tempo residuo","pena residua","quanto tempo","quanto manca alla scarcerazione","quando finisce la pena","quando esco dal carcere","remaining time","sentence remaining");
     }
     static boolean yardQuestion(String text){
         return oneOf(NaturalDialogue.normalize(text),"quando posso andare in cortile","posso andare in cortile",
@@ -54,11 +57,11 @@ final class GeoCustodyDialogue {
         boolean ended=lower.matches("(?s)^(ciao ciao|arrivederci|a dopo|ci vediamo|goodbye|bye)[!. ]*$");
         String answer;
         if(ended)answer=it?"Ci vediamo.":"See you.";
-        else if(guard&&reasonQuestion(raw))answer=JusticeLife.custodyExplanation(t,s,it);
+        else if(guard&&(reasonQuestion(raw)||oneOf(normalized,"spiegami","dimmi","si spiegami","tell me","explain")&&reasonQuestion(previous)))answer=JusticeLife.custodyExplanation(t,s,it);
         else if(guard&&releaseQuestion(raw)){
             int remaining=JusticeLife.view(t,s).minutesRemaining();
             answer=it?"Alla prossima fase mancano "+remaining+" minuti.":"There are "+remaining+" minutes until the next stage.";
-        }else if(guard&&yardQuestion(raw)){
+        }else if(guard&&(yardQuestion(raw)||oneOf(normalized,"ora d'aria","cortile","orario del cortile","yard","recreation hours"))){
             answer=GeoCustody.prison(t,s)?(it?"Puoi chiedere di andare in cortile dalle 9 alle 11 e dalle 15 alle 17.":"You can request outdoor recreation from 9 to 11 and 15 to 17."):(it?"Sei ancora in custodia in attesa della prossima fase.":"You are still in detention awaiting the next stage.");
         }else if(guard&&oneOf(normalized,"quanti detenuti ci sono","quanti siamo in carcere","quanti prigionieri ci sono","how many inmates are there","how many prisoners are there")){
             long count=GeoCustody.inmateCount(t,s);
@@ -85,13 +88,14 @@ final class GeoCustodyDialogue {
             answer=it?"Mi chiamo "+ownName+".":"My name is "+ownName+".";
         }else if(guard&&intent.equals("How are you?"))answer=it?"Bene, grazie. È un turno tranquillo per ora. E tu?":"Fine, thanks. How are you doing?";
         else if(guard&&(lower.contains("noia")||lower.contains("annoio")||lower.contains("bored")))answer=it?"Capisco, stare qui può essere pesante. Di cosa ti piacerebbe parlare?":"I understand. Being here can be difficult. What would you like to talk about?";
+        else if(guard&&oneOf(normalized,"va bene","ok","okay","ho capito","capito","d'accordo","understood","all right"))answer=it?"D’accordo. Se hai altre domande, sono qui.":"All right. If you have other questions, I am here.";
         else if(guard&&oneOf(normalized,"grazie","grazie mille","ti ringrazio","thanks","thank you"))answer=it?"Di niente.":"You're welcome.";
         else {
             answer=guard?(it?"Non sono sicuro di aver capito. Puoi spiegarmi meglio?":"I'm not sure I understood. Could you explain?"):(it?"Ti ascolto. Come stai vivendo questo periodo?":"I'm listening. How are you getting through this?");
             if(model){
                 String generated=guard?LocalDialogue.custodyOfficer(t,person,id,desk&&PlayerLife.knowsResident(t,id)?DUTY_NAME:null,contact,previous,raw,it?"it":"en",s):LocalDialogue.custody(t,person,contact,previous,raw,it?"it":"en",s);
                 if(generated!=null&&!generated.isBlank())answer=generated;
-                else if(guard)answer=it?"Non posso rispondere a questa domanda adesso. Posso spiegarti il motivo della custodia, il tempo residuo e le attività disponibili.":"I can't answer that question right now. I can explain the reason for detention, remaining time and available activities.";
+                else if(guard)answer=JusticeLife.custodyExplanation(t,s,it)+(it?" Per altre informazioni, chiedimi del cortile o delle attività.":" For other information, ask about the yard or activities.");
             }
         }
         contact.conversations++;contact.lastDay=s.day;contact.lastMinute=s.minute;contact.lastHeard=raw;
