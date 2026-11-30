@@ -881,6 +881,11 @@ public final class GameSession implements AutoCloseable {
             geoResponse=null;geoDrive=null;
         }
     }
+    private List<GeoDrive.Obstacle> geoStaticObstacles(GeoProjection map,GeoProjection.Point at){
+        var result=new ArrayList<>(GeoGarage.obstacles(town,map,at));
+        result.addAll(GeoResidentialParking.obstacles(town,state,map,at));
+        return result;
+    }
     GeoDrive.Pose geoDriveControl(GeoProjection map,String command,double x,double z,int turn)throws SQLException{
         return geoDriveControl(map,command,x,z,turn,System.nanoTime());
     }
@@ -952,14 +957,15 @@ public final class GameSession implements AutoCloseable {
             }
             var garageCenter=GeoGarage.center(town,map);
             boolean insideGarage=!stolen&&lightKind.isEmpty()&&GeoGarage.parked(town,garageCenter)&&GeoGarage.open(town);
-            var roadApproach=insideGarage?GeoGarage.entrance(garageCenter):point;
+            var underground=GeoResidentialParking.physicalDistrict(map,parkedAt);
+            var roadApproach=insideGarage?GeoGarage.entrance(garageCenter):underground!=null?GeoGarage.entrance(GeoResidentialParking.center(map,underground)):point;
             String node=map.motorNode(roadApproach);
             if(node==null||map.motorNodes.get(node).distance(roadApproach)>30)throw new IllegalArgumentException("No motor road nearby.");
             var candidate=new GeoDrive(stolen,bus,truck,lightKind,node);
             candidate.to=map.motorEdges.get(node).get(0);
             double yaw=parkedHeading!=null?parkedHeading:candidate.heading(map);
             var spawn=map.freeSpace.spawn(parkedAt,yaw,candidate.halfLength(),candidate.halfWidth());
-            if(spawn==null||GeoGarage.obstacles(town,map,spawn).stream().anyMatch(o->GeoDrive.overlaps(spawn,yaw,candidate.halfLength(),candidate.halfWidth(),o)))throw new IllegalArgumentException("Not enough room for the vehicle here.");
+            if(spawn==null||geoStaticObstacles(map,spawn).stream().anyMatch(o->GeoDrive.overlaps(spawn,yaw,candidate.halfLength(),candidate.halfWidth(),o)))throw new IllegalArgumentException("Not enough room for the vehicle here.");
             candidate.enableFree(spawn,yaw);
             if(stolen){
                 var copy=town.copy();var linked=openGeoMotor(copy,state.day);var clock=state.copy();var truth=new ArrayList<TownLife.Event>();var observations=new ArrayList<TownLife.Observation>();
@@ -1028,7 +1034,7 @@ public final class GameSession implements AutoCloseable {
             var destination=map.nearest(pointAt);
             var copy=town.copy();var linked=openGeoMotor(copy,state.day);copy.player.place=destination;copy.player.destination=destination;
             if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.savePose(copy,geoDrive.lightKind,destination,pointAt.x(),pointAt.z(),geoDrive.heading(map));
-            else if(!geoDrive.stolen){copy.player.carPlace=destination;VehicleParkingLife.save(copy,pointAt.x(),pointAt.z(),geoDrive.heading(map));}
+            else if(!geoDrive.stolen){copy.player.carPlace=destination;VehicleParkingLife.save(copy,pointAt.x(),pointAt.z(),geoDrive.heading(map));GeoResidentialParking.markPhysical(copy,state,map,pointAt);}
             else{
                 if(!geoDrive.lightKind.isEmpty())VehicleTheftLife.parkReserveLight(copy,geoDrive.lightKind,destination,pointAt.x(),pointAt.z(),geoDrive.heading(map));
                 if(!geoDrive.bus&&!geoDrive.truck&&geoDrive.lightKind.isEmpty()){
@@ -1067,7 +1073,8 @@ public final class GameSession implements AutoCloseable {
         double budget,traveled;
         double impactVelocity=Math.abs(geoDrive.speed)*3.6;
         if(next.freePosition!=null){
-            var motion=next.arcadeStep(map.freeSpace,command,turn,elapsed,next.targetLimit(map)/3.6,now-driveObstaclesAt<1_600_000_000L?driveObstacles:List.of(),GeoGarage.obstacles(town,map,next.position(map)));
+            boolean b1=GeoResidentialParking.physicalDistrict(map,next.position(map))!=null;
+            var motion=next.arcadeStep(map.freeSpace,command,turn,elapsed,(b1?Math.min(15,next.targetLimit(map)):next.targetLimit(map))/3.6,!b1&&now-driveObstaclesAt<1_600_000_000L?driveObstacles:List.of(),geoStaticObstacles(map,next.position(map)));
             budget=motion.requested();traveled=motion.traveled();
             impactVelocity=Math.max(impactVelocity,next.impactSpeed);
         }else{
@@ -1089,7 +1096,7 @@ public final class GameSession implements AutoCloseable {
         }
         var destination=map.nearest(next.position(map));
         var struck=new ArrayList<GeoProjection.Actor>();
-        if(traveled>.01&&impactVelocity>=5&&now-driveObstaclesAt<1_600_000_000L)
+        if(GeoResidentialParking.physicalDistrict(map,next.position(map))==null&&traveled>.01&&impactVelocity>=5&&now-driveObstaclesAt<1_600_000_000L)
             for(var actor:impactActors){
                 if("FALLEN".equals(actor.pose()))continue;
                 var at=new GeoProjection.Point(actor.x(),actor.z());
@@ -1111,7 +1118,7 @@ public final class GameSession implements AutoCloseable {
             LightMotorLife.set(copy,next.lightKind,"fuel",fuel-units);
             LightMotorLife.set(copy,next.lightKind,"condition",condition-units-impact);
         }else{
-            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-units-impact);
+            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));GeoResidentialParking.markPhysical(copy,state,map,next.position(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-units-impact);
         }
         if(next.lightKind.isEmpty()&&units>0)VehicleDamageLife.travel(copy,next.stolen?VehicleDamageLife.stolen(copy):VehicleDamageLife.own(copy),units);
         int remainder=GeoDrive.fuelRemainder(next.meters,next.lightKind);
