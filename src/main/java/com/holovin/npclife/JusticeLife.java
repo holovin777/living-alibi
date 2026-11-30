@@ -19,9 +19,25 @@ final class JusticeLife {
                 phase>=1&&phase<=3?Math.max(0,get(t,"until")-time(s)):0,
                 get(t,"convictions"),get(t,"fine-paid"),get(t,"fine-outstanding"),get(t,"assaults"));
     }
+    // Persist the offense types for the current case, never infer them from
+    // lifetime counters (older saves may not have these fields).
+    private static final int ASSAULT=1, DISCHARGE=2, THEFT=4;
+    static String custodyExplanation(TownLife.Town t,WorldState s,boolean it){
+        var v=view(t,s);
+        if(!confined(t))return it?"Non sei in custodia.":"You are not in custody.";
+        int mask=get(t,"case-offenses");
+        var reasons=new java.util.ArrayList<String>();
+        if((mask&THEFT)!=0)reasons.add(it?"sospetto furto di veicolo":"suspected vehicle theft");
+        if((mask&ASSAULT)!=0)reasons.add(it?"sospetta aggressione":"suspected assault");
+        if((mask&DISCHARGE)!=0)reasons.add(it?"spari segnalati":"reported gunfire");
+        String reason=reasons.isEmpty()?(it?"Un procedimento registrato; il dettaglio del motivo non è disponibile in questo salvataggio.":"A recorded case; the exact reason is unavailable in this save."):
+                (it?"Motivo registrato: ":"Recorded reason: ")+String.join(", ",reasons)+".";
+        if(v.status().equals("DETAINED"))return reason+(it?" Sei in custodia in attesa della decisione. Mancano ":" You are detained pending a decision. Time until the next stage: ")+v.minutesRemaining()+(it?" minuti.":" minutes.");
+        return reason+(it?" Stai scontando una pena. Tempo residuo: ":" You are serving a sentence. Time remaining: ")+v.minutesRemaining()+(it?" minuti.":" minutes.");
+    }
     // Police knowledge is not the world's ground truth. Persist named testimony,
     // and corroborate each incident independently before authorizing detention.
-    private static void recordReport(TownLife.Town t,WorldState s,boolean officer,boolean armed,List<TownLife.Event> truth,List<TownLife.Observation> observations){
+    private static void recordReport(TownLife.Town t,WorldState s,boolean officer,boolean armed,int offense,List<TownLife.Event> truth,List<TownLife.Observation> observations){
         String actor="visitor:"+t.player.incarnation;
         var self=RebirthLife.child(t);
         var event=truth.stream().filter(e->e.day()==s.day&&e.minute()==s.minute&&e.actorId().equals(actor)).reduce((a,b)->b).orElse(null);
@@ -40,9 +56,10 @@ final class JusticeLife {
         put(t,"evidence:"+sequence+":officer",officer?1:0);
         for(String id:witnesses)put(t,"evidence:"+sequence+":witness:"+id,1);
         if(get(t,"phase")!=1){
-            put(t,"pending",0);put(t,"armed",0);put(t,"confirmed-evidence",0);
+            put(t,"pending",0);put(t,"armed",0);put(t,"confirmed-evidence",0);put(t,"case-offenses",0);
         }
         if(officer||witnesses.size()>=2){
+            put(t,"case-offenses",get(t,"case-offenses")|offense);
             put(t,"confirmed-evidence",get(t,"confirmed-evidence")+1);
             put(t,"pending",Math.addExact(get(t,"pending"),1));
             if(armed)put(t,"armed",1);
@@ -60,20 +77,20 @@ final class JusticeLife {
                        List<TownLife.Event> truth,List<TownLife.Observation> observations){
         requireFree(t);
         put(t,"assaults",Math.addExact(get(t,"assaults"),1));
-        recordReport(t,s,officer,armed,truth,observations);
+        recordReport(t,s,officer,armed,ASSAULT,truth,observations);
     }
     static int discharges(TownLife.Town t){return get(t,"discharges");}
     static void reportDischarge(TownLife.Town t,WorldState s,boolean officer,
                                 List<TownLife.Event> truth,List<TownLife.Observation> observations){
         requireFree(t);
         put(t,"discharges",Math.addExact(discharges(t),1));
-        recordReport(t,s,officer,true,truth,observations);
+        recordReport(t,s,officer,true,DISCHARGE,truth,observations);
     }
     static int thefts(TownLife.Town t){return get(t,"vehicle-thefts");}
     static void reportTheft(TownLife.Town t,WorldState s,boolean officer,List<TownLife.Event> truth,List<TownLife.Observation> observations){
         requireFree(t);
         put(t,"vehicle-thefts",Math.addExact(thefts(t),1));
-        recordReport(t,s,officer,false,truth,observations);
+        recordReport(t,s,officer,false,THEFT,truth,observations);
     }
     static void dispatchDetain(TownLife.Town t,WorldState s,List<TownLife.Event> truth,List<TownLife.Observation> observations){
         if(get(t,"phase")!=1||!sufficientEvidence(t))throw new IllegalArgumentException("No corroborated evidence for detention.");

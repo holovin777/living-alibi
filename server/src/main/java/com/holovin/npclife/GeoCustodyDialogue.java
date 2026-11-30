@@ -12,6 +12,10 @@ final class GeoCustodyDialogue {
         for(String value:values)if(text.equals(value))return true;
         return false;
     }
+    static boolean reasonQuestion(String text){
+        String n=NaturalDialogue.normalize(text);
+        return n.matches(".*\\b(perche (sono|mi trovo) (qui|in custodia|in carcere|in prigione|detenut[oa]|arrestat[oa])|perche mi avete arrestat[oa]|perche mi avete fermat[oa]|cosa ho fatto|che cosa ho fatto|di cosa sono accusat[oa]|qual e l'accusa|qual e il motivo|why (am i|was i) (here|in custody|in jail|in prison|arrested|detained)|what did i do|what am i accused of|what are the charges)\\b.*");
+    }
     static boolean releaseQuestion(String text){
         return oneOf(NaturalDialogue.normalize(text),"quando esco","quando posso uscire","quando mi liberano",
                 "quando mi rilasciate","quanto manca","quanto mi resta da scontare","quanto tempo devo restare qui",
@@ -50,6 +54,7 @@ final class GeoCustodyDialogue {
         boolean ended=lower.matches("(?s)^(ciao ciao|arrivederci|a dopo|ci vediamo|goodbye|bye)[!. ]*$");
         String answer;
         if(ended)answer=it?"Ci vediamo.":"See you.";
+        else if(guard&&reasonQuestion(raw))answer=JusticeLife.custodyExplanation(t,s,it);
         else if(guard&&releaseQuestion(raw)){
             int remaining=JusticeLife.view(t,s).minutesRemaining();
             answer=it?"Alla prossima fase mancano "+remaining+" minuti.":"There are "+remaining+" minutes until the next stage.";
@@ -85,7 +90,8 @@ final class GeoCustodyDialogue {
             answer=guard?(it?"Non sono sicuro di aver capito. Puoi spiegarmi meglio?":"I'm not sure I understood. Could you explain?"):(it?"Ti ascolto. Come stai vivendo questo periodo?":"I'm listening. How are you getting through this?");
             if(model){
                 String generated=guard?LocalDialogue.custodyOfficer(t,person,id,desk&&PlayerLife.knowsResident(t,id)?DUTY_NAME:null,contact,previous,raw,it?"it":"en",s):LocalDialogue.custody(t,person,contact,previous,raw,it?"it":"en",s);
-                answer=requireGenerated(generated,it);
+                if(generated!=null&&!generated.isBlank())answer=generated;
+                else if(guard)answer=it?"Non posso rispondere a questa domanda adesso. Posso spiegarti il motivo della custodia, il tempo residuo e le attività disponibili.":"I can't answer that question right now. I can explain the reason for detention, remaining time and available activities.";
             }
         }
         contact.conversations++;contact.lastDay=s.day;contact.lastMinute=s.minute;contact.lastHeard=raw;

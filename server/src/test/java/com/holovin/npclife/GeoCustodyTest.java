@@ -68,6 +68,22 @@ class GeoCustodyTest {
         assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Arrivederci","it",false).ended());
         assertThrows(IllegalArgumentException.class,()->GeoCustodyDialogue.reply(t,s,"missing","Ciao","it",false));
     }
+    @Test void officerExplainsRecordedReasonWithoutModel(){
+        var s=new WorldState();s.day=2;s.minute=600;var t=TownLife.create(s);
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        var reply=GeoCustodyDialogue.reply(t.copy(),s,GeoCustodyDialogue.DUTY,"Perche sono qui?","it",true);
+        assertTrue(reply.text().contains("sospetto furto di veicolo"));
+        assertTrue(reply.text().contains("60 minuti"));
+        assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Why am I here?","en",true).text().contains("suspected vehicle theft"));
+        assertTrue(GeoCustody.perform(t,s,"custody-reason").message().contains("furto"));
+        assertFalse(GeoCustodyDialogue.reasonQuestion("Perché sei qui?"));
+        s.minute=660;JusticeLife.tick(t,s,new ArrayList<>(),new ArrayList<>());
+        assertTrue(JusticeLife.custodyExplanation(t.copy(),s,true).contains("Stai scontando una pena"));
+        t.industryStocks.remove("combat:"+t.player.incarnation+":justice:case-offenses");
+        var oldSave=GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Di cosa sono accusato?","it",true);
+        assertTrue(oldSave.text().contains("non è disponibile"));
+        assertFalse(oldSave.text().contains("furto"));
+    }
     @Test void truncatedDialogueKeepsOnlyCompleteSentences(){
         assertEquals("Certo!",LocalDialogue.completeReply("Certo! Posso chiedere ma",true));
         assertNull(LocalDialogue.completeReply("Potremmo aggiungere ma",true));
