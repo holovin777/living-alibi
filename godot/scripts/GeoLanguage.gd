@@ -50,6 +50,7 @@ static func custody_action(id: String,label: String) -> String:
         "custody-exercise":return choose("Exercise","Fai esercizi")+" · 10 min"
         "custody-reason":return choose("Ask why you are detained","Chiedi il motivo della custodia")
         "custody-question":return choose("Ask about release","Chiedi quando esci")
+        "custody-fast-forward":return choose("Fast-forward until release","Avanza fino alla liberazione")
         "custody-wait":return choose("Wait 15 minutes","Attendi 15 minuti")
         "custody-yard-enter":return choose("Go to exercise yard","Esci in cortile")
         "custody-yard-return":return choose("Return to cell","Torna in cella")
