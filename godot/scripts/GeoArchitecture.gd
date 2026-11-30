@@ -796,6 +796,12 @@ func bench(record: Dictionary) -> void:
         _box("iron",at+tangent*float(sign_value)*0.65+Vector3.UP*0.25,Vector3(0.09,0.50,0.45),tangent,normal)
     _box("bark",at+Vector3.UP*0.50,Vector3(1.65,0.09,0.49),tangent,normal)
     _box("bark",at+Vector3.UP*0.83+normal*0.22,Vector3(1.65,0.29,0.09),tangent,normal)
+    # A compact bench-end waste basket occupies the existing furniture envelope.
+    if posmod(str(record.get("id","")).hash(),3)==0:
+        var basket:=at+tangent*.65+Vector3.UP*.70
+        _box("litter_bin",basket,Vector3(.32,.38,.32),tangent,normal)
+        _box("iron",basket+Vector3.UP*.20,Vector3(.35,.035,.35),tangent,normal)
+        _rect("litter_slot",basket+normal*.163+Vector3.UP*.08,tangent,.22,.07)
 
 func _foliage(kind: String,at: Vector3,radius: Vector3) -> void:
     var rings:=6
@@ -896,6 +902,8 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
     mat.roughness=0.87
+    if kind=="litter_bin":mat.albedo_color=Color("#53645a")
+    if kind=="litter_slot":mat.albedo_color=Color("#252b28")
     if kind=="planter_clay":mat.albedo_color=Color("#9a5d40")
     if kind=="flower_red":mat.albedo_color=Color("#ad303b")
     if kind=="flower_pink":mat.albedo_color=Color("#dc88ab")
