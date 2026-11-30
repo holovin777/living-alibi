@@ -660,6 +660,7 @@ final class TownLife {
         NatureLife.ensureSources(t);
         CareerLife.ensureEmployers(t);
         RetailLife.ensure(t);
+        CafeLife.ensureShelves(t);
         BusinessLife.ensure(t);
         TechnicalWorkLife.ensure(t);
         IndustryLife.ensure(t);

@@ -18,7 +18,7 @@ final class GeoTerraceService {
         return !weather.raining()&&!weather.snowing()&&CafeLife.open(t,s)&&CafeLife.onDuty(t,s)>0&&s.minute+5<=CafeLife.CLOSE;
     }
     static boolean stocked(TownLife.Town t,Offer offer){
-        return offer.id().equals("espresso")?CafeLife.stock(t)>0:t.retailStock.getOrDefault(offer.id(),0)>0;
+        return offer.id().equals("espresso")?CafeLife.stock(t)>0:CafeLife.shelf(t,CafeLife.ACCOUNT,offer.id())>0;
     }
     private static final String PREFIX="terrace:pending:";
     static final int PREPARE=3, HOLD=15, RETURN=3;
@@ -91,7 +91,7 @@ final class GeoTerraceService {
             CafeLife.consume(t);
             if(linked)c.fatigue=Math.max(0,c.fatigue-5);else t.player.fatigue=Math.max(0,t.player.fatigue-5);
         }else{
-            t.retailStock.merge(o.id(),-1,Integer::sum);
+            CafeLife.takeShelf(t,CafeLife.ACCOUNT,o.id());
             if(o.id().equals("water")){
                 if(linked)c.thirst=Math.max(0,c.thirst-40);else t.player.thirst=Math.max(0,t.player.thirst-40);
             }else{

@@ -2,6 +2,24 @@ package com.holovin.npclife;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class CafeLifeTest {
+    @Test void independentShelvesConserveGoodsAndCash(){
+        var t=TownLife.create(new WorldState());
+        String second="test-cafe";
+        t.employerFunds.put(second,5);
+        t.employerFunds.put(CafeLife.LEGACY_ACCOUNT,100);
+        t.retailStock.put("bread",10);
+        int central=CafeLife.shelf(t,CafeLife.ACCOUNT,"bread");
+        assertEquals(2,CafeLife.buyShelf(t,second,"bread",10));
+        assertEquals(1,t.employerFunds.get(second));
+        assertEquals(104,t.employerFunds.get(CafeLife.LEGACY_ACCOUNT));
+        assertEquals(8,t.retailStock.get("bread"));
+        assertEquals(2,CafeLife.shelf(t.copy(),second,"bread"));
+        assertEquals(central,CafeLife.shelf(t,CafeLife.ACCOUNT,"bread"));
+        CafeLife.takeShelf(t,second,"bread");
+        CafeLife.takeShelf(t,second,"bread");
+        assertThrows(IllegalArgumentException.class,()->CafeLife.takeShelf(t,second,"bread"));
+        assertEquals(0,CafeLife.buyShelf(t,second,"bread",10));
+    }
     @Test void inventoryAndPaidRestockPersistInTownCopy(){
         var s=new WorldState();var t=TownLife.create(s);
         t.industryStocks.put(CafeLife.STOCK,1);

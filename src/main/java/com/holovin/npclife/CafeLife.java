@@ -21,6 +21,39 @@ final class CafeLife {
     }
     // Existing saves receive a one-time opening inventory; zero is never reset.
     static int stock(TownLife.Town t){return t.industryStocks.getOrDefault(STOCK,CAPACITY);}
+    static final int WATER_CAPACITY=48, BREAD_CAPACITY=32;
+    static String shelfKey(String account,String item){
+        if(!java.util.Set.of("water","bread").contains(item))throw new IllegalArgumentException("Unknown cafe shelf item.");
+        return "cafe:shelf:"+account+":"+item;
+    }
+    static int shelf(TownLife.Town t,String account,String item){
+        return t.industryStocks.getOrDefault(shelfKey(account,item),0);
+    }
+    static void takeShelf(TownLife.Town t,String account,String item){
+        int n=shelf(t,account,item);
+        if(n<=0)throw new IllegalArgumentException("Cafe item sold out.");
+        t.industryStocks.put(shelfKey(account,item),n-1);
+    }
+    // Paid wholesale transfer: money and stock move between actual accounts.
+    static int buyShelf(TownLife.Town t,String account,String item,int requested){
+        if(!t.employerFunds.containsKey(account)||account.equals(LEGACY_ACCOUNT))return 0;
+        int capacity=item.equals("water")?WATER_CAPACITY:BREAD_CAPACITY;
+        int cost=item.equals("water")?1:2;
+        int available=Math.max(0,t.retailStock.getOrDefault(item,0));
+        int n=Math.min(Math.max(0,requested),Math.min(Math.max(0,capacity-shelf(t,account,item)),Math.min(available,Math.max(0,t.employerFunds.getOrDefault(account,0))/cost)));
+        if(n<=0||!SupplyChainLife.pay(t,account,LEGACY_ACCOUNT,n*cost))return 0;
+        t.retailStock.put(item,available-n);
+        t.industryStocks.put(shelfKey(account,item),shelf(t,account,item)+n);
+        return n;
+    }
+    static void ensureShelves(TownLife.Town t){
+        for(String item:java.util.List.of("water","bread")){
+            String key=shelfKey(ACCOUNT,item);
+            if(t.industryStocks.containsKey(key))continue;
+            t.industryStocks.put(key,0);
+            buyShelf(t,ACCOUNT,item,8);
+        }
+    }
     static boolean staff(TownLife.Citizen c){
         return c.alive&&c.employed&&c.workplace==TownLife.Place.CAFE&&"Barista".equals(c.occupation);
     }
@@ -65,14 +98,14 @@ final class CafeLife {
         for(var c:guests){
             if(remaining==0)break;
             String item;int price;
-            if(c.thirst>=35&&t.retailStock.getOrDefault("water",0)>0){item="water";price=1;}
-            else if(c.hunger>=40&&c.money>=13&&t.retailStock.getOrDefault("bread",0)>0){item="bread";price=3;}
+            if(c.thirst>=35&&shelf(t,ACCOUNT,"water")>0){item="water";price=1;}
+            else if(c.hunger>=40&&c.money>=13&&shelf(t,ACCOUNT,"bread")>0){item="bread";price=3;}
             else if(c.fatigue>=25&&stock(t)>0){item="espresso";price=1;}
             else continue;
             int funds=Math.addExact(t.employerFunds.getOrDefault(ACCOUNT,0),price);
             if(item.equals("espresso")){consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
             else{
-                t.retailStock.merge(item,-1,Integer::sum);
+                takeShelf(t,ACCOUNT,item);
                 if(item.equals("water"))c.thirst=Math.max(0,c.thirst-40);
                 else c.hunger=Math.max(0,c.hunger-35);
             }
@@ -85,7 +118,11 @@ final class CafeLife {
     static void tick(TownLife.Town t,WorldState s){
         ensure(t);
         if(BusinessSolvencyLife.suspended(t,ACCOUNT))return;
-        if((s.minute==480||s.minute==720||s.minute==960)&&FoodSupplyLife.once(t,"cafe-import",s.day,s.minute))
+        ensureShelves(t);
+        if((s.minute==480||s.minute==720||s.minute==960)&&FoodSupplyLife.once(t,"cafe-import",s.day,s.minute)){
             restock(t,24);
+            buyShelf(t,ACCOUNT,"water",16);
+            buyShelf(t,ACCOUNT,"bread",12);
+        }
     }
 }

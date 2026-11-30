@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Independent cafe shelves: water and bread are now stored by employer account in the existing persistent stock ledger. A paid wholesale transfer moves actual inventory out of the market into the cafe, credits the market and debits the cafe. Capacities are 48 water and 32 bread; startup purchases up to eight portions each and regular purchases at the existing replenishment times. Indoor orders, terrace orders and autonomous customers now consume the cafe shelf, not the market shelf. The generic per-account shelf API is tested with a second independent test account, but only Bar Centrale is registered as a playable cafe. Wholesale costs and menu prices are provisional; competition, independent ownership of multiple mapped cafes and separate coffee inventory still need implementation.
+
+
 Bar Centrale finance: the cafe now has its own bar-centrale employer account. A one-time migration transfers 20% of available retail cash (up to 300 game euros) from shop-assistant into it when the account is absent; zero balances are preserved. Indoor linked-adult orders, autonomous cafe customers, terrace sales and coffee replenishment use the separate account. In staffed worlds Barista is a funded role managed by the existing payroll, arrears, suspension, business acquisition and governance systems. A suspended cafe cannot serve or send terrace workers. The starting capital split and existing prices/wages are provisional balancing choices; no new cash is minted. Shared water/bread stock, legacy non-staffed wages, a separate per-OSM-business ledger, competitive pricing and reviews remain outside this pass.
 
 
