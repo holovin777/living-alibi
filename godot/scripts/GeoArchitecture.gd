@@ -249,9 +249,9 @@ func _church_front(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: flo
         var base:=mid+tangent*u*width*.5+normal*(.15+curve*u*u)
         # Offset ornaments in front of the maximum local curvature.
         base+=normal*(curve*(2.0*absf(u)/bays+1.0/(bays*bays))+.08)
-        var portal_width:=bay*.52
+        var portal_width:=minf(bay*.52,lower*.77)
         var portal_height:=lower*.73
-        _duomo_arch("duomo_recess",base,tangent,normal,bay*.77,lower*.86,.13)
+        _duomo_arch("duomo_recess",base,tangent,normal,minf(bay*.77,lower*1.34),lower*.86,.13)
         var door:=base+normal*.12
         _rect("door",door+Vector3.UP*portal_height*.44,tangent,portal_width,portal_height*.88)
         _rect("duomo_cream",door+normal*.02+Vector3.UP*portal_height*.44,tangent,.055,portal_height*.88)
@@ -267,7 +267,7 @@ func _church_front(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: flo
         _duomo_pilaster(upbase+tangent*float(u)*upper_width+normal*.11,tangent,normal,upper,minf(.52,upper_width*.07))
     for side in [-1.0,1.0]:
         var base:=upbase+tangent*float(side)*upper_width*.245+Vector3.UP*upper*.13+normal*.06
-        var ww:=upper_width*.28
+        var ww:=minf(upper_width*.28,upper*.85)
         var wh:=upper*.71
         _duomo_arch("duomo_glass",base,tangent,normal,ww,wh,.10)
         for k in range(1,6):
