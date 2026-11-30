@@ -84,6 +84,12 @@ const WorkPanel=preload("res://scripts/GeoWorkPanel.gd")
 const PropertyPanel=preload("res://scripts/GeoPropertyPanel.gd")
 const PropertyScenery=preload("res://scripts/GeoPropertyScenery.gd")
 var property_scenery: Node3D
+var ground_visual: MeshInstance3D
+var ground_shape: CollisionShape3D
+var ground_extent:=Vector2(2500,2500)
+var ground_material: StandardMaterial3D
+var parking_ground: Node3D
+var parking_ground_key: int=0
 const FireVisual=preload("res://scripts/GeoFireVisual.gd")
 var fire_visual: Node3D
 var phone_panel: PanelContainer
@@ -416,18 +422,19 @@ func _ready() -> void:
         lamp_pool.append(light)
     var ground := StaticBody3D.new()
     add_child(ground)
-    var plane := CollisionShape3D.new()
-    plane.shape=WorldBoundaryShape3D.new()
-    ground.add_child(plane)
-    var ground_visual := MeshInstance3D.new()
+    ground_shape=CollisionShape3D.new()
+    ground_shape.shape=WorldBoundaryShape3D.new()
+    ground.add_child(ground_shape)
+    ground_visual=MeshInstance3D.new()
     var floor_mesh := PlaneMesh.new()
     var extent := Vector2(2500,2500)
     for raw in city.get("graph",{}).get("nodes",{}).values():
         var point: Array=raw
         extent=extent.max(Vector2(absf(float(point[0])),absf(float(point[1])))+Vector2(512,512))
+    ground_extent=extent
     floor_mesh.size=extent*2.0
     ground_visual.mesh=floor_mesh
-    var ground_material:=_material(Color("#a4a98c"))
+    ground_material=_material(Color("#a4a98c"))
     Textures.surface(ground_material,surface_textures["grass"],0.42)
     ground_visual.material_override=ground_material
     add_child(ground_visual)
@@ -806,7 +813,7 @@ func _physics_process(delta: float) -> void:
         for chunk in chunks.values():
             for control in chunk.get_node("RoadControls").get_children():
                 Signals.update(control,second)
-    property_scenery.animate(delta)
+    property_scenery.animate(delta,walker.position,driving)
     if not is_instance_valid(fire_visual):
         fire_visual=FireVisual.new()
         add_child(fire_visual)
@@ -940,6 +947,58 @@ func _physics_process(delta: float) -> void:
     if street_timer>=0.5:
         street_timer=0
         _update_navigation()
+
+# The previous infinite WorldBoundaryShape prevented any descent below y=0.
+# Split the flat ground into collision-complete tiles around the real ramp holes.
+func _sync_parking_ground() -> void:
+    if not is_instance_valid(ground_shape):return
+    var holes: Array[Rect2]=property_scenery.parking_holes()
+    var signature:=hash(holes)
+    if signature==parking_ground_key:return
+    parking_ground_key=signature
+    if is_instance_valid(parking_ground):
+        remove_child(parking_ground)
+        parking_ground.queue_free()
+        parking_ground=null
+    ground_shape.set_deferred("disabled",not holes.is_empty())
+    ground_visual.visible=holes.is_empty()
+    if holes.is_empty():return
+    parking_ground=Node3D.new()
+    parking_ground.name="ParkingGroundCutouts"
+    add_child(parking_ground)
+    var xs: Array[float]=[-ground_extent.x,ground_extent.x]
+    var zs: Array[float]=[-ground_extent.y,ground_extent.y]
+    for hole in holes:
+        xs.append(hole.position.x)
+        xs.append(hole.end.x)
+        zs.append(hole.position.y)
+        zs.append(hole.end.y)
+    xs.sort()
+    zs.sort()
+    for i in range(xs.size()-1):
+        for j in range(zs.size()-1):
+            var size:=Vector2(xs[i+1]-xs[i],zs[j+1]-zs[j])
+            if size.x<.001 or size.y<.001:continue
+            var middle:=Vector2((xs[i]+xs[i+1])*.5,(zs[j]+zs[j+1])*.5)
+            if holes.any(func(h: Rect2):return h.has_point(middle)):continue
+            var surface:=MeshInstance3D.new()
+            var mesh:=PlaneMesh.new()
+            mesh.size=size
+            surface.mesh=mesh
+            surface.material_override=ground_material
+            surface.position=Vector3(middle.x,0,middle.y)
+            parking_ground.add_child(surface)
+            var body:=StaticBody3D.new()
+            body.position=Vector3(middle.x,-.20,middle.y)
+            var collider:=CollisionShape3D.new()
+            var shape:=BoxShape3D.new()
+            shape.size=Vector3(size.x,.40,size.y)
+            collider.shape=shape
+            body.add_child(collider)
+            parking_ground.add_child(body)
+
+func _parking_pose(x: float,z: float) -> Vector3:
+    return Vector3(x,1.05+property_scenery.parking_height(Vector2(x,z)),z)
 
 func _stream() -> void:
     if not room.is_empty():return
@@ -1267,7 +1326,9 @@ func _home_direction(pos: Vector2,target: Vector2) -> String:
 func _update_navigation() -> void:
     if not is_instance_valid(walker) or not is_instance_valid(city_map):return
     _update_daylight()
-    property_scenery.sync(residents.world.get("propertyScenery",{}) if room.is_empty() and residents.connected else {})
+    if residents.connected or not room.is_empty():
+        property_scenery.sync(residents.world.get("propertyScenery",{}) if room.is_empty() else {})
+        _sync_parking_ground()
     var pos:=Vector2(walker.position.x,walker.position.z)
     var raw_home: Dictionary=residents.world.get("homeLocation") if residents.world.get("homeLocation") is Dictionary else {}
     var home:=_resolve_home_location(raw_home)
@@ -1556,7 +1617,7 @@ func _drive_pose(pose: Dictionary) -> void:
         var suspension: Dictionary=pose.get("suspension",{})
         drive_heave_target=float(suspension.get("heave",0.0))
         var now:=Time.get_ticks_msec()
-        var next_goal:=Vector3(float(pose["x"]),1.05,float(pose["z"]))
+        var next_goal:=_parking_pose(float(pose["x"]),float(pose["z"]))
         var pose_gap:=now-drive_last_pose_msec
         var message:=str(pose.get("message",""))
         drive_prediction_allowed=was_driving and next_goal.distance_to(drive_goal)>0.025 and (message.is_empty() or message=="Driving.") and absf(server_drive_speed)>0.5
@@ -1569,7 +1630,7 @@ func _drive_pose(pose: Dictionary) -> void:
         drive_blend_start=walker.position
         drive_blend_yaw=walker.rotation.y
         drive_blend=0.0
-        drive_goal=Vector3(float(pose["x"]),1.05,float(pose["z"]))
+        drive_goal=next_goal
         drive_heading=float(pose.get("heading",0))
         if not was_driving:
             if not pending_occupied_car.is_empty() and bool(pose.get("stolen",false)):
@@ -1604,7 +1665,7 @@ func _drive_pose(pose: Dictionary) -> void:
             if is_instance_valid(own_motorcycle):own_motorcycle.hide()
     elif was_driving:
         _reset_driving_view()
-        walker.position=Vector3(float(pose["x"]),1.05,float(pose["z"]))
+        walker.position=_parking_pose(float(pose["x"]),float(pose["z"]))
         walker.velocity=Vector3.ZERO
         _stream()
 
@@ -1690,7 +1751,10 @@ func _drive_frame(delta: float) -> void:
         head.position.y+=entry_offset*.22
         if drive_exit_pending:drive_door_wait=maxf(0.0,drive_door_wait-delta)
     driving_body.rotation.y=walker.rotation.y
-    driving_body.rotation.x=lerpf(driving_body.rotation.x,drive_pitch,minf(1.0,delta*8.0))
+    var forward:=Vector2(-sin(walker.rotation.y),-cos(walker.rotation.y))
+    var center:=Vector2(walker.position.x,walker.position.z)
+    var grade:=atan2(property_scenery.parking_height(center+forward)-property_scenery.parking_height(center-forward),2.0)
+    driving_body.rotation.x=lerpf(driving_body.rotation.x,drive_pitch+grade,minf(1.0,delta*8.0))
     driving_body.rotation.z=lerpf(driving_body.rotation.z,drive_roll,minf(1.0,delta*8.0))
     head.rotation.z=lerpf(head.rotation.z,drive_roll*0.65,minf(1.0,delta*8.0))
     drive_speed=lerpf(drive_speed,server_drive_speed,minf(delta*5.0,1.0))
@@ -1754,6 +1818,7 @@ func _predict_drive_frame(delta: float) -> void:
         drive_prediction_speed=0.0
         return
     walker.position+=motion
+    walker.position.y=_parking_pose(walker.position.x,walker.position.z).y
     walker.rotation.y=yaw
 
 func _sync_civilian(record,pos: Vector2) -> void:
@@ -1983,7 +2048,8 @@ func _sync_parked_vehicle(node: Node3D,record,pos: Vector2,offset: Vector3) -> v
         return
     var location:=Vector2(float(record["x"]),float(record["z"]))
     node.visible=pos.distance_to(location)<=110
-    node.position=Vector3(location.x,0,location.y)+offset
+    var level: float=property_scenery.parking_height(location) if node==owned_car else 0.0
+    node.position=Vector3(location.x,level,location.y)+offset
     node.rotation.y=float(record.get("heading",0))
     var id:=str(record.get("id",""))
     var kind: String="BUS" if id=="municipal-reserve-bus" else ("TRUCK" if id=="freight-reserve-truck" else ("SCOOTER" if id.ends_with("scooter") else ("MOTORCYCLE" if id.ends_with("motorcycle") else "CAR")))
