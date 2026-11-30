@@ -90,6 +90,7 @@ var ground_extent:=Vector2(2500,2500)
 var ground_material: StandardMaterial3D
 var parking_ground: Node3D
 var parking_ground_key: int=0
+var parking_holes_cache: Array[Rect2]=[]
 const FireVisual=preload("res://scripts/GeoFireVisual.gd")
 var fire_visual: Node3D
 var phone_panel: PanelContainer
@@ -956,6 +957,13 @@ func _sync_parking_ground() -> void:
     var signature:=hash(holes)
     if signature==parking_ground_key:return
     parking_ground_key=signature
+    parking_holes_cache=holes
+    # Land polygons are separate meshes above the ground. Clip them too,
+    # otherwise grass/parking asphalt can visually seal an open ramp.
+    for chunk in chunks.values():
+        for child in chunk.get_children():
+            if child is MeshInstance3D and child.has_meta("parking_land_source"):
+                child.mesh=_parking_land_mesh(child.get_meta("parking_land_source"))
     if is_instance_valid(parking_ground):
         remove_child(parking_ground)
         parking_ground.queue_free()
@@ -3408,9 +3416,61 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
                     mat.set_shader_parameter("square_axis",axis)
                     mat.set_shader_parameter("square_length",hi.x-lo.x)
                     mat.set_shader_parameter("square_width",hi.y-lo.y)
-        _surface(node,batches[kind],land_materials[kind],false)
+        _surface(node,batches[kind],land_materials[kind],false,true,true)
 
-func _surface(parent: Node3D,vertices: PackedVector3Array,material: Material,collision: bool,visual: bool=true) -> void:
+# Subtract an axis-aligned ramp opening from convex land triangles.
+# The four disjoint pieces avoid filling holes as ordinary outer polygons.
+func _parking_half(poly: PackedVector3Array,axis: int,bound: float,less: bool) -> PackedVector3Array:
+    var result:=PackedVector3Array()
+    if poly.is_empty():return result
+    var prev: Vector3=poly[poly.size()-1]
+    var prev_in: bool=prev[axis]<=bound if less else prev[axis]>=bound
+    for at in poly:
+        var inside: bool=at[axis]<=bound if less else at[axis]>=bound
+        if inside!=prev_in:
+            var f: float=(bound-prev[axis])/(at[axis]-prev[axis])
+            result.append(prev.lerp(at,f))
+        if inside:result.append(at)
+        prev=at
+        prev_in=inside
+    return result
+
+func _parking_land_mesh(source: PackedVector3Array) -> ArrayMesh:
+    var vertices:=PackedVector3Array()
+    if parking_holes_cache.is_empty():
+        vertices=source
+    else:
+        for i in range(0,source.size(),3):
+            var pieces: Array[PackedVector3Array]=[PackedVector3Array([source[i],source[i+1],source[i+2]])]
+            for hole in parking_holes_cache:
+                var next: Array[PackedVector3Array]=[]
+                for poly in pieces:
+                    var bounds:=Rect2(Vector2(poly[0].x,poly[0].z),Vector2.ZERO)
+                    for v in poly:bounds=bounds.expand(Vector2(v.x,v.z))
+                    if not bounds.intersects(hole):
+                        next.append(poly)
+                        continue
+                    var left:=_parking_half(poly,0,hole.position.x,true)
+                    var right:=_parking_half(poly,0,hole.end.x,false)
+                    var middle:=_parking_half(_parking_half(poly,0,hole.position.x,false),0,hole.end.x,true)
+                    var top:=_parking_half(middle,2,hole.position.y,true)
+                    var bottom:=_parking_half(middle,2,hole.end.y,false)
+                    for part in [left,right,top,bottom]:
+                        if part.size()>=3:next.append(part)
+                pieces=next
+            for poly in pieces:
+                for n in range(1,poly.size()-1):
+                    vertices.append(poly[0])
+                    vertices.append(poly[n])
+                    vertices.append(poly[n+1])
+    if vertices.is_empty():return null
+    var builder:=SurfaceTool.new()
+    builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for v in vertices:builder.add_vertex(v)
+    builder.generate_normals()
+    return builder.commit()
+
+func _surface(parent: Node3D,vertices: PackedVector3Array,material: Material,collision: bool,visual: bool=true,parking_land: bool=false) -> void:
     if vertices.is_empty():return
     var builder := SurfaceTool.new()
     builder.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -3419,6 +3479,9 @@ func _surface(parent: Node3D,vertices: PackedVector3Array,material: Material,col
     var mesh := builder.commit()
     var instance := MeshInstance3D.new()
     instance.mesh=mesh
+    if parking_land:
+        instance.set_meta("parking_land_source",vertices)
+        instance.mesh=_parking_land_mesh(vertices)
     instance.material_override=material
     instance.visible=visual
     parent.add_child(instance)
