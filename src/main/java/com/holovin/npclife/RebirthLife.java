@@ -850,9 +850,9 @@ final class RebirthLife {
     static Cafe cafe(TownLife.Town t,int day,int minute){
         var c=child(t);
         if(!linkedAdult(t,c)||c.place!=TownLife.Place.CAFE||!awakePresent(c)||atHome(c))return null;
-        boolean open=minute>=420&&minute<1260&&!EmploymentLife.sick(c,day);
+        boolean open=CafeLife.open(t,day,minute)&&!EmploymentLife.sick(c,day);
         var orders=List.of(
-                new CafeOption("espresso","Espresso",1,5,open&&minute+5<=1260&&c.money>=1&&c.fatigue>0),
+                new CafeOption("espresso","Espresso",1,5,open&&minute+5<=1260&&c.money>=1&&c.fatigue>0&&CafeLife.stock(t)>0),
                 new CafeOption("water","Bottled water",1,5,open&&minute+5<=1260&&c.money>=1&&c.thirst>0&&t.retailStock.getOrDefault("water",0)>0),
                 new CafeOption("bread","Bread snack",3,5,open&&minute+5<=1260&&c.money>=3&&c.hunger>0&&t.retailStock.getOrDefault("bread",0)>0));
         return new Cafe("Bar Centrale","07:00–21:00",open,orders,
@@ -879,7 +879,7 @@ final class RebirthLife {
         int funds=Math.addExact(t.employerFunds.getOrDefault("shop-assistant",0),order.price());
         c.money-=order.price();t.employerFunds.put("shop-assistant",funds);
         switch(action){
-            case "espresso" -> c.fatigue=Math.max(0,c.fatigue-5);
+            case "espresso" -> {CafeLife.consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
             case "water" -> {t.retailStock.merge("water",-1,Integer::sum);c.thirst=Math.max(0,c.thirst-40);}
             case "bread" -> {t.retailStock.merge("bread",-1,Integer::sum);c.hunger=Math.max(0,c.hunger-35);}
             default -> throw new IllegalArgumentException("Unknown order.");

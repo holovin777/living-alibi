@@ -32,17 +32,17 @@ final class GeoProjection {
     static String serviceItalian(TownLife.Place p){return switch(p){
         case PIZZERIA->"Pizzeria";case GELATERIA->"Gelateria";case RESTAURANT->"Ristorante";case PHARMACY->"Farmacia";case BARBERSHOP->"Barbiere";case SUPERMARKET->"Supermercato";case HOTEL->"Albergo";case CAFE->"Bar Centrale";case BAKERY->"Panetteria";case MARKET->"Mercato";case LIBRARY->"Biblioteca";case OFFICE->"Uffici comunali";case CLINIC->"Clinica";case SCHOOL->"Scuola";case WORKSHOP->"Officina";case FACTORY->"Fabbrica";case PORTICI->"Studio tatuaggi";case PARK->"Parco";case CENTRO->"Centro storico";case GIARDINI->"Giardini comunali";case STAZIONE->"Stazione";case FUEL_STATION->"Distributore";default->p.label;};}
     static boolean serviceAccessible(TownLife.Town t,WorldState s,TownLife.Place p){
-        return !FireRecoveryLife.closed(t,p)&&(VenueLife.isVenue(p)?VenueLife.open(p,s.minute)&&VenueLife.onDuty(t,s,p):p!=TownLife.Place.CAFE||s.minute>=420&&s.minute<1260);
+        return !FireRecoveryLife.closed(t,p)&&(VenueLife.isVenue(p)?VenueLife.open(p,s.minute)&&VenueLife.onDuty(t,s,p):p!=TownLife.Place.CAFE||CafeLife.open(t,s));
     }
     List<CityService> cityServices(TownLife.Town t,WorldState s){
         var counts=new EnumMap<TownLife.Place,Integer>(TownLife.Place.class);
         for(var c:t.people.values())if(c.alive&&c.travelRemaining==0&&indoor(c))counts.merge(c.place,1,Integer::sum);
         return CITY_SERVICES.stream().map(p->{
             boolean venue=VenueLife.isVenue(p);
-            long staff=venue?VenueLife.staffCount(t,p):0,duty=venue?VenueLife.dutyCount(t,s,p):0;
+            long staff=venue?VenueLife.staffCount(t,p):p==TownLife.Place.CAFE?CafeLife.staffCount(t):0,duty=venue?VenueLife.dutyCount(t,s,p):p==TownLife.Place.CAFE?CafeLife.onDuty(t,s):0;
             int opens=venue?VenueLife.opens(p):p==TownLife.Place.CAFE?420:0;
             int closes=venue?VenueLife.closes(p):p==TownLife.Place.CAFE?1260:1440;
-            String status=!entranceAvailable(p)?"NO_BUILDING":FireRecoveryLife.closed(t,p)?"UNAVAILABLE":s.minute<opens||s.minute>=closes?"CLOSED":venue&&duty==0?"NO_STAFF":"OPEN";
+            String status=!entranceAvailable(p)?"NO_BUILDING":FireRecoveryLife.closed(t,p)?"UNAVAILABLE":s.minute<opens||s.minute>=closes?"CLOSED":(venue||p==TownLife.Place.CAFE&&StaffingLife.enabled(t))&&duty==0?"NO_STAFF":"OPEN";
             return new CityService(district(p),hasInterior(p)?"INTERIOR":"PUBLIC",serviceItalian(p),hasInterior(p)&&entranceAvailable(p),counts.getOrDefault(p,0),"OPEN".equals(status),status,staff,duty,opens,closes);
         }).toList();
     }

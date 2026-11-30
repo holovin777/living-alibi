@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Cafe economy pass: the existing fictional Bar Centrale now consumes finite coffee inventory for espresso orders, and the stock persists in the existing industry ledger. Paid replenishment at 08:00, 12:00 and 16:00 uses the shared retail account and regional supplier; no money is created by restocking. In staffing-enabled worlds service requires a present, healthy barista on duty. Legacy small worlds retain their previous opening-hour behavior. The geographic service status exposes actual staff and on-duty counts. The existing cafe purchase, rest and conversation actions remain intact. This is one simulated cafe, not a per-OSM-business mapping: terraces, outdoor seating animations, individual ownership, and waiter jobs are still separate work. Gameplay stock capacity and import cost are provisional balancing decisions.
+
+
 Outdoor cafe pass: importer detail version 14 collects mapped cafe/bar/restaurant nodes unless explicitly tagged outdoor_seating=no. Ducale enrichment v6 proposes at most four two-seat tables per mapped business, constrained to the square and away from existing graph routes, buildings, arcade columns, lamps, trees and benches. Furniture geometry (iron legs, chairs, cups and coffee) is batched in Godot; the same conservative 1.8m footprint is exported to Java and a static collision box is installed locally. These are provisional layouts, not a survey of licensed terraces. No business names or locations are fabricated when the cache has no POIs. An OSM refresh may be needed for old extracts. No NPC seating, cafe service, purchases, opening hours or employee assignment has been added in this pass.
 
 

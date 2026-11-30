@@ -63,6 +63,7 @@ final class FoodSupplyLife {
         t.industryStocks.put(key,now);return true;
     }
     static void tick(TownLife.Town t,WorldState s){
+        CafeLife.tick(t,s);
         if(!StaffingLife.enabled(t))return;
         if((s.minute==480||s.minute==720||s.minute==960)&&once(t,"import",s.day,s.minute)
             &&SupplyChainLife.attending(t,LOGISTICS_DEPOT,"Warehouse worker")){
