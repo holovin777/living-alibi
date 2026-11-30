@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Terrace order lifecycle: ordering creates a saved pending record scoped to the player's incarnation and exact chair ID. The seat is excluded from NPC allocation until the order expires, is cancelled or is collected. Preparation takes three simulated minutes; the player reopens F and collects/pays when ready. The order expires 15 minutes after readiness. Collection revalidates staffing, stock, weather, funds, proximity and the exact seat, then atomically debits the player, consumes the item, credits the cafe and removes the pending record. Cancellation/expiry do not charge or consume inventory. No stock is reserved during preparation, so an order can become unavailable. The existing waiter round remains independent of the order and no specific physical delivery or table cleaning animation has been implemented. Persistent worlds advance normally; nonpersistent orders advance preparation time immediately.
+
+
 Terrace waiter rounds: when at least two real Bar Centrale baristas are on duty, one worker can be projected outdoors with the existing identity, apron and a tray with cups. The other remains inside. A deterministic 24-minute round approaches a safe table-side point, pauses, and returns; outdoor projection is suppressed in bad weather and when the worker is sick, traveling or injured. The entire straight route from the mapped service entrance must be collision-free and no more than 45m, so no rounds appear if that logical cafe is not near a reachable terrace. Indoor projection excludes the same worker during the round. Godot interpolates the target using its collision-aware pedestrian motion. This is a visual service round, not a new job contract or a timed delivery of a specific order; payment remains the immediate server-validated action introduced previously.
 
 

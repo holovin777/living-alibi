@@ -394,6 +394,8 @@ final class GeoProjection {
         if(cafeSeats.isEmpty()||s.minute<420||s.minute>=1260||WeatherLife.at(s.day,s.minute).raining()||WeatherLife.at(s.day,s.minute).snowing())return Map.of();
         var guests=new LinkedHashMap<String,CafeSeat>();
         var taken=new HashSet<String>();
+        String reserved=GeoTerraceService.reservedSeat(t,s);
+        if(!reserved.isEmpty())taken.add(reserved);
         var candidates=t.people.values().stream().filter(c->c.alive&&c.age>=18&&c.travelRemaining==0&&c.place==TownLife.Place.CENTRO
             &&"FREE_TIME".equals(c.activity)&&outdoor(c)&&!RebirthLife.linkedAdult(t,c)&&!NpcTransportLife.displaced(t,c,s)
             &&!PedestrianImpactLife.fallen(t,s,c)&&!PedestrianEmergencyLife.waiting(t,c)&&!NpcJusticeLife.confined(t,c,s)
@@ -415,10 +417,14 @@ final class GeoProjection {
         }
         return guests;
     }
-    boolean nearFreeTerraceSeat(TownLife.Town t,WorldState s,Point player){
-        if(!freeSpace.clear(player,.30))return false;
+    String nearFreeTerraceSeatId(TownLife.Town t,WorldState s,Point player){
+        if(!freeSpace.clear(player,.30))return "";
         var occupied=new HashSet<>(squareGuests(t,s).values());
-        return cafeSeats.stream().anyMatch(seat->!occupied.contains(seat)&&seat.approach().distance(player)<.62);
+        return cafeSeats.stream().filter(seat->!occupied.contains(seat)&&seat.approach().distance(player)<.62)
+            .min(Comparator.comparingDouble(seat->seat.approach().distance(player))).map(CafeSeat::id).orElse("");
+    }
+    boolean nearFreeTerraceSeat(TownLife.Town t,WorldState s,Point player){
+        return !nearFreeTerraceSeatId(t,s,player).isEmpty();
     }
     // The side of a table is not its occupied chair approach. Keep a waiter
     // outside the furniture footprint and reject unsafe routes in both directions.
@@ -1045,7 +1051,7 @@ final class GeoProjection {
         if(confined){availableActions.clear();availableActions.addAll(GeoCustody.choices(t,s));}
         availableActions.addAll(GeoLocalActions.extras(t,s,room,privateRoom,room!=null&&point(room).distance(player)<=12,room==null&&GeoLocalActions.encounter(t,s,nearby.subList(0,Math.min(96,nearby.size())),player)));
         if(room==null&&!confined&&cafeSeats.stream().anyMatch(seat->seat.approach().distance(viewer)<.62))
-            availableActions.addAll(GeoTerraceService.choices(t,s,nearFreeTerraceSeat(t,s,viewer)));
+            availableActions.addAll(GeoTerraceService.choices(t,s,nearFreeTerraceSeatId(t,s,viewer)));
         return new View(s.day,s.minute,population,commuting,(room==null?nearby.subList(0,Math.min(96,nearby.size())):inside).stream().map(a->a.withAppearance(t)).toList(),
             district(p.place),district(nearest),canEnter,rebirth?linked!=null&&linked.alive:p.alive,confined,rebirth,linked!=null?linked.money:p.money,linked!=null?linked.hunger:p.hunger,linked!=null?linked.thirst:p.thirst,linked!=null?linked.health:p.health,linked!=null?linked.fatigue:p.fatigue,linked!=null?RebirthLife.hygiene(t,linked):p.hygiene,
             p.carPlace==null?null:p.carPlace.name(),p.cycling,p.carPlace==null?null:district(p.carPlace),

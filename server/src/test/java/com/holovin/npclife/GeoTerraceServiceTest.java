@@ -16,16 +16,31 @@ class GeoTerraceServiceTest {
         worker.travelRemaining=0;worker.activity="WORKING";worker.sickUntilDay=0;
         t.industryStocks.put(CafeLife.STOCK,1);
         int before=t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0);
-        assertTrue(GeoTerraceService.choices(t,s,false).isEmpty());
+        assertTrue(GeoTerraceService.choices(t,s,"").isEmpty());
         worker.activity="AT_HOME";
-        assertTrue(GeoTerraceService.choices(t,s,true).isEmpty());
+        assertTrue(GeoTerraceService.choices(t,s,"table:-1").isEmpty());
         worker.activity="WORKING";
-        assertTrue(GeoTerraceService.choices(t,s,true).stream().anyMatch(o->o.id().equals("local-terrace-espresso")));
-        GeoTerraceService.perform(t,s,"local-terrace-espresso",true);
+        assertTrue(GeoTerraceService.choices(t,s,"table:-1").stream().anyMatch(o->o.id().equals("local-terrace-espresso")));
+        GeoTerraceService.perform(t,s,"local-terrace-espresso","table:-1");
+        assertEquals(20,t.player.money);assertEquals(40,t.player.fatigue);
+        assertEquals(1,CafeLife.stock(t));assertEquals(before,t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0));
+        assertEquals("table:-1",GeoTerraceService.reservedSeat(t.copy(),s));
+        assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1"));
+        s.minute+=GeoTerraceService.PREPARE;
+        assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-collect","table:1"));
+        GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1");
         assertEquals(19,t.player.money);assertEquals(35,t.player.fatigue);
         assertEquals(0,CafeLife.stock(t));assertEquals(before+1,t.employerFunds.get(CafeLife.ACCOUNT));
-        assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-espresso",true));
+        assertThrows(IllegalArgumentException.class,()->GeoTerraceService.perform(t,s,"local-terrace-collect","table:-1"));
+        t.retailStock.put("water",2);
+        GeoTerraceService.perform(t,s,"local-terrace-water","table:-1");
+        GeoTerraceService.perform(t,s,"local-terrace-cancel","table:-1");
+        assertEquals(19,t.player.money);assertEquals(2,t.retailStock.get("water"));
+        GeoTerraceService.perform(t,s,"local-terrace-water","table:-1");
+        s.minute+=GeoTerraceService.PREPARE+GeoTerraceService.HOLD;
+        assertNull(GeoTerraceService.pending(t,s));
+        assertEquals(19,t.player.money);
         s.minute=1260;
-        assertTrue(GeoTerraceService.choices(t,s,true).isEmpty());
+        assertTrue(GeoTerraceService.choices(t,s,"table:-1").isEmpty());
     }
 }

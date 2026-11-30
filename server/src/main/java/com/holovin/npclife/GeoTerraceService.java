@@ -20,15 +20,60 @@ final class GeoTerraceService {
     static boolean stocked(TownLife.Town t,Offer offer){
         return offer.id().equals("espresso")?CafeLife.stock(t)>0:t.retailStock.getOrDefault(offer.id(),0)>0;
     }
-    static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s,boolean nearFreeSeat){
-        if(!nearFreeSeat||!eligible(t,s))return List.of();
+    private static final String PREFIX="terrace:pending:";
+    static final int PREPARE=3, HOLD=15;
+    record Pending(String seat,String item,int ready,String key){}
+    static int now(WorldState s){return Math.addExact(Math.multiplyExact(s.day-1,1440),s.minute);}
+    static String prefix(TownLife.Town t){return PREFIX+t.player.incarnation+":";}
+    static Pending pending(TownLife.Town t,WorldState s){
+        String prefix=prefix(t);
+        for(var entry:t.industryStocks.entrySet()){
+            if(!entry.getKey().startsWith(prefix)||now(s)>=entry.getValue()+HOLD)continue;
+            String suffix=entry.getKey().substring(prefix.length());
+            int split=suffix.lastIndexOf(':');
+            if(split<1)continue;
+            String item=suffix.substring(split+1);
+            if(MENU.stream().noneMatch(o->o.id().equals(item)))continue;
+            return new Pending(suffix.substring(0,split),item,entry.getValue(),entry.getKey());
+        }
+        return null;
+    }
+    static String reservedSeat(TownLife.Town t,WorldState s){
+        var order=pending(t,s);return order==null?"":order.seat();
+    }
+    static List<GeoProjection.Choice> choices(TownLife.Town t,WorldState s,String seat){
+        if(seat==null||seat.isEmpty())return List.of();
+        var order=pending(t,s);
+        if(order!=null){
+            if(!seat.equals(order.seat()))return List.of();
+            var o=MENU.stream().filter(x->x.id().equals(order.item())).findFirst().orElseThrow();
+            var result=new ArrayList<GeoProjection.Choice>();
+            if(now(s)>=order.ready()&&eligible(t,s)&&GeoLocalActions.money(t)>=o.price()&&stocked(t,o))
+                result.add(new GeoProjection.Choice("local-terrace-collect","Ricevi e paga "+o.label()+" · €"+o.price()));
+            String status=now(s)<order.ready()?"Preparazione: "+(order.ready()-now(s))+" min":"Ordine in attesa";
+            result.add(new GeoProjection.Choice("local-terrace-cancel",status+" · Annulla ordine"));
+            return List.copyOf(result);
+        }
+        if(!eligible(t,s))return List.of();
         return MENU.stream().filter(o->GeoLocalActions.money(t)>=o.price()&&stocked(t,o))
             .map(o->new GeoProjection.Choice("local-terrace-"+o.id(),"Ordina "+o.label()+" · €"+o.price())).toList();
     }
-    static String perform(TownLife.Town t,WorldState s,String id,boolean nearFreeSeat){
-        if(choices(t,s,nearFreeSeat).stream().noneMatch(o->o.id().equals(id)))
+    static String perform(TownLife.Town t,WorldState s,String id,String seat){
+        if(choices(t,s,seat).stream().noneMatch(o->o.id().equals(id)))
             throw new IllegalArgumentException("Ordine non disponibile: posto, orario, personale, denaro o scorte.");
-        var o=MENU.stream().filter(x->id.equals("local-terrace-"+x.id())).findFirst().orElseThrow();
+        var order=pending(t,s);
+        if(id.equals("local-terrace-cancel")){
+            t.industryStocks.remove(order.key());
+            return "Ordine annullato. Nessun addebito.";
+        }
+        if(!id.equals("local-terrace-collect")){
+            var o=MENU.stream().filter(x->id.equals("local-terrace-"+x.id())).findFirst().orElseThrow();
+            // No debit or inventory consumption until collection. Revalidate both then.
+            t.industryStocks.keySet().removeIf(k->k.startsWith(PREFIX));
+            t.industryStocks.put(prefix(t)+seat+":"+o.id(),Math.addExact(now(s),PREPARE));
+            return "Ordine ricevuto: "+o.label()+". Preparazione: "+PREPARE+" min. Premi F per ritirare.";
+        }
+        var o=MENU.stream().filter(x->x.id().equals(order.item())).findFirst().orElseThrow();
         int cash=Math.addExact(t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0),o.price());
         var c=RebirthLife.child(t);
         boolean linked=RebirthLife.linkedAdult(t,c);
@@ -45,6 +90,7 @@ final class GeoTerraceService {
         }
         if(linked){c.money-=o.price();RebirthLife.synchronize(t);}else t.player.money-=o.price();
         t.employerFunds.put(CafeLife.ACCOUNT,cash);
-        return "Servito: "+o.label()+" · €"+o.price()+".";
+        t.industryStocks.remove(order.key());
+        return "Servito e pagato: "+o.label()+" · €"+o.price()+".";
     }
 }
