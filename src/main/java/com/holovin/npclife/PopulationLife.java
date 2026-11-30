@@ -52,6 +52,7 @@ final class PopulationLife {
             EducationLife.attendance(town,c,clock);
             OpinionLife.read(town,c,clock.day,clock.minute);
         }
+        CafeLife.customers(town,clock);
         SchoolCommunityLife.tick(town,clock);
         TeenLife.tick(town,clock);
     }

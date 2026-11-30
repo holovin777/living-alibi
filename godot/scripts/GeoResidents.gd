@@ -246,6 +246,13 @@ func update_residents(pos: Vector2,delta: float) -> void:
             leg_r.rotation.x=-wave*0.13
             left.rotation.x=-0.85+wave*0.68
             right.rotation.x=-0.85-wave*0.68
+        elif not room.is_empty() and pose=="CAFE_SIT":
+            node.position=goal
+            node.rotation.y=float(record.get("heading",0))
+            leg_l.rotation.x=-1.15
+            leg_r.rotation.x=-1.15
+            left.rotation.x=-.35
+            right.rotation.x=-.4-.55*maxf(0.0,sin(float(record["phase"])*.35))
         elif not room.is_empty() and pose!="STAND" and pose!="EXERCISE":
             node.position=node.position.move_toward(goal,delta*WALK_SPEED)
             node.rotation.y=float(record.get("heading",0))
@@ -338,7 +345,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     for person in parsed["residents"]:
         var id:=str(person["id"])
         var pose:=str(person.get("pose","STAND"))
-        var goal:=Vector3(float(person["x"]),0.05 if room.is_empty() else (150.92 if pose=="SLEEP" else (149.84 if pose=="STUDY" else 150.05)),float(person["z"]))
+        var goal:=Vector3(float(person["x"]),0.05 if room.is_empty() else (150.92 if pose=="SLEEP" else (149.93 if pose=="CAFE_SIT" else (149.84 if pose=="STUDY" else 150.05))),float(person["z"]))
         if room.is_empty():goal.y=_ground_y(Vector2(goal.x,goal.z))
         seen[id]=true
         if not people.has(id):

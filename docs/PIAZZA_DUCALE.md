@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Cafe customers: once per 15 simulated minutes after normal NPC movement, present adult free-time guests can buy water, bread or espresso according to needs and available stock. A single staff scan limits service to four customers per on-duty barista per interval (maximum 16). Money transfers to the existing shared retail account and purchases are limited to one per citizen per day. The player-controlled adult is excluded. Interior projection assigns the first eight cafe guests to the existing eight chairs, with a seated pose and simple arm movement in Godot; later guests stand in the central area. Seating is visual, not a persistent reservation; outdoor terraces, waiter roles, drink props and individual venue accounts remain unimplemented.
+
+
 Cafe economy pass: the existing fictional Bar Centrale now consumes finite coffee inventory for espresso orders, and the stock persists in the existing industry ledger. Paid replenishment at 08:00, 12:00 and 16:00 uses the shared retail account and regional supplier; no money is created by restocking. In staffing-enabled worlds service requires a present, healthy barista on duty. Legacy small worlds retain their previous opening-hour behavior. The geographic service status exposes actual staff and on-duty counts. The existing cafe purchase, rest and conversation actions remain intact. This is one simulated cafe, not a per-OSM-business mapping: terraces, outdoor seating animations, individual ownership, and waiter jobs are still separate work. Gameplay stock capacity and import cost are provisional balancing decisions.
 
 

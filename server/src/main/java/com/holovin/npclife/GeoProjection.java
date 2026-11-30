@@ -511,7 +511,15 @@ final class GeoProjection {
                 int capacity=place==TownLife.Place.SCHOOL?4:18;
                 if(visitors>=capacity)continue;
                 if(place==TownLife.Place.SCHOOL){x=-4.5+visitors*3;z=4.6;}
-                else{x=-5+(visitors%6)*2;z=-1.7+(visitors/6)*2.7;}
+                else if(place==TownLife.Place.CAFE&&visitors<8){
+                    x=visitors<4?-5.7:5.7;
+                    z=(visitors%4<2?1.1:4.3)+(visitors%2==0?-.72:.72);
+                    heading=visitors%2==0?Math.PI:0;
+                    pose="CAFE_SIT";
+                }else if(place==TownLife.Place.CAFE){
+                    int standing=visitors-8;
+                    x=-3+(standing%5)*1.5;z=-1.7+(standing/5)*2.4;
+                }else{x=-5+(visitors%6)*2;z=-1.7+(visitors/6)*2.7;}
                 visitors++;
             }
             result.add(new Actor(c.id,center.x+x,center.z+z,c.activity,talking.contains(c),

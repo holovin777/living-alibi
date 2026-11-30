@@ -38,6 +38,37 @@ final class CafeLife {
         t.industryStocks.put(STOCK,stock(t)+n);
         return n;
     }
+    // One staff scan per service interval, not per guest.
+    static int customers(TownLife.Town t,WorldState s){
+        if(s.minute%15!=0||s.minute<OPEN||s.minute>=CLOSE||FireRecoveryLife.closed(t,TownLife.Place.CAFE))return 0;
+        long duty=onDuty(t,s);
+        if(duty==0)return 0;
+        int remaining=(int)Math.min(16,duty*4),served=0;
+        var guests=t.people.values().stream().filter(c->c.alive&&c.age>=18&&c.place==TownLife.Place.CAFE
+            &&c.travelRemaining==0&&"FREE_TIME".equals(c.activity)&&!RebirthLife.linkedAdult(t,c)
+            &&!EmploymentLife.sick(c,s.day)&&!NpcJusticeLife.confined(t,c,s)&&c.money>10
+            &&t.industryStocks.getOrDefault("cafe:visit:"+c.id,0)!=s.day)
+            .sorted(java.util.Comparator.comparingLong((TownLife.Citizen c)->Math.floorMod((long)c.personalSeed+s.day*7919L,65521L)).thenComparing(c->c.id)).toList();
+        for(var c:guests){
+            if(remaining==0)break;
+            String item;int price;
+            if(c.thirst>=35&&t.retailStock.getOrDefault("water",0)>0){item="water";price=1;}
+            else if(c.hunger>=40&&c.money>=13&&t.retailStock.getOrDefault("bread",0)>0){item="bread";price=3;}
+            else if(c.fatigue>=25&&stock(t)>0){item="espresso";price=1;}
+            else continue;
+            int funds=Math.addExact(t.employerFunds.getOrDefault(ACCOUNT,0),price);
+            if(item.equals("espresso")){consume(t);c.fatigue=Math.max(0,c.fatigue-5);}
+            else{
+                t.retailStock.merge(item,-1,Integer::sum);
+                if(item.equals("water"))c.thirst=Math.max(0,c.thirst-40);
+                else c.hunger=Math.max(0,c.hunger-35);
+            }
+            c.money-=price;t.employerFunds.put(ACCOUNT,funds);
+            t.industryStocks.put("cafe:visit:"+c.id,s.day);
+            remaining--;served++;
+        }
+        return served;
+    }
     static void tick(TownLife.Town t,WorldState s){
         if((s.minute==480||s.minute==720||s.minute==960)&&FoodSupplyLife.once(t,"cafe-import",s.day,s.minute))
             restock(t,24);

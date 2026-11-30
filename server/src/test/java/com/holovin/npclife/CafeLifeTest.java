@@ -16,6 +16,30 @@ class CafeLifeTest {
         assertEquals(before+3,t.employerFunds.get(CafeLife.SUPPLIER));
         assertEquals(0,CafeLife.restock(t,24));
     }
+    @Test void guestsPayOnceAndCannotBuyWithoutStaff(){
+        var s=new WorldState();s.day=2;s.minute=600;
+        var t=TownLife.create(s);
+        var worker=t.get("marco");
+        worker.alive=true;worker.employed=true;worker.occupation="Barista";
+        worker.workplace=TownLife.Place.CAFE;worker.place=worker.workplace;
+        worker.travelRemaining=0;worker.activity="AT_HOME";
+        var guest=t.get("elena");
+        guest.alive=true;guest.age=30;guest.place=TownLife.Place.CAFE;
+        guest.travelRemaining=0;guest.activity="FREE_TIME";guest.money=20;
+        guest.thirst=0;guest.hunger=0;guest.fatigue=40;
+        t.industryStocks.put(CafeLife.STOCK,1);
+        int before=t.employerFunds.getOrDefault(CafeLife.ACCOUNT,0);
+        assertEquals(0,CafeLife.customers(t,s));
+        worker.activity="WORKING";
+        assertEquals(1,CafeLife.customers(t,s));
+        assertEquals(19,guest.money);assertEquals(35,guest.fatigue);
+        assertEquals(0,CafeLife.stock(t));
+        assertEquals(before+1,t.employerFunds.get(CafeLife.ACCOUNT));
+        s.minute=615;
+        guest.thirst=50;
+        assertEquals(0,CafeLife.customers(t,s));
+        assertEquals(19,guest.money);
+    }
     @Test void staffedCafeNeedsAnActualPresentBarista(){
         var s=new WorldState();s.day=2;s.minute=600;
         var t=TownLife.create(s);
