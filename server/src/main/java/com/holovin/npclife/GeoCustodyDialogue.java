@@ -91,7 +91,7 @@ final class GeoCustodyDialogue {
             if(model){
                 String generated=guard?LocalDialogue.custodyOfficer(t,person,id,desk&&PlayerLife.knowsResident(t,id)?DUTY_NAME:null,contact,previous,raw,it?"it":"en",s):LocalDialogue.custody(t,person,contact,previous,raw,it?"it":"en",s);
                 if(generated!=null&&!generated.isBlank())answer=generated;
-                else if(guard)answer=it?"Non ho capito la domanda. Posso spiegarti il motivo della custodia, il tempo residuo e le attività disponibili.":"I didn't understand the question. I can explain the reason for detention, remaining time and available activities.";
+                else if(guard)answer=it?"Non posso rispondere a questa domanda adesso. Posso spiegarti il motivo della custodia, il tempo residuo e le attività disponibili.":"I can't answer that question right now. I can explain the reason for detention, remaining time and available activities.";
             }
         }
         contact.conversations++;contact.lastDay=s.day;contact.lastMinute=s.minute;contact.lastHeard=raw;
