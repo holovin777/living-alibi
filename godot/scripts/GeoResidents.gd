@@ -28,6 +28,7 @@ var action_pending:=false
 var pending_action_label:=""
 var action_started_msec:int=0
 var awaiting_home_snapshot:=false
+var custody_fast_forward:=false
 const WALK_SPEED=1.55
 const CharacterMotion=preload("res://scripts/GeoTraffic.gd")
 const TALK_RANGE=6.0
@@ -155,6 +156,13 @@ func update_residents(pos: Vector2,delta: float) -> void:
     if drive_needs_status and not bool(driving.get("active",false)) and not action_pending and elapsed>=1.0:
         elapsed=0.0
         drive_command("status",pos)
+    # Each successful batch must be followed by a fresh authoritative snapshot.
+    # Never queue another batch after release, error or cancellation.
+    if custody_fast_forward and connected and not action_pending and not awaiting_home_snapshot and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
+        if not bool(world.get("confined",false)):
+            custody_fast_forward=false
+        elif not _action("action",{"id":"custody-fast-forward","x":pos.x,"z":pos.y}):
+            custody_fast_forward=false
     var poll_interval: float=2.0 if bool(driving.get("active",false)) else 1.0
     if elapsed>=poll_interval and not action_pending and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
         elapsed=0
@@ -351,6 +359,8 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     var newly_confined:=bool(parsed.get("confined",false)) and not bool(world.get("confined",false))
     var newly_released:=bool(world.get("confined",false)) and not bool(parsed.get("confined",false)) and str(parsed.get("justice",{}).get("status",""))=="RELEASED"
     world=parsed
+    if custody_fast_forward and not bool(parsed.get("confined",false)):
+        custody_fast_forward=false
     var phase: String=str(parsed.get("life",{}).get("phase","UNKNOWN"))
     var report: String="health=%s alive=%s phase=%s hunger=%s thirst=%s" % [parsed.get("health","missing"),parsed.get("alive","missing"),phase,parsed.get("hunger","missing"),parsed.get("thirst","missing")]
     if report!=last_health_report:
@@ -567,10 +577,22 @@ func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
     if not action_pending:driving_request=false
 
 func perform(id: String,pos: Vector2) -> bool:
+    if id=="custody-fast-forward":
+        if custody_fast_forward:
+            custody_fast_forward=false
+            last_message=preload("res://scripts/GeoLanguage.gd").choose("Fast-forward stopped after the current batch.","Avanzamento rapido interrotto dopo il blocco corrente.")
+            return true
+        if not bool(world.get("confined",false)):return false
+        end_conversation()
+        custody_fast_forward=_action("action",{"id":id,"x":pos.x,"z":pos.y})
+        return custody_fast_forward
     return _action("action",{"id":id,"x":pos.x,"z":pos.y})
 
 func _action(endpoint: String,data: Dictionary) -> bool:
     var lang=preload("res://scripts/GeoLanguage.gd")
+    if custody_fast_forward and str(data.get("id",""))!="custody-fast-forward":
+        last_message=lang.choose("Stop fast-forward first.","Interrompi prima l’avanzamento rapido.")
+        return false
     if not connected and not (endpoint=="drive" and str(data.get("command",""))=="status"):
         last_message=lang.choose("Server reconnecting; try again.","Riconnessione al server; riprova.")
         return false
@@ -640,7 +662,10 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         home_action_completed.emit(pending_action_label.trim_prefix("action:rebirth-home-"))
     elif result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty() and pending_action_label.begins_with("action:local-grocery-cook-"):
         home_action_completed.emit(pending_action_label.trim_prefix("action:"))
-    awaiting_home_snapshot=pending_action_label.begins_with("action:rebirth-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
+    var fast_batch:=pending_action_label=="action:custody-fast-forward"
+    if fast_batch and (result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty()):
+        custody_fast_forward=false
+    awaiting_home_snapshot=fast_batch or pending_action_label.begins_with("action:rebirth-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
     pending_action_label=""
     if was_speech:
         var ok:=result==HTTPRequest.RESULT_SUCCESS and code==200 and not str(parsed.get("message","")).is_empty()
@@ -660,6 +685,7 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     if not was_driving or not bool(driving.get("active",false)):elapsed=1.0
 
 func _offline() -> void:
+    custody_fast_forward=false
     connected=false
     remark_time=0
     if is_instance_valid(remark_label):remark_label.hide()
