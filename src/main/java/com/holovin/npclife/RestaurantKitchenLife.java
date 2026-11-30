@@ -16,12 +16,32 @@ final class RestaurantKitchenLife {
     static int stock(TownLife.Town t,String id){return t.industryStocks.getOrDefault(key(id),0);}
     static int prepare(TownLife.Town t,Recipe r,int requested){
         int n=Math.min(Math.max(0,requested),Math.max(0,12-stock(t,r.id())));
-        n=Math.min(n,Math.max(0,t.employerFunds.getOrDefault(ACCOUNT,0))/r.cost());
-        for(String item:r.ingredients())n=Math.min(n,Math.max(0,t.retailStock.getOrDefault(item,0)));
-        if(n<=0||!SupplyChainLife.pay(t,ACCOUNT,FoodSupplyLife.SHOP,n*r.cost()))return 0;
-        for(String item:r.ingredients())t.retailStock.merge(item,-n,Math::addExact);
+        // Consume delivered ingredients first: they were already paid for.
+        // Purchase any missing portion from the market at the recipe's original cost.
+        for(String item:r.ingredients())n=Math.min(n,Math.max(0,t.retailStock.getOrDefault(item,0))+RestaurantSupplyLife.shelf(t,item));
+        int cost=0;
+        while(n>0){
+            cost=marketCost(t,r,n);
+            if(cost<=t.employerFunds.getOrDefault(ACCOUNT,0))break;
+            n--;
+        }
+        if(n<=0||cost>0&&!SupplyChainLife.pay(t,ACCOUNT,FoodSupplyLife.SHOP,cost))return 0;
+        for(String item:r.ingredients()){
+            int own=Math.min(n,RestaurantSupplyLife.shelf(t,item));
+            if(own>0)t.industryStocks.merge(RestaurantSupplyLife.shelfKey(item),-own,Math::addExact);
+            if(n>own)t.retailStock.merge(item,own-n,Math::addExact);
+        }
         t.industryStocks.merge(key(r.id()),n,Math::addExact);
         return n;
+    }
+    static int marketCost(TownLife.Town t,Recipe r,int n){
+        int cost=0;
+        for(int i=0;i<r.ingredients().size();i++){
+            String item=r.ingredients().get(i);
+            int unit=i==0?r.cost()-2:2;
+            cost+=Math.max(0,n-RestaurantSupplyLife.shelf(t,item))*unit;
+        }
+        return cost;
     }
     static void take(TownLife.Town t,String id){
         if(stock(t,id)<=0)throw new IllegalArgumentException("Restaurant dish sold out.");

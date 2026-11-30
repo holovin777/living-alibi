@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Direct restaurant supply: a paid farm consignment (vegetables/rice) and cooperative consignment (pasta) can depart once daily, at 11:30 and 15:30 respectively. Each requires a working warehouse employee, actual producer stock, buyer funds and fuel. At dispatch up to six units are removed from producer stock, money is reserved, fuel is consumed and arrival is scheduled 30 simulated minutes later. On arrival the restaurant receives ingredients in its own ledger and the producer and existing freight account receive the reserved money exactly once. The kitchen uses delivered ingredients first without paying again, then buys missing ingredients from the market. Pending cargo and payment persist in the existing stock map. Carrier is an abstract paid service, not a visible truck or a specific contracted logistics company; no contractual negotiation, spoilage, disruptions or driver routing yet. Costs, timing and capacity are provisional.
+
+
 Restaurant kitchen: staffed worlds can prepare pasta al pomodoro, frittata and vegetable risotto using paid purchases of raw pasta/eggs/rice and vegetables from the existing market. Finished meals occupy a separate persistent inventory (12 per recipe). Present cooks prepare up to three portions per hour, bounded by ingredients, money and storage; player and NPC sales consume finished meals rather than raw groceries. Prices share the restaurant's daily adjustment relative to each recipe's baseline. The market represents the local supply chain, not direct farmer contracts. Legacy small worlds keep shared cafe food stock and are no longer charged startup cafe capital or shelf purchases; the separate cafe shelves initialize when staffing is activated. Existing already-transferred cash and goods are not reversed. Recipe costs and portions are provisional abstractions.
 
 

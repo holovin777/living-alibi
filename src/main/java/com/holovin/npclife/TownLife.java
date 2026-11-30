@@ -787,6 +787,7 @@ final class TownLife {
         FactoryNetworkLife.tick(town,marco);
         AgriFoodLife.tick(town,marco);
         FoodSupplyLife.tick(town,marco);
+        RestaurantSupplyLife.tick(town,marco);
         RestaurantKitchenLife.tick(town,marco);
         ConstructionLife.tick(town,marco.day,marco.minute);
         if(marco.day%4==0)TransportDevelopmentLife.tick(town,marco);
