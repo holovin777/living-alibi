@@ -25,7 +25,9 @@ var castle_precinct:=PackedVector2Array()
 var detail_materials: Dictionary={}
 var daylight: DirectionalLight3D
 var sky_environment: Environment
-var sky_material: ProceduralSkyMaterial
+var sky_material: ShaderMaterial
+var cloud_cover:=.18
+var fog_strength:=.0012
 var mountain_horizon: Node3D
 const Signals=preload("res://scripts/GeoSignals.gd")
 var last_signal_second: int=-1
@@ -391,19 +393,22 @@ func _ready() -> void:
     rail_material=_material(Color("#8f8578"))
     var world_environment := WorldEnvironment.new()
     var environment := Environment.new()
-    sky_material=ProceduralSkyMaterial.new()
-    sky_material.sky_top_color=Color("#5284bd")
-    sky_material.sky_horizon_color=Color("#d3e3ef")
-    sky_material.ground_horizon_color=sky_material.sky_horizon_color
-    sky_material.ground_bottom_color=Color("#858973")
+    sky_material=ShaderMaterial.new()
+    sky_material.shader=preload("res://shaders/GeoSky.gdshader")
     var sky:=Sky.new()
     sky.sky_material=sky_material
+    sky.radiance_size=Sky.RADIANCE_SIZE_32
+    sky.process_mode=Sky.PROCESS_MODE_REALTIME
     environment.sky=sky
     environment.background_mode=Environment.BG_SKY
     environment.background_color=Color("#a7c7de")
     environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color=Color("#ffffff")
     environment.ambient_light_energy=0.65
+    environment.fog_enabled=true
+    environment.fog_density=.0012
+    environment.fog_light_color=Color("#d3e3ef")
+    environment.fog_sky_affect=.0
     world_environment.environment=environment
     sky_environment=environment
     add_child(world_environment)
@@ -838,7 +843,7 @@ func _physics_process(delta: float) -> void:
         residents.end_conversation()
         chat.finish("They had to leave / Dovevano andare · Esc")
     _update_ambience(delta)
-    precipitation.update_weather(residents.world.get("weather",{}),walker.position,not room.is_empty(),delta)
+    precipitation.update_weather(residents.world.get("weather",{}),walker.position,_weather_sheltered(),delta)
     if phone_panel.visible:phone_panel.refresh(residents.world,residents.last_message,residents.action_pending)
     var life: Dictionary=residents.world.get("life",{})
     var linked:=bool(residents.world.get("rebirth",false))
@@ -3059,6 +3064,10 @@ func _send_chat(message: String) -> void:
     chat.set_waiting(true)
     residents.speak(chat_target,message,Vector2(walker.position.x,walker.position.z))
 
+func _weather_sheltered() -> bool:
+    # Character origin is above the floor; B1 is 3.2 metres below street level.
+    return not room.is_empty() or walker.position.y<-.3
+
 func _update_daylight() -> void:
     if not is_instance_valid(daylight) or sky_environment==null:return
     var hour:=float(residents.minute)/60.0 if residents.connected else 12.0
@@ -3069,23 +3078,39 @@ func _update_daylight() -> void:
     var wet:=weather_kind=="RAIN"
     var now:=Time.get_ticks_msec()
     var elapsed:=0.0 if weather_visual_msec==0 else clampf(float(now-weather_visual_msec)/1000.0,0.0,2.0)
-    if weather_visual_msec==0:road_wetness=1.0 if wet else 0.0
+    var target_cloud: float=.18 if weather_kind=="CLEAR" else (.94 if wet else (.86 if weather_kind=="SNOW" else .70))
+    var target_fog: float=.0012 if weather_kind=="CLEAR" else (.009 if wet else (.012 if weather_kind=="SNOW" else .004))
+    if weather_kind=="FOG":target_fog=.023
+    if weather_visual_msec==0:
+        road_wetness=1.0 if wet else 0.0
+        cloud_cover=target_cloud
+        fog_strength=target_fog
+    cloud_cover=move_toward(cloud_cover,target_cloud,elapsed*.05)
+    fog_strength=move_toward(fog_strength,target_fog,elapsed*.0009)
     weather_visual_msec=now
     road_wetness=move_toward(road_wetness,1.0 if wet else 0.0,elapsed*(.085 if wet else .025))
     (road_material as ShaderMaterial).set_shader_parameter("wetness",road_wetness)
+    (road_material as ShaderMaterial).set_shader_parameter("rainfall",1.0 if wet else 0.0)
     daylight.rotation_degrees=Vector3(-12.0-sun_amount*55.0,-35.0+(hour-12.0)*7.0,0)
-    daylight.light_energy=(0.045+sun_amount*1.03)*(0.58 if overcast else 1.0)
+    daylight.light_energy=(0.045+sun_amount*1.03)*lerpf(1.0,.48,clampf((cloud_cover-.18)/.76,0.0,1.0))
     daylight.light_color=Color("#d0def5").lerp(Color("#ffc68e"),smoothstep(0.0,.22,sun_amount)).lerp(Color("#fff4e3"),smoothstep(.20,.85,sun_amount))
     sky_environment.background_color=Color("#263447").lerp(Color("#9da8b0") if overcast else Color("#a7c7de"),sun_amount)
     var daylight_blend:=smoothstep(0.0,0.40,sun_amount)
     var horizon:=Color("#edc49a").lerp(Color("#d3e3ef"),smoothstep(0.0,0.75,sun_amount))
-    if overcast:horizon=Color("#b4c1ca")
-    sky_material.sun_angle_max=0.0 if sun_amount<=0.06 else 20.0
-    sky_material.sky_top_color=Color("#101b31").lerp(Color("#788995") if overcast else Color("#5284bd"),daylight_blend)
-    sky_material.sky_horizon_color=Color("#263447").lerp(horizon,daylight_blend)
-    sky_material.ground_horizon_color=sky_material.sky_horizon_color
-    sky_material.ground_bottom_color=Color("#32372e").lerp(Color("#858973"),daylight_blend)
-    mountain_horizon.update_view(walker.position,sun_amount,overcast,sky_material.sky_horizon_color,not room.is_empty())
+    horizon=horizon.lerp(Color("#b4c1ca"),clampf((cloud_cover-.18)/.76,0.0,1.0))
+    var sky_top:=Color("#101b31").lerp(Color("#5284bd").lerp(Color("#788995"),cloud_cover),daylight_blend)
+    var sky_horizon:=Color("#263447").lerp(horizon,daylight_blend)
+    sky_material.set_shader_parameter("top_color",sky_top)
+    sky_material.set_shader_parameter("horizon_color",sky_horizon)
+    sky_material.set_shader_parameter("ground_color",Color("#32372e").lerp(Color("#858973"),daylight_blend))
+    sky_material.set_shader_parameter("cloud_cover",cloud_cover)
+    sky_material.set_shader_parameter("daylight_amount",daylight_blend)
+    sky_material.set_shader_parameter("cloud_shift",hour*.12)
+    sky_material.set_shader_parameter("sun_visibility",smoothstep(.0,.08,sun_amount)*(1.0-cloud_cover*.80))
+    sky_environment.fog_enabled=not _weather_sheltered()
+    sky_environment.fog_density=fog_strength
+    sky_environment.fog_light_color=sky_horizon
+    mountain_horizon.update_view(walker.position,sun_amount,overcast,sky_horizon,not room.is_empty())
     automatic_lights=sun_amount<=0.25 or wet
     for beam in headlamps:beam.visible=headlight_mode==1 or (headlight_mode==0 and automatic_lights)
     sky_environment.ambient_light_color=Color("#a1b1ce").lerp(Color.WHITE,sun_amount)

@@ -193,3 +193,7 @@ Street trees now use tapered polygonal trunks, three branches and asymmetric clu
 ### Street shopfronts and small greenery
 
 Ordinary commercial fronts have decorative product displays, lower shelves and striped awning valances. Selected residential upper floors have clay window boxes and red/pink flowers, within the existing per-chunk accessory budget. Selected benches have a small integrated litter basket within their existing footprint. Fine procedural grass shading fades with distance to reduce aliasing; it does not add individual 3D blades. All of these are visual approximations rather than a surveyed shop inventory or new interactive objects. No Java or collision changes.
+
+### Weather atmosphere
+
+The geographic sky now uses procedural cloud banks and a sun halo with colors and cloud coverage driven by the existing game clock and server weather. Cloud coverage, direct sunlight and distance fog transition gradually. Rain streaks lean with the wind and remain in world space while the precipitation volume follows the player; indoor rooms and B1 suppress fog and precipitation. Damp asphalt shows subtle expanding shading rings only during rain. These are visual shader effects, not physical water or simulated wind. Low-resolution sky radiance is requested to limit cost; Compatibility rendering and actual frame rate must be verified in-game.

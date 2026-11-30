@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 varying vec2 ground_position;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float rainfall : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
     ground_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -35,5 +36,15 @@ void fragment() {
     ALBEDO = mix(dry, dry * vec3(0.63, 0.68, 0.72), wetness * 0.85 + puddle * 0.15);
     ROUGHNESS = mix(mix(0.92, 0.76, worn), 0.36, wetness);
     ROUGHNESS = mix(ROUGHNESS, 0.15, puddle);
-    SPECULAR = mix(0.27, 0.58, wetness);
+    // Subtle expanding surface rings during rain, only on the dampest patches.
+    vec2 cell = p * 3.0;
+    float seed = grain(floor(cell));
+    vec2 center = vec2(0.22+seed*0.56,0.22+grain(floor(cell)+vec2(4.0,7.0))*0.56);
+    float phase = fract(TIME * 0.9 + seed);
+    float radius = phase * 0.34;
+    float distance_to_ring = abs(length(fract(cell)-center)-radius);
+    float ring = (1.0-smoothstep(0.015,0.055,distance_to_ring))*(1.0-phase);
+    float ripple = ring * puddle * rainfall * (1.0-smoothstep(0.025,0.10,footprint));
+    ALBEDO += vec3(ripple*0.035);
+    SPECULAR = mix(0.27, 0.58, wetness) + ripple*0.12;
 }
