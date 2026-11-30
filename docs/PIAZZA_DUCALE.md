@@ -1,0 +1,51 @@
+# Piazza Ducale — survey-led landmark reconstruction
+
+Status: production specification, not an implemented or surveyed model. Target: present-day Piazza Ducale, Vigevano, at 1 Godot unit = 1 metre. Visual fidelity takes precedence over a GPU-specific polygon budget.
+
+## Reference baseline
+
+- Comune di Vigevano: https://comune.vigevano.pv.it/vivere-il-comune/luoghi/piazza-ducale/
+- Regional heritage inventory: https://www.lombardiabeniculturali.it/architetture/schede/PV230-00228/
+- Municipal paving plan (numbered porticoes, street connections, pavement pattern): https://comune.vigevano.pv.it/wp-content/uploads/sites/182/2026/02/piazza_ducale.pdf
+- Cathedral inventory: https://www.lombardiabeniculturali.it/architetture/schede/PV110-00026/
+- Piazza and castle: https://www.vigevano.it/index.php/story-telling/2996-la-piazza-e-il-castello
+
+Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with varied capitals; concave cathedral facade at the eastern end; castle stairs and Bramante tower at southwest. Paving has light and dark stones and a distinctive geometric design. The municipal document describes closure to motor traffic. Do not infer exact individual bay dimensions, facade heights, tower placement or survey accuracy from the nominal rectangle alone. Measure from a georeferenced plan and licensed reference imagery. Reference URLs are not permission to redistribute photographs or drawings.
+
+## Existing implementation and blockers
+
+- tools/import_vigevano.py recognizes OSM way 33439855 as Piazza Ducale.
+- godot/scripts/VigevanoPreview.gd builds chunk-wide solid OSM walls and calls GeoArchitecture.facade(feature, ducale).
+- GeoArchitecture._arcade explicitly creates decorative relief on solid walls. Its approximate bay spacing and columns are not real walkable porticoes.
+- GeoArchitecture._church_front produces an approximate planar frontage, not the actual concave cathedral.
+- GeoSquarePaving.gdshader is driven by the footprint's projected extents; use the municipal plan for a bespoke pattern.
+- Existing chunks, collisions, navigation and Java service entrances must agree after replacing any geometry. Do not place duplicate generic and custom buildings over one another.
+
+## Milestone 1 — georeferenced blockout
+
+1. Extract square polygon, adjacent building IDs, street mouths and castle/church anchors from the cached map; verify north/orientation against the municipal plan. Record transforms in a separate landmark manifest.
+2. Define a dedicated Piazza Ducale scene with local metre coordinates, anchored to the existing map. Keep the rest of the city unchanged.
+3. Digitize numbered portico runs and gaps from plan; verify actual column positions and counts (84 columns is not a claim of 84 arches). Trace the pavement pattern including central rings, longitudinal strips, sun motifs and corner transitions.
+4. Replace only surveyed/selected generic footprint meshes AND their old blocking colliders; preserve surrounding structures. Use distinct collision for arcades, rear shop walls and columns; connect castle steps and street exits to existing walking paths.
+5. Reconcile Java geographic free-space/entrance and pedestrian routes with the same manifest; keep the square pedestrian-priority. Do not fabricate real-world legal exceptions.
+
+Acceptance: scale matches documented dimensions, correct orientation and entrances, no double walls or floating geometry; player can walk through all modeled porticoes and street exits; no invisible walls; compare plan-view screenshots with the source.
+
+## Milestone 2 — architectural models and materials
+
+- Model porticoes as actual vaulted volumes, individual stone columns, varied capitals, arches, fresco bands, medallions, upper arched windows, cornices and terracotta roofs.
+- Model concave Duomo facade, its doors, pilasters, pediment, roof and dome; castle stairway and Torre del Bramante as separate meshes. Exact profiles and heights remain to be measured.
+- Use Blender source files and versioned glTF assets or equivalent checked-in geometry; use original or appropriately licensed textures. Maintain attribution and provenance.
+- Make a square-specific paving material and pattern from verified geometry, not generic tile noise; use normal/roughness maps for stones and plaster. No fixed low-poly requirement for this landmark.
+- Validate from cathedral-facing, castle-facing, long-side and under-arcade views; compare in both day and night lighting.
+
+## Milestone 3 — living square
+
+- Add shop/cafe frontages, awnings, tables, chairs and lamps based on verified references; distinguish authentic architecture from fictional businesses.
+- Connect seating and pedestrian paths to real simulated residents and their schedules. No decorative population disconnected from Java.
+- Add local ambient sound, lighting and service entrances; preserve player and NPC route accessibility. Coordinate pedestrian routing and vehicle restrictions with server state.
+- Smoke-test movement, dialogue, shops, save/reload, approach from all streets and streaming in/out. Record performance but do not silently reduce landmark fidelity to match one machine.
+
+## Definition of done
+
+A recognizable, correctly georeferenced and traversable contemporary square, with plan-based geometry and verified reference comparisons. Claim a literal 1:1 reconstruction only after measured elevations, detailed facade surveys and validated positional accuracy are available; current sources do not establish those measurements.
