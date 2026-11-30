@@ -55,7 +55,7 @@ final class GeoCustody {
                 add(result,t,s,"work","Institutional chores / Lavori interni · 30 min");
             }
             if(yardHours(s))result.add(new GeoProjection.Choice("custody-yard-enter","Go to exercise yard / Esci in cortile"));
-            else if(nextYard(s)<JusticeLife.view(t,s).minutesRemaining())result.add(new GeoProjection.Choice("custody-yard-wait","Wait for outdoor recreation / Attendi l’ora d’aria"));
+            else if(nextYard(s)<JusticeLife.view(t,s).minutesRemaining())result.add(new GeoProjection.Choice("custody-yard-wait","Wait toward outdoor recreation (max 30 min) / Attendi l’ora d’aria (max 30 min)"));
         }
         add(result,t,s,"meal","Eat a meal / Mangia · 15 min");
         add(result,t,s,"water","Drink water / Bevi · 2 min");
@@ -65,7 +65,7 @@ final class GeoCustody {
         add(result,t,s,"exercise","Exercise / Fai esercizi · 10 min");
         result.add(new GeoProjection.Choice("custody-reason","Ask why you are detained / Chiedi il motivo della custodia"));
         result.add(new GeoProjection.Choice("custody-question","Ask duty officer about release / Chiedi quando esci"));
-        result.add(new GeoProjection.Choice("custody-wait","Wait until next stage / Attendi la prossima fase"));
+        result.add(new GeoProjection.Choice("custody-wait","Wait 15 minutes / Attendi 15 minuti"));
         return List.copyOf(result);
     }
     static TownLife.Citizen officer(TownLife.Town t,WorldState s){
@@ -87,7 +87,7 @@ final class GeoCustody {
             t.industryStocks.remove(yardKey(t,s));
             return new Activity(0,"Returned to cell / Rientrato in cella");
         }
-        if(id.equals("custody-yard-wait"))return new Activity(nextYard(s),"Outdoor recreation time / Ora d’aria");
+        if(id.equals("custody-yard-wait"))return new Activity(Math.min(30,nextYard(s)),"Waited toward outdoor recreation / Attesa verso l’ora d’aria.");
         var c=RebirthLife.child(t);
         boolean linked=RebirthLife.linkedAdult(t,c);
         var player=t.player;
