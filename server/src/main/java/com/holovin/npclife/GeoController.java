@@ -61,7 +61,12 @@ public final class GeoController {
     public record Action(String id,double x,double z){}
     @PostMapping("/action")
     public GeoProjection.ActionResult action(@RequestBody Action r)throws SQLException{
-        validate(r.x,r.z);return session.geoAction(map,r.id,r.x,r.z);
+        validate(r.x,r.z);
+        boolean custody=r.id!=null&&r.id.startsWith("custody-");
+        long start=System.nanoTime();
+        if(custody)System.getLogger(GeoController.class.getName()).log(System.Logger.Level.INFO,"Custody request: "+r.id);
+        try{return session.geoAction(map,r.id,r.x,r.z);}
+        finally{if(custody)System.getLogger(GeoController.class.getName()).log(System.Logger.Level.INFO,"Custody request finished: "+r.id+" elapsed_ms="+(System.nanoTime()-start)/1_000_000L);}
     }
     @ExceptionHandler(GeoCustodyDialogue.ModelUnavailable.class)
     @ResponseStatus(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)
