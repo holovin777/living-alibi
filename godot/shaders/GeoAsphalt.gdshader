@@ -11,7 +11,7 @@ float grain(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float noise2(vec2 p) {
+float value_noise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
@@ -22,16 +22,16 @@ float noise2(vec2 p) {
 void fragment() {
     vec2 p = ground_position;
     float footprint = length(fwidth(p));
-    float coarse = noise2(p * 1.8);
-    float broad = noise2(p * 0.19);
+    float coarse = value_noise(p * 1.8);
+    float broad = value_noise(p * 0.19);
     float fine = grain(floor(p * 35.0));
     float grit = (1.0 - smoothstep(0.02, 0.12, footprint));
     float worn = smoothstep(0.57, 0.83, broad * 0.75 + coarse * 0.25);
-    float patch = smoothstep(0.42, 0.48, noise2(p * vec2(0.53, 0.39)));
+    float patch = smoothstep(0.42, 0.48, value_noise(p * vec2(0.53, 0.39)));
     float variation = (coarse - 0.5) * 0.043 + (fine - 0.5) * 0.065 * grit;
     vec3 dry = vec3(0.31, 0.32, 0.33) + vec3(variation + worn * 0.045 - patch * 0.023);
     // Shallow damp areas have a separate roughness; no fake mirror reflections.
-    float puddle = smoothstep(0.56, 0.80, noise2(p * 0.45)) * wetness;
+    float puddle = smoothstep(0.56, 0.80, value_noise(p * 0.45)) * wetness;
     ALBEDO = mix(dry, dry * vec3(0.63, 0.68, 0.72), wetness * 0.85 + puddle * 0.15);
     ROUGHNESS = mix(mix(0.92, 0.76, worn), 0.36, wetness);
     ROUGHNESS = mix(ROUGHNESS, 0.15, puddle);
