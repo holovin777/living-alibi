@@ -1,6 +1,6 @@
 # Piazza Ducale — survey-led landmark reconstruction
 
-Status: production specification, not an implemented or surveyed model. Target: present-day Piazza Ducale, Vigevano, at 1 Godot unit = 1 metre. Visual fidelity takes precedence over a GPU-specific polygon budget.
+Status: production specification with provisional procedural geometry, not a surveyed model. Target: present-day Piazza Ducale, Vigevano, at 1 Godot unit = 1 metre. Visual fidelity takes precedence over a GPU-specific polygon budget.
 
 ## Reference baseline
 
@@ -20,6 +20,10 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 - GeoArchitecture._church_front produces an approximate planar frontage, not the actual concave cathedral.
 - GeoSquarePaving.gdshader is driven by the footprint's projected extents; use the municipal plan for a bespoke pattern.
 - Existing chunks, collisions, navigation and Java service entrances must agree after replacing any geometry. Do not place duplicate generic and custom buildings over one another.
+
+## Current implementation update
+
+Accepted open portico runs now carry a projecting upper facade above the front columns, with arched windows, stone sills, medallions, cornices, closed end faces and a roof cap. The rear wall and exported column footprints remain authoritative for ground-level collision. This is a visual approximation; upper-storey interiors and surveyed roof profiles are not implemented. `GeoArchitectureSmoke` checks that the added wall aligns with the front and stays above walking height.
 
 ## Milestone 1 — georeferenced blockout
 

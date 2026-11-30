@@ -166,6 +166,49 @@ func _open_portico(run: Dictionary,tangent: Vector3,normal: Vector3) -> void:
         _stone_profile("ducale_column",at,profile,tangent,normal)
         _box("historic_stone",at+Vector3.UP*(spring+.045),Vector3(.56,.09,.56),tangent,normal)
 
+# Piazza Ducale's upper storey sits above the arcade front, rather than
+# on the old rear wall. This volume is visual only above pedestrian height.
+func _portico_upper(run: Dictionary,tangent: Vector3,normal: Vector3,h: float) -> void:
+    var start: Array=run["start"]
+    var finish: Array=run["end"]
+    var a:=Vector3(float(start[0]),0,float(start[1]))
+    var b:=Vector3(float(finish[0]),0,float(finish[1]))
+    var depth:=float(run["depth"])
+    var count:=int(run["bays"])
+    if count<=0:return
+    var bay:=a.distance_to(b)/count
+    var bottom:=2.45+bay*.5-.22+.32+.36
+    var top:=maxf(h,bottom+.22)
+    var front:=normal*depth
+    var p:=a+front
+    var q:=b+front
+    var center: Vector3=(p+q)*.5
+    # Close the ends and roof of the extension; leave the ground floor open.
+    _quad("ducale_upper",p+Vector3.UP*bottom,q+Vector3.UP*bottom,q+Vector3.UP*top,p+Vector3.UP*top)
+    _quad("ducale_upper",a+Vector3.UP*bottom,p+Vector3.UP*bottom,p+Vector3.UP*top,a+Vector3.UP*top)
+    _quad("ducale_upper",q+Vector3.UP*bottom,b+Vector3.UP*bottom,b+Vector3.UP*top,q+Vector3.UP*top)
+    _quad("ducale_roof",a+Vector3.UP*top,b+Vector3.UP*top,q+Vector3.UP*top,p+Vector3.UP*top)
+    _box("historic_trim",center+Vector3.UP*(bottom+.09),Vector3(bay*count,.18,.24),tangent,normal)
+    _box("historic_trim",center+Vector3.UP*(top-.10),Vector3(bay*count+.12,.20,.36),tangent,normal)
+    var available:=top-bottom
+    if available<1.45:return
+    # Repeated arched windows, stone sills and painted circular frieze.
+    var wh:=minf(1.85,available*.56)
+    var ww:=minf(1.05,minf(bay*.44,wh*.80))
+    var window_base:=bottom+available*.15
+    for i in range(count):
+        var at:=p.lerp(q,(float(i)+.5)/count)+normal*.035
+        var foot:=at+Vector3.UP*window_base
+        _duomo_arch("historic_shop",foot,tangent,normal,ww,wh,.10)
+        _rect("historic_frame",foot+normal*.016+Vector3.UP*(wh*.42),tangent,.045,wh*.84)
+        _rect("historic_frame",foot+normal*.016+Vector3.UP*(wh*.43),tangent,ww,.045)
+        _box("historic_stone",foot-Vector3.UP*.05+normal*.08,Vector3(ww+.27,.13,.24),tangent,normal)
+        if available>=2.4:
+            _medallion(at+normal*.045+Vector3.UP*(top-available*.14),tangent,normal,minf(.26,available*.075))
+        if i>0:
+            var edge:=p.lerp(q,float(i)/count)+normal*.065
+            _rect("historic_trim",edge+Vector3.UP*(bottom+available*.5),tangent,.09,available-.35)
+
 func _historic_upper(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: float,floor_height: float) -> void:
     var length:=a.distance_to(b)
     var middle: Vector3=(a+b)*0.5
@@ -337,9 +380,12 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
         var arcade:=length>=3.2 and floor_height>=2.5 and faces_square(a,b,normal,square)
         if arcade:
             var run: Dictionary=feature.get("ducale_porticoes",{}).get(str(i),{})
-            if run.is_empty():_arcade(a,b,tangent,normal,floor_height)
-            else:_open_portico(run,tangent,normal)
-            _historic_upper(a,b,tangent,normal,h,floor_height)
+            if run.is_empty():
+                _arcade(a,b,tangent,normal,floor_height)
+                _historic_upper(a,b,tangent,normal,h,floor_height)
+            else:
+                _open_portico(run,tangent,normal)
+                _portico_upper(run,tangent,normal,h)
             continue
         var storefront:=not arcade and commercial and i==0 and length>=5.0 and floor_height>=2.6 and windows_count<MAX_WINDOWS
         if storefront:_shopfront(a,b,tangent,normal,floor_height,id_hash)
@@ -531,7 +577,7 @@ static func roof_kind(building_kind: String) -> String:
     return "flat" if building_kind in ["industrial","warehouse","commercial","retail","garage","garages","roof"] else "clay"
 
 static func texture_kind(kind: String) -> String:
-    if kind.begins_with("wall_") or kind in ["stone","bridge_concrete","historic_trim","historic_stone","ducale_column"]:return "stucco"
+    if kind.begins_with("wall_") or kind in ["stone","bridge_concrete","historic_trim","historic_stone","ducale_column","ducale_upper"]:return "stucco"
     if kind in ["pavement","stone_road","curb"]:return "paving"
     if kind in ["door","shutter","shutter_blue","shutter_brown","bark"]:return "wood"
     return ""
@@ -554,6 +600,8 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="duomo_glass":mat.albedo_color=Color("#49616a")
     if kind=="ducale_column":mat.albedo_color=Color("#c9b9a4")
     if kind=="ducale_fresco":mat.albedo_color=Color("#a66b50")
+    if kind=="ducale_upper":mat.albedo_color=Color("#d4b381")
+    if kind=="ducale_roof":mat.albedo_color=Color("#935d46")
     if kind=="ducale_ochre":mat.albedo_color=Color("#d4b381")
     if kind=="shutter_blue":mat.albedo_color=Color("#526c7b")
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")

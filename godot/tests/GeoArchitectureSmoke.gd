@@ -63,5 +63,18 @@ func _initialize() -> void:
         push_error("Window cap must not remove facade walls")
         quit(1)
         return
+    var gallery=Architecture.new()
+    var run={"start":[.45,0],"end":[10.95,0],"depth":2.6,"bays":3,"columns":[]}
+    gallery._portico_upper(run,Vector3.RIGHT,Vector3.BACK,9.0)
+    var upper: PackedVector3Array=gallery.batches.get("ducale_upper",PackedVector3Array())
+    if upper.size()!=18 or not gallery.batches.has("ducale_roof") or not gallery.batches.has("historic_shop") or not gallery.batches.has("ducale_fresco"):
+        push_error("Ducale upper gallery geometry missing");quit(1);return
+    var front_found:=false
+    for vertex in upper:
+        if vertex.y<4.0:
+            push_error("Upper gallery closes pedestrian level");quit(1);return
+        if is_equal_approx(vertex.z,2.6):front_found=true
+    if not front_found or Architecture.material("ducale_upper").albedo_color==Color.WHITE:
+        push_error("Upper storey must align with the front columns and have a material");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)
