@@ -749,7 +749,7 @@ final class GeoProjection {
         double f=trip.progress();
         var at=route.at(f);var before=route.at(Math.max(0,f-.005));var after=route.at(Math.min(1,f+.005));
         String id="restaurant-delivery-"+source.id();
-        return new TrafficCar(id,at.x,at.z,Math.atan2(-(after.x-before.x),-(after.z-before.z)),"TRUCK",100,
+        return new TrafficCar(id,at.x,at.z,Math.atan2(-(after.x-before.x),-(after.z-before.z)),"TRUCK",RestaurantFleetLife.condition(t,source),
             id+":"+trip.start()+(returning?":return":""),route.points(),f*route.meters(),source==RestaurantSupplyLife.FARM_SOURCE?"LA FOOD1":"LA FOOD2");
     }
     Actor restaurantLoader(TownLife.Town t,WorldState s,RestaurantSupplyLife.Source source){

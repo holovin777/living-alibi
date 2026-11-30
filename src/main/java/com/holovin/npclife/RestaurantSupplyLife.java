@@ -39,7 +39,7 @@ final class RestaurantSupplyLife {
             &&!PedestrianImpactLife.fallen(t,s,c)&&!PedestrianEmergencyLife.waiting(t,c)?c:null;
     }
     static boolean dispatch(TownLife.Town t,WorldState s,Source source){
-        if(!StaffingLife.enabled(t)||get(t,key(source,"due"))>0||get(t,key(source,"day"))>=s.day
+        if(!StaffingLife.enabled(t)||!RestaurantFleetLife.roadworthy(t,source)||get(t,key(source,"due"))>0||get(t,key(source,"day"))>=s.day
             ||get(t,key(source,"return"))>now(s)||FuelLife.stock(t)<2||!SupplyChainLife.attending(t,LOGISTICS_DEPOT,"Warehouse worker"))return false;
         var driver=t.people.values().stream().filter(c->c.generationIndex>0&&c.alive&&c.employed&&role(source).equals(c.occupation)
             &&c.workplace==origin(source)&&c.place==origin(source)&&c.travelRemaining==0&&"WORKING".equals(c.activity)
@@ -113,9 +113,11 @@ final class RestaurantSupplyLife {
         for(var source:SOURCES){
             arrive(t,s,source);
             if(get(t,key(source,"return"))>0&&get(t,key(source,"return"))<=now(s)){
+                RestaurantFleetLife.completeTrip(t,source);
                 t.industryStocks.remove(key(source,"return"));t.industryStocks.remove(key(source,"driver"));
             }
         }
+        RestaurantFleetLife.tick(t,s);
         if(s.minute==690)dispatch(t,s,FARM_SOURCE);
         if(s.minute==930)dispatch(t,s,COOP_SOURCE);
     }
