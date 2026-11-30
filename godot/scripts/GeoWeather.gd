@@ -9,6 +9,8 @@ var mesh: BoxMesh
 var mat: StandardMaterial3D
 var mode:=""
 var accumulator:=0.0
+var previous_center:=Vector3.ZERO
+var have_center:=false
 
 func _ready() -> void:
     rng.seed=8073
@@ -33,8 +35,20 @@ func _ready() -> void:
 func update_weather(data: Dictionary,player: Vector3,indoors: bool,delta: float) -> void:
     var next_mode:=str(data.get("sky","CLEAR"))
     visible=not indoors and next_mode in ["RAIN","SNOW"]
-    if not visible:return
-    position=Vector3(player.x,0,player.z)
+    if not visible:
+        have_center=false
+        return
+    var center:=Vector3(player.x,0,player.z)
+    var shift:=center-previous_center if have_center else Vector3.ZERO
+    previous_center=center
+    have_center=true
+    position=center
+    # Keep existing drops in world space while the particle volume follows the camera.
+    for i in range(COUNT):
+        var shifted:=drops[i]-shift
+        shifted.x=wrapf(shifted.x,-RADIUS,RADIUS)
+        shifted.z=wrapf(shifted.z,-RADIUS,RADIUS)
+        drops[i]=shifted
     if mode!=next_mode:
         mode=next_mode
         mesh.size=Vector3(0.035,0.035,0.035) if mode=="SNOW" else Vector3(0.018,0.46,0.018)
@@ -43,7 +57,8 @@ func update_weather(data: Dictionary,player: Vector3,indoors: bool,delta: float)
     if accumulator<0.04:return
     var dt:=minf(accumulator,0.12)
     accumulator=0
-    var velocity:=Vector3(0.7,-1.4,0.3) if mode=="SNOW" else Vector3(0.5,-13.0,0.3)
+    var velocity:=Vector3(0.7,-1.4,0.3) if mode=="SNOW" else Vector3(2.4,-13.0,0.8)
+    var tilt:=Basis(Vector3.FORWARD,.18) if mode=="RAIN" else Basis.IDENTITY
     for i in range(COUNT):
         var point: Vector3=drops[i]+velocity*dt
         if point.y<0.1:
@@ -51,4 +66,5 @@ func update_weather(data: Dictionary,player: Vector3,indoors: bool,delta: float)
         point.x=wrapf(point.x,-RADIUS,RADIUS)
         point.z=wrapf(point.z,-RADIUS,RADIUS)
         drops[i]=point
-        instance.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,point))
+        var size:=.72+float(i%7)*.09
+        instance.multimesh.set_instance_transform(i,Transform3D(tilt.scaled(Vector3.ONE*size),point))
