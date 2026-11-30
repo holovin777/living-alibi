@@ -31,6 +31,17 @@ func _check(traffic,graph: Dictionary) -> void:
         cabin.queue_free();push_error("Cabin instruments failed");quit(1);return
     cabin.queue_free()
     traffic.configure(graph)
+    var citizen: Node3D=traffic._person({"skin":3,"hair":2,"eye":1},"citizen-test")
+    for limb in ["LegL/Knee","LegR/Knee","ArmL/Elbow","ArmR/Elbow","Hair","Mouth"]:
+        if not citizen.has_node(limb):
+            citizen.free();push_error("Missing articulated character part: "+limb);quit(1);return
+    Traffic.walk_pose(citizen,PI*.5,1.0)
+    if citizen.get_node("LegL").rotation.x<=0.0 or citizen.get_node("LegR/Knee").rotation.x<=0.0:
+        citizen.free();push_error("Walking articulation missing");quit(1);return
+    Traffic.joint_pose(citizen,0.0,0.0,true)
+    if not is_equal_approx(citizen.get_node("LegL/Knee").rotation.x,1.15):
+        citizen.free();push_error("Seated knee pose missing");quit(1);return
+    citizen.free()
     for scooter in [true,false]:
         var bike: Node3D=traffic._two_wheeler(scooter)
         if bike.get_child_count()<12:
