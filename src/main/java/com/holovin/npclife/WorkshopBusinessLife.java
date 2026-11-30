@@ -41,12 +41,13 @@ final class WorkshopBusinessLife {
     static void tick(TownLife.Town t,WorldState s){
         if(!StaffingLife.enabled(t))return;
         if(s.minute==390)open(t,s);
+        AutoPartsLife.tick(t,s);
         if(s.minute>=480&&s.minute<1080&&s.minute%60==0&&get(t,"last-order")!=RestaurantSupplyLife.now(s)){
             set(t,"last-order",RestaurantSupplyLife.now(s));restock(t,s);
         }
     }
     record Report(int day,int receipts,int partsCost,int partsBought,int repairs,int partsUsed){}
-    record View(int cash,int spareParts,Report today,List<Report> history){}
+    record View(int cash,int spareParts,Report today,List<Report> history,List<AutoPartsLife.Stock> components){}
     static Report report(TownLife.Town t,String prefix){
         return new Report(get(t,prefix+"day"),get(t,prefix+"receipts"),get(t,prefix+"parts-cost"),get(t,prefix+"parts-bought"),get(t,prefix+"repairs"),get(t,prefix+"parts-used"));
     }
@@ -54,6 +55,6 @@ final class WorkshopBusinessLife {
         var history=new ArrayList<Report>();
         for(int i=0;i<HISTORY;i++){var r=report(t,"report:"+i+":");if(r.day()>0)history.add(r);}
         history.sort(Comparator.comparingInt(Report::day).reversed());
-        return new View(t.employerFunds.getOrDefault(ACCOUNT,0),t.technicalMaterials.getOrDefault("spare-parts",0),report(t,""),List.copyOf(history));
+        return new View(t.employerFunds.getOrDefault(ACCOUNT,0),t.technicalMaterials.getOrDefault("spare-parts",0),report(t,""),List.copyOf(history),AutoPartsLife.view(t));
     }
 }

@@ -423,7 +423,7 @@ func sync_workshop_bays(records: Array,traffic_source: Node3D) -> void:
             add_child(holder)
             workshop_nodes[key]=holder
             traffic_source.set_plate(model,str(record.get("plate","")),str(record.get("kind","CAR")))
-        workshop_labels[index].text="BOX %s · %s · %s/30 min" % [index+1,record.get("plate",""),record.get("minutes",0)]
+        workshop_labels[index].text="BOX %s · %s · %s/%s min" % [index+1,record.get("plate",""),record.get("minutes",0),record.get("duration",30)]
     for key in workshop_nodes.keys():
         if not seen.has(key):
             var old: Node3D=workshop_nodes[key]

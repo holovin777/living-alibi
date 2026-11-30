@@ -2008,6 +2008,16 @@ func _has_office_workspace() -> bool:
         if bool(firm.get("owned",false)):return true
     return false
 
+func _workshop_part_name(id: String) -> String:
+    match id:
+        "engine":return GeoLang.choose("Engine","Motore")
+        "gearbox":return GeoLang.choose("Gearbox","Cambio")
+        "brakes":return GeoLang.choose("Brakes","Freni")
+        "suspension":return GeoLang.choose("Suspension","Sospensioni")
+        "battery":return GeoLang.choose("Battery","Batteria")
+        "electronics":return GeoLang.choose("Electronics","Elettronica")
+        _:return GeoLang.choose("General service","Manutenzione")
+
 func _near_workshop_computer() -> bool:
     if str(room.get("id",""))!="WORKSHOP" or not residents.connected:return false
     var at:=Vector2(walker.position.x,walker.position.z)-room_exit
@@ -2028,6 +2038,9 @@ func _open_workshop_computer() -> void:
         for day in days:
             WorkPanel.label(action_list,GeoLang.choose("Day %s · receipts €%s · parts purchases €%s","Giorno %s · incassi €%s · acquisti ricambi €%s") % [day.get("day",0),day.get("receipts",0),day.get("partsCost",0)])
             WorkPanel.label(action_list,GeoLang.choose("Completed %s · parts bought %s · parts used %s","Riparazioni %s · ricambi acquistati %s · utilizzati %s") % [day.get("repairs",0),day.get("partsBought",0),day.get("partsUsed",0)])
+        WorkPanel.label(action_list,GeoLang.choose("Component stock / service price","Ricambi specifici / prezzo intervento"))
+        for part in report.get("components",[]):
+            WorkPanel.label(action_list,"%s · %s · €%s / %s min" % [_workshop_part_name(str(part.get("id",""))),part.get("workshop",0),part.get("price",0),part.get("minutes",0)])
     else:WorkPanel.label(action_list,GeoLang.choose("Report unavailable","Rendiconto non disponibile"))
     WorkPanel.label(action_list,GeoLang.choose("Active jobs · inspection","Lavori in corso · diagnosi"))
     var bays: Array=residents.world.get("workshopBays",[])
@@ -2039,7 +2052,8 @@ func _open_workshop_computer() -> void:
             WorkPanel.label(action_list,"BOX %s · LIBERO" % (index+1))
             continue
         WorkPanel.label(action_list,"BOX %s · %s · %s" % [index+1,bay.get("plate",""),bay.get("mechanicName","")])
-        WorkPanel.label(action_list,GeoLang.choose("Condition %s%% · repair %s/30 min","Condizione %s%% · riparazione %s/30 min") % [bay.get("condition",0),bay.get("minutes",0)])
+        WorkPanel.label(action_list,GeoLang.choose("Condition %s%% · repair %s/%s min","Condizione %s%% · riparazione %s/%s min") % [bay.get("condition",0),bay.get("minutes",0),bay.get("duration",30)])
+        WorkPanel.label(action_list,_workshop_part_name(str(bay.get("operation","service")))+" · €"+str(bay.get("price",15)))
         var damage=bay.get("damage")
         if damage is Dictionary:
             WorkPanel.label(action_list,GeoLang.choose("Body damage: front %s · rear %s · left %s · right %s","Danni carrozzeria: ant. %s · post. %s · sx %s · dx %s") % [damage.get("front",0),damage.get("rear",0),damage.get("left",0),damage.get("right",0)])
