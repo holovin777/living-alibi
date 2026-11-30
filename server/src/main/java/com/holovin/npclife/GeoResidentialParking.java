@@ -20,7 +20,7 @@ final class GeoResidentialParking {
             for(int i=0;i<ResidentialParkingLife.CAPACITY;i++)if(ResidentialParkingLife.get(t,p,i,"holder")>0)npcSlots.add(i+1);
             result.add(new Site(p.name(),at.x(),at.z(),ResidentialParkingLife.CAPACITY,occupied,slot+1,
                 slot<0?0:Math.max(0,ResidentialParkingLife.get(t,p,slot,"until")-s.day),
-                slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")>0,physical,
+                slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")==1,physical,
                 ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p),List.copyOf(npcSlots)));
         }
         return List.copyOf(result);
@@ -40,7 +40,7 @@ final class GeoResidentialParking {
         if(ResidentialParkingLife.canRent(t,p,holder,s.day)&&PlayerAutoPartsLife.cash(t)>=ResidentialParkingLife.RENT)
             result.add(new GeoProjection.Choice("local-parking-rent","Rent / Affitta posto B1 · €14 / 7 giorni"));
         var entry=GeoGarage.entrance(center(map,p));
-        if(slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")>0&&t.player.carPlace==p){
+        if(slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")==1&&t.player.carPlace==p){
             if(map.freeSpace.vehicleClear(entry,0,2,.92)&&map.parkedResidents(t,entry).stream().noneMatch(v->entry.distance(new GeoProjection.Point(v.x(),v.z()))<4.5))
                 result.add(new GeoProjection.Choice("local-parking-retrieve","Retrieve car / Ritira auto"));
         }else if(!map.physicalParking(p)&&ResidentialParkingLife.active(t,p,holder,s.day)&&!ResidentialParkingLife.stored(t)
@@ -83,6 +83,21 @@ final class GeoResidentialParking {
             if(!inside&&!permitted)result.add(obstacle(c,0,3,7.1,.14));
         }
         return List.copyOf(result);
+    }
+    /** Keep a physical reservation while the owned car is on B1. The exact
+     * geographic pose stays in VehicleParkingLife, unlike legacy stored cars. */
+    static void markPhysical(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point at){
+        var district=physicalDistrict(map,at);
+        for(var p:ResidentialParkingLife.DISTRICTS){
+            int slot=ResidentialParkingLife.slot(t,p,ResidentialParkingLife.player(t));
+            if(slot<0||ResidentialParkingLife.get(t,p,slot,"stored")==1)continue;
+            if(district==p){
+                ResidentialParkingLife.set(t,p,slot,"stored",2);
+            }else if(ResidentialParkingLife.get(t,p,slot,"stored")==2){
+                ResidentialParkingLife.set(t,p,slot,"stored",0);
+                if(!ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day))ResidentialParkingLife.release(t,p,slot);
+            }
+        }
     }
     static String action(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point viewer,String id){
         if(choices(t,s,map,viewer).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Parking action unavailable.");
