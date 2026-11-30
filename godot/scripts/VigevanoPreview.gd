@@ -14,6 +14,8 @@ const Textures=preload("res://scripts/TownVisuals.gd")
 var surface_textures: Dictionary={}
 const Architecture=preload("res://scripts/GeoArchitecture.gd")
 const Landscape=preload("res://scripts/GeoLandscape.gd")
+const Terrain=preload("res://scripts/GeoTerrain.gd")
+var terrain=Terrain.new()
 var land_materials: Dictionary={}
 var land_records: Dictionary={}
 var detail_materials: Dictionary={}
@@ -196,6 +198,10 @@ func _ready() -> void:
         hud.text="Invalid geographic map. Re-run the importer."
         return
     city=parsed
+    if "--experimental-terrain" in OS.get_cmdline_user_args():
+        var surface: Variant=city.get("experimental_terrain",[])
+        if not surface is Array or not terrain.configure(surface):
+            push_warning("Invalid experimental terrain; keeping flat ground")
     property_scenery=PropertyScenery.new()
     add_child(property_scenery)
     property_scenery.configure(city)
@@ -213,6 +219,7 @@ func _ready() -> void:
     shared_mode="--geo-world" in OS.get_cmdline_user_args()
     residents.configure(traffic,shared_mode)
     residents.navigation_graph=roads
+    residents.terrain=terrain
     residents.pedestrian_hit.connect(_pedestrian_hit)
     traffic.set_java_population(shared_mode)
     residents.first_snapshot.connect(_sync_spawn)
@@ -420,9 +427,11 @@ func _ready() -> void:
     Textures.surface(ground_material,surface_textures["grass"],0.42)
     ground_visual.material_override=ground_material
     add_child(ground_visual)
+    _surface(self,terrain.collision_vertices(),ground_material,true)
     mountain_horizon=preload("res://scripts/GeoHorizon.gd").new()
     add_child(mountain_horizon)
     walker=CharacterBody3D.new()
+    walker.floor_snap_length=.35
     var capsule := CapsuleShape3D.new()
     capsule.radius=0.32
     capsule.height=1.8
@@ -443,7 +452,7 @@ func _ready() -> void:
     camera.current=true
     add_child(walker)
     var spawn: Array=city.get("spawn",[0,0])
-    walker.position=Vector3(float(spawn[0]),1.05,float(spawn[1]))
+    walker.position=terrain.point_at(Vector2(float(spawn[0]),float(spawn[1])),1.05)
     _stream()
     ready_to_walk=true
     _schedule_street_spawn(Vector2(walker.position.x,walker.position.z))
@@ -2735,7 +2744,7 @@ func _schedule_street_spawn(point: Vector2) -> void:
     safe_spawn_origin=point
     leaving_building=false
     safe_spawn_pending=true
-    walker.position=Vector3(point.x,1.05,point.y)
+    walker.position=terrain.point_at(point,1.05)
     walker.velocity=Vector3.ZERO
     _stream()
 
@@ -2772,7 +2781,7 @@ func _resolve_street_spawn() -> void:
         for door in doors:
             var spawn: Vector2=door["spawn"]
             if not DoorPlacement.clear_of_vehicles(spawn,vehicles):continue
-            var at:=Vector3(spawn.x,1.05,spawn.y)
+            var at: Vector3=terrain.point_at(spawn,1.05)
             query.transform=Transform3D(Basis.IDENTITY,at)
             if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():continue
             walker.position=at
@@ -2791,7 +2800,7 @@ func _resolve_street_spawn() -> void:
     if road_id>=0:candidates.append(roads.coordinates[road_id])
     for candidate in candidates:
         if not DoorPlacement.clear_of_vehicles(candidate,vehicles):continue
-        var at:=Vector3(candidate.x,1.05,candidate.y)
+        var at: Vector3=terrain.point_at(candidate,1.05)
         query.transform=Transform3D(Basis.IDENTITY,at)
         if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
             walker.position=at

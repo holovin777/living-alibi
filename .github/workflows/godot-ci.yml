@@ -135,6 +135,13 @@ jobs:
           grep -q 'GeoCastleStairsSmoke: ALL CHECKS PASSED' target/godot-bin/geo-castle-stairs.log
           if grep -Ei 'SCRIPT ERROR|Parse Error|Failed loading resource|ERROR:.*script' target/godot-bin/geo-castle-stairs.log; then exit 1; fi
 
+      - name: Test shared terrain heights and collision triangles
+        run: |
+          set -euo pipefail
+          target/godot-bin/Godot_v4.6.1-stable_linux.x86_64 --headless --path godot --script res://tests/GeoTerrainSmoke.gd 2>&1 | tee target/godot-bin/geo-terrain.log
+          grep -q 'GeoTerrainSmoke: ALL CHECKS PASSED' target/godot-bin/geo-terrain.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|Failed loading resource|ERROR:.*script' target/godot-bin/geo-terrain.log; then exit 1; fi
+
       - name: Verify geographic precipitation
         run: |
           set -euo pipefail

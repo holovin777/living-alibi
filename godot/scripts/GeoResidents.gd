@@ -47,6 +47,7 @@ var speaking_id:=""
 var speaking_remaining:=0.0
 var pedestrian_shape:=SphereShape3D.new()
 var navigation_graph
+var terrain
 signal pedestrian_hit
 var impact_serial: int=-1
 
@@ -78,8 +79,18 @@ func _walk_clear(at: Vector3,step: Vector3) -> bool:
     query.motion=Vector3.ZERO
     return state.intersect_shape(query,1).is_empty()
 
+func _ground_y(point: Vector2,offset: float=.05) -> float:
+    return float(terrain.height_at(point))+offset if terrain!=null else offset
+
+func _surface_step(at: Vector3,step: Vector3) -> Vector3:
+    if terrain==null or terrain.triangles.is_empty():return step
+    var next:=at+step
+    next.y=_ground_y(Vector2(next.x,next.z))
+    return next-at
+
 func _walk_step(node: Node3D,goal: Vector3,delta: float,record: Dictionary) -> Vector3:
-    var direct:=node.position.move_toward(goal,delta*WALK_SPEED)-node.position
+    var flat_goal:=Vector3(goal.x,node.position.y,goal.z) if terrain!=null and not terrain.triangles.is_empty() else goal
+    var direct:=_surface_step(node.position,node.position.move_toward(flat_goal,delta*WALK_SPEED)-node.position)
     if _walk_clear(node.position,direct):
         record.erase("detour")
         return direct
@@ -94,10 +105,10 @@ func _walk_step(node: Node3D,goal: Vector3,delta: float,record: Dictionary) -> V
     record["detour"]=path
     if not path.is_empty():
         var next:=Vector3(path[0].x,node.position.y,path[0].y)
-        var detour:=node.position.move_toward(next,delta*WALK_SPEED)-node.position
+        var detour:=_surface_step(node.position,node.position.move_toward(next,delta*WALK_SPEED)-node.position)
         if _walk_clear(node.position,detour):return detour
     for angle in [0.7,-0.7,1.35,-1.35]:
-        var side:=direct.rotated(Vector3.UP,float(angle))
+        var side:=_surface_step(node.position,direct.rotated(Vector3.UP,float(angle)))
         if _walk_clear(node.position,side):return side
     return Vector3.ZERO
 
@@ -116,7 +127,7 @@ func _blood(node: Node3D,record: Dictionary) -> void:
     stain.material_override=material
     node.add_child(stain)
     stain.top_level=true
-    stain.global_position=Vector3(node.global_position.x,0.035,node.global_position.z)
+    stain.global_position=Vector3(node.global_position.x,_ground_y(Vector2(node.global_position.x,node.global_position.z),.035),node.global_position.z)
     stain.scale=Vector3(1.25,1,0.7)
     record["blood"]=stain
 
@@ -182,7 +193,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
             var fall: float=minf(1.0,float(record.get("fall",0.0))+delta*3.0)
             record["fall"]=fall
             node.rotation.x=lerpf(0.0,-PI*0.5,smoothstep(0.0,1.0,fall))
-            node.position.y=0.18 if fall>0.8 else 0.05
+            node.position.y=_ground_y(Vector2(node.position.x,node.position.z),.18 if fall>0.8 else .05) if room.is_empty() else (.18 if fall>0.8 else .05)
             if fall>0.75 and room.is_empty():_blood(node,record)
             continue
         if record.has("ragdoll"):
@@ -192,7 +203,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
             var recover: float=maxf(0.0,float(record["fall"])-delta*1.5)
             record["fall"]=recover
             node.rotation.x=-PI*0.5*recover
-            node.position.y=lerpf(0.05,0.18,recover)
+            node.position.y=_ground_y(Vector2(node.position.x,node.position.z),lerpf(.05,.18,recover)) if room.is_empty() else lerpf(.05,.18,recover)
             if recover>0.0:continue
             if record.has("blood"):
                 record["blood"].queue_free()
@@ -328,6 +339,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         var id:=str(person["id"])
         var pose:=str(person.get("pose","STAND"))
         var goal:=Vector3(float(person["x"]),0.05 if room.is_empty() else (150.92 if pose=="SLEEP" else (149.84 if pose=="STUDY" else 150.05)),float(person["z"]))
+        if room.is_empty():goal.y=_ground_y(Vector2(goal.x,goal.z))
         seen[id]=true
         if not people.has(id):
             var profile: Dictionary=person.get("appearance",{}) if person.get("appearance") is Dictionary else {}
