@@ -105,5 +105,17 @@ func _initialize() -> void:
     cut.facade(castle_feature)
     if cut.batches.size()!=1 or not cut.batches.has("castle_brick"):
         push_error("Passage split must not gain obstructive ornament");quit(1);return
+    var landscape=preload("res://scripts/GeoLandscape.gd")
+    var precinct=PackedVector2Array([Vector2(0,0),Vector2(20,0),Vector2(20,20),Vector2(0,20)])
+    var path={"a":[2,2],"b":[18,18],"kind":"footway"}
+    if not landscape.castle_path(path,precinct) or landscape.castle_contains(Vector2(21,21),precinct):
+        push_error("Castle path classification failed");quit(1);return
+    path["surface"]="paving_stones"
+    if landscape.castle_path(path,precinct):
+        push_error("Mapped path surface overwritten");quit(1);return
+    path.erase("surface")
+    path["b"]=[30,30]
+    if landscape.castle_path(path,precinct) or landscape.castle_path(path,PackedVector2Array()):
+        push_error("Castle path crosses unmapped precinct boundary");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)

@@ -18,6 +18,7 @@ const Terrain=preload("res://scripts/GeoTerrain.gd")
 var terrain=Terrain.new()
 var land_materials: Dictionary={}
 var land_records: Dictionary={}
+var castle_precinct:=PackedVector2Array()
 var detail_materials: Dictionary={}
 var daylight: DirectionalLight3D
 var sky_environment: Environment
@@ -198,6 +199,7 @@ func _ready() -> void:
         hud.text="Invalid geographic map. Re-run the importer."
         return
     city=parsed
+    castle_precinct=Landscape.polygon(city.get("castle_precinct",[]))
     if "--experimental-terrain" in OS.get_cmdline_user_args():
         var surface: Variant=city.get("experimental_terrain",[])
         if not surface is Array or not terrain.configure(surface):
@@ -2989,7 +2991,7 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         var kind:=str(record.get("kind",""))
         if surface in ["paving_stones","sett","cobblestone","unhewn_cobblestone"]:
             _strip(stone_roads,record,0.026)
-        elif surface in ["gravel","fine_gravel","ground","dirt","earth","grass","unpaved","compacted","sand"] or (surface.is_empty() and kind in ["track","path"]):
+        elif surface in ["gravel","fine_gravel","ground","dirt","earth","grass","unpaved","compacted","sand"] or (surface.is_empty() and kind in ["track","path"]) or Landscape.castle_path(record,castle_precinct):
             _strip(dirt_roads,record,0.024)
         else:
             _strip(roads,record,0.025)
@@ -3132,7 +3134,7 @@ func _build_land(node: Node3D,key: String,data: Dictionary,detail) -> void:
             batches[kind]=verts
             if kind=="park" and not playground_built:
                 var site:=FamilyScenery.park_site(part,triangles,nearby)
-                if site!=Vector2.INF:
+                if site!=Vector2.INF and not Landscape.castle_contains(site,castle_precinct):
                     var playground:=Node3D.new()
                     playground.position=Vector3(site.x,0,site.y)
                     node.add_child(playground)

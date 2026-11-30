@@ -22,7 +22,7 @@ REGIONS = {"central": BBOX, "wide": WIDE_BBOX}
 CHUNK = 128
 SOURCE = "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright"
 SCHEMA = 2
-DETAIL_VERSION = 11
+DETAIL_VERSION = 12
 WATER_WIDTH = {"river": 30, "canal": 5, "stream": 2, "ditch": 1, "drain": 1.5}
 ROAD_WIDTH = {"motorway": 12, "trunk": 10, "primary": 8, "secondary": 7,
               "tertiary": 6, "residential": 5, "service": 3, "living_street": 4,
@@ -49,7 +49,7 @@ endpoint_failures = {}
 
 def download_tile(bounds, directory):
     bbox = ",".join(f"{value:.7f}" for value in bounds)
-    query = f'[out:xml][timeout:35];(way["building"]({bbox});way["highway"]({bbox});way["railway"]({bbox});way["waterway"~"^(river|canal|stream|ditch|drain)$"]({bbox});way["natural"="tree_row"]({bbox});way["landuse"~"^(farmland|meadow|forest|orchard|vineyard|grass)$"]({bbox});way["natural"~"^(wood|grassland|water)$"]({bbox});way["leisure"="park"]({bbox});node["natural"="tree"]({bbox});node["amenity"="bench"]({bbox});node["highway"~"^(traffic_signals|crossing)$"]({bbox}););out body;>;out skel qt;'
+    query = f'[out:xml][timeout:35];(way["building"]({bbox});way["historic"="castle"]({bbox});way["highway"]({bbox});way["railway"]({bbox});way["waterway"~"^(river|canal|stream|ditch|drain)$"]({bbox});way["natural"="tree_row"]({bbox});way["landuse"~"^(farmland|meadow|forest|orchard|vineyard|grass)$"]({bbox});way["natural"~"^(wood|grassland|water)$"]({bbox});way["leisure"="park"]({bbox});node["natural"="tree"]({bbox});node["amenity"="bench"]({bbox});node["highway"~"^(traffic_signals|crossing)$"]({bbox}););out body;>;out skel qt;'
     tmp = directory / "response.osm"
     # Prefer the European mirror after any failures in this process.
     endpoints = sorted(OVERPASS_ENDPOINTS, key=lambda endpoint: endpoint_failures.get(endpoint, 0))
@@ -284,6 +284,7 @@ def convert(source, output, bounds=BBOX, region="central"):
     graph_nodes = {}
     graph_edges = []
     passages = []
+    castle_precinct = []
     junction_tags = {}
 
     def chunk(key):
@@ -334,6 +335,10 @@ def convert(source, output, bounds=BBOX, region="central"):
             continue
         points = [nodes[r] for r in refs]
         name = tags.get("name", "")
+        if way.attrib["id"] == "440049146" and refs[0] == refs[-1] and len(set(refs)) >= 3:
+            castle_precinct = points[:-1]
+            # A historic site boundary is not a solid building or land-cover surface.
+            continue
         land_kind = tags.get("landuse", "")
         if tags.get("natural") in ("wood", "grassland", "water"):
             land_kind = {"wood": "forest", "grassland": "meadow", "water": "water"}[tags["natural"]]
@@ -460,7 +465,7 @@ def convert(source, output, bounds=BBOX, region="central"):
             counts["crossings"] += 1
     if not counts["buildings"] or not counts["roads"] or spawn is None:
         raise ValueError("Extract must contain buildings and walkable roads")
-    result = {"schema": SCHEMA, "detail_version": DETAIL_VERSION, "graph": {"nodes": graph_nodes, "edges": graph_edges, "signals": signals}, "origin": list(ORIGIN), "bounds": list(bounds), "region": region,
+    result = {"castle_precinct": castle_precinct, "schema": SCHEMA, "detail_version": DETAIL_VERSION, "graph": {"nodes": graph_nodes, "edges": graph_edges, "signals": signals}, "origin": list(ORIGIN), "bounds": list(bounds), "region": region,
               "chunk_size": CHUNK, "attribution": SOURCE, "counts": counts,
               "spawn": spawn, "chunks": chunks, "land": land, "landmarks": landmarks}
     output.parent.mkdir(parents=True, exist_ok=True)

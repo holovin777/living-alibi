@@ -36,6 +36,18 @@ static func material(kind: String) -> Material:
     mat.set_shader_parameter("rows",1.0 if kind in ["farmland","orchard","vineyard"] else 0.0)
     return mat
 
+# The precinct boundary is metadata, never a collider or blanket land layer.
+static func castle_contains(point: Vector2,precinct: PackedVector2Array) -> bool:
+    return precinct.size()>=3 and Geometry2D.is_point_in_polygon(point,precinct)
+
+static func castle_path(record: Dictionary,precinct: PackedVector2Array) -> bool:
+    if str(record.get("kind","")) not in ["footway","path","pedestrian"]:return false
+    # Explicit OSM paving wins over a provisional gravel material.
+    if not str(record.get("surface","")).is_empty():return false
+    var a:=Vector2(float(record["a"][0]),float(record["a"][1]))
+    var b:=Vector2(float(record["b"][0]),float(record["b"][1]))
+    return castle_contains(a,precinct) and castle_contains(b,precinct) and castle_contains((a+b)*.5,precinct)
+
 static func clear_of_paths(point: Vector2,nearby: Array) -> bool:
     for data in nearby:
         for kind in ["roads","rail","water"]:

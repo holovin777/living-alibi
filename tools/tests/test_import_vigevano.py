@@ -46,6 +46,25 @@ class ImportTest(unittest.TestCase):
             else:
                 self.assertEqual((0,1),(carved,blocked))
 
+    def test_castle_precinct_is_not_solid(self):
+        import xml.etree.ElementTree as ET
+        with tempfile.TemporaryDirectory() as directory:
+            src=Path(directory)/"castle.osm"
+            tree=ET.parse(ROOT/"tools/tests/vigevano_fixture.osm")
+            root=tree.getroot()
+            original=next(w for w in root.findall("way") if any(t.get("k")=="building" for t in w.findall("tag")))
+            boundary=ET.SubElement(root,"way",{"id":"440049146"})
+            for nd in original.findall("nd"):
+                ET.SubElement(boundary,"nd",{"ref":nd.get("ref")})
+            ET.SubElement(boundary,"tag",{"k":"historic","v":"castle"})
+            # Even a wrongly tagged building boundary must not seal the court.
+            ET.SubElement(boundary,"tag",{"k":"building","v":"castle"})
+            tree.write(src,encoding="utf-8")
+            result=module.convert(src,Path(directory)/"map.json")
+            self.assertEqual(4,len(result["castle_precinct"]))
+            self.assertEqual(1,result["counts"]["buildings"])
+            self.assertFalse(any(b["id"]=="440049146" for c in result["chunks"].values() for b in c["buildings"]))
+
     def test_geometry(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/"map.json"
@@ -58,7 +77,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(4, len(buildings[0]["points"]))
             self.assertAlmostEqual(0, result["spawn"][1])
             self.assertEqual(2, result["schema"])
-            self.assertEqual(11, result["detail_version"])
+            self.assertEqual(12, result["detail_version"])
             self.assertEqual(1, result["counts"]["benches"])
             self.assertEqual(1, result["counts"]["trees"])
             self.assertGreater(result["counts"]["water_segments"], 0)
