@@ -561,18 +561,23 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
                     var at:=middle+Vector3.UP*(floor_height*floor_index+floor_height*0.57)
                     var wh:=minf(1.35,floor_height*0.48)
                     _rect("stone",at,tangent,1.28,wh+0.18)
-                    _rect("glass",at+normal*0.02,tangent,1.05,wh)
+                    # Stable per-window choices, not a random flicker each refresh.
+                    var lit: bool=residential and posmod(id_hash+i*31+floor_index*17+column*13,7)<2
+                    _rect("glass_warm" if lit else "glass",at+normal*0.02,tangent,1.05,wh)
                     _rect("frame",at+normal*0.035,tangent,0.055,wh)
                     _rect("frame",at+normal*0.035,tangent,1.05,0.055)
                     if residential:
                         _rect(shutter_kind,at-tangent*0.69+normal*0.03,tangent,0.28,wh)
                         _rect(shutter_kind,at+tangent*0.69+normal*0.03,tangent,0.28,wh)
                     if historic:
+                        # Recessed lintel and projecting sill distinguish old plaster facades.
+                        _box("stone",at+normal*.055+Vector3.UP*(wh*.5+.09),Vector3(1.42,.10,.10),tangent,normal)
                         _box("stone",at+normal*0.065-Vector3.UP*(wh*0.5+0.06),Vector3(1.43,0.12,0.16),tangent,normal)
                     if residential and floor_index>0 and floor_index<5 and posmod(id_hash+i+column,5)==0:
                         var deck:=middle+Vector3.UP*(floor_index*floor_height+0.12)+normal*0.46
                         _box("stone",deck,Vector3(1.65,0.15,0.9),tangent,normal)
                         _box("iron",deck+normal*0.42+Vector3.UP*0.88,Vector3(1.65,0.055,0.055),tangent,normal)
+                        _box("iron",deck+normal*0.42+Vector3.UP*0.17,Vector3(1.65,.045,.045),tangent,normal)
                         for rail in range(5):
                             _box("iron",deck+normal*0.42+tangent*(rail-2)*0.38+Vector3.UP*0.48,Vector3(0.035,0.82,0.035),tangent,normal)
                     windows_count+=1
@@ -782,6 +787,7 @@ static func roof_kind(building_kind: String) -> String:
     return "flat" if building_kind in ["industrial","warehouse","commercial","retail","garage","garages","roof"] else "clay"
 
 static func texture_kind(kind: String) -> String:
+    if kind in ["castle_brick","castle_terracotta"]:return "brick"
     if kind.begins_with("wall_") or kind in ["stone","bridge_concrete","historic_trim","historic_stone","ducale_column","ducale_upper"]:return "stucco"
     if kind in ["pavement","stone_road","curb"]:return "paving"
     if kind in ["door","shutter","shutter_blue","shutter_brown","bark"]:return "wood"
@@ -824,6 +830,17 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
     mat.roughness=0.87
+    if kind=="glass_warm":
+        mat.albedo_color=Color("#53616a")
+        mat.roughness=.38
+        mat.emission_enabled=true
+        mat.emission=Color("#ffc984")
+        mat.emission_energy_multiplier=0.0
+    if kind=="glass":
+        mat.roughness=.32
+    if kind=="iron":
+        mat.metallic=.45
+        mat.roughness=.55
     if kind=="shop_glass":
         mat.roughness=0.25
         mat.emission_enabled=true
