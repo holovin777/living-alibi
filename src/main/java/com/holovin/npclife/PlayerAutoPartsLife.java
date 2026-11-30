@@ -39,6 +39,18 @@ final class PlayerAutoPartsLife {
         int n=get(t,"pending");return n>0&&n<=AutoPartsLife.PARTS.size()?AutoPartsLife.PARTS.get(n-1):null;
     }
     static boolean ownCarHere(TownLife.Town t){return here(t)&&t.player.carPlace==WORKSHOP&&!TowServiceLife.pending(t,"car");}
+    static boolean homeJob(TownLife.Town t){return get(t,"home-job")>0;}
+    static boolean canStartHome(TownLife.Town t,WorldState s,AutoPartsLife.Part p){
+        return p!=AutoPartsLife.SERVICE&&HomeGarageLife.ready(t,s,p)&&pending(t)==null&&carried(t,p)>0
+            &&VehicleDamageLife.get(t,VehicleDamageLife.own(t),p.id())>0;
+    }
+    static boolean startHome(TownLife.Town t,WorldState s,AutoPartsLife.Part p){
+        if(!canStartHome(t,s,p))return false;
+        set(t,"pending",AutoPartsLife.PARTS.indexOf(p)+1);set(t,"due",RestaurantSupplyLife.now(s)+minutes(p));
+        set(t,"home-job",1);set(t,"home-district",HomeGarageLife.district(t).ordinal()+1);
+        t.industryStocks.put(key(t,"garage:"+HomeGarageLife.property(t)),1);
+        return true;
+    }
     static boolean canStart(TownLife.Town t,WorldState s,AutoPartsLife.Part p){
         return p!=AutoPartsLife.SERVICE&&open(t,s)&&ownCarHere(t)&&pending(t)==null&&carried(t,p)>0
             &&VehicleDamageLife.get(t,VehicleDamageLife.own(t),p.id())>0;
@@ -46,11 +58,13 @@ final class PlayerAutoPartsLife {
     static boolean start(TownLife.Town t,WorldState s,AutoPartsLife.Part p){
         if(!canStart(t,s,p))return false;
         set(t,"pending",AutoPartsLife.PARTS.indexOf(p)+1);set(t,"due",RestaurantSupplyLife.now(s)+minutes(p));
-        return true;
+        set(t,"home-job",0);return true;
     }
     static boolean canFinish(TownLife.Town t,WorldState s){
         var p=pending(t);
-        return p!=null&&open(t,s)&&ownCarHere(t)&&RestaurantSupplyLife.now(s)>=get(t,"due")&&carried(t,p)>0
+        return p!=null&&(homeJob(t)?HomeGarageLife.ready(t,s,p)&&get(t,"home-district")==HomeGarageLife.district(t).ordinal()+1
+            &&get(t,"garage:"+HomeGarageLife.property(t))>0:open(t,s)&&ownCarHere(t))
+            &&RestaurantSupplyLife.now(s)>=get(t,"due")&&carried(t,p)>0
             &&VehicleDamageLife.get(t,VehicleDamageLife.own(t),p.id())>0;
     }
     static boolean finish(TownLife.Town t,WorldState s){
@@ -60,6 +74,8 @@ final class PlayerAutoPartsLife {
         t.player.carCondition=Math.min(100,t.player.carCondition+10);
         cancel(t);return true;
     }
-    static void cancel(TownLife.Town t){set(t,"pending",0);set(t,"due",0);}
+    static void cancel(TownLife.Town t){set(t,"pending",0);set(t,"due",0);set(t,"home-job",0);set(t,"home-district",0);
+        t.industryStocks.keySet().removeIf(k->k.startsWith(key(t,"garage:")));}
     static boolean canCancel(TownLife.Town t){return adult(t)&&here(t)&&pending(t)!=null;}
+    static boolean canCancelHome(TownLife.Town t,WorldState s){return adult(t)&&HomeGarageLife.here(t,s)&&pending(t)!=null;}
 }

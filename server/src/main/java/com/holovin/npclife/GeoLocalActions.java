@@ -50,12 +50,21 @@ final class GeoLocalActions {
     static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(!adult(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>(GeoGroceryBag.choices(t,s,room,home,close));
+        if(home&&HomeGarageLife.here(t,s)){
+            if(HomeGarageLife.canBuild(t,s))result.add(new GeoProjection.Choice("local-garage-build","Equip home garage / Attrezza garage · €"+HomeGarageLife.GARAGE_PRICE));
+            for(var part:AutoPartsLife.PARTS)if(PlayerAutoPartsLife.canStartHome(t,s,part))
+                result.add(new GeoProjection.Choice("local-garage-install-"+part.id(),"Home garage / Garage: "+part.id()+" · "+PlayerAutoPartsLife.minutes(part)+" min"));
+            if(PlayerAutoPartsLife.homeJob(t)&&PlayerAutoPartsLife.canFinish(t,s))result.add(new GeoProjection.Choice("local-garage-finish","Finish home installation / Completa montaggio"));
+            if(PlayerAutoPartsLife.canCancelHome(t,s))result.add(new GeoProjection.Choice("local-garage-cancel","Cancel installation / Annulla montaggio"));
+        }
         if(!home&&close&&room==TownLife.Place.WORKSHOP){
+            for(String tool:List.of("tools","jack"))if(HomeGarageLife.canBuyTool(t,s,tool))
+                result.add(new GeoProjection.Choice("local-auto-tool-"+tool,(tool.equals("tools")?"Tool kit / Kit attrezzi":"Jack / Cric")+" · €"+HomeGarageLife.price(tool)));
             for(var part:AutoPartsLife.PARTS){
                 if(PlayerAutoPartsLife.canBuy(t,s,part))result.add(new GeoProjection.Choice("local-auto-buy-"+part.id(),"Buy part / Compra ricambio: "+part.id()+" · €"+PlayerAutoPartsLife.price(part)));
                 if(PlayerAutoPartsLife.canStart(t,s,part))result.add(new GeoProjection.Choice("local-auto-install-"+part.id(),"Self-service / Fai da te: "+part.id()+" · "+PlayerAutoPartsLife.minutes(part)+" min"));
             }
-            if(PlayerAutoPartsLife.canFinish(t,s))result.add(new GeoProjection.Choice("local-auto-finish","Finish installation / Completa montaggio"));
+            if(!PlayerAutoPartsLife.homeJob(t)&&PlayerAutoPartsLife.canFinish(t,s))result.add(new GeoProjection.Choice("local-auto-finish","Finish installation / Completa montaggio"));
             if(PlayerAutoPartsLife.canCancel(t))result.add(new GeoProjection.Choice("local-auto-cancel","Cancel installation / Annulla montaggio"));
         }
         var self=RebirthLife.child(t);
@@ -80,7 +89,15 @@ final class GeoLocalActions {
     static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(extras(t,s,room,home,close,encounter).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
         var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
+        if(id.startsWith("local-garage-")){
+            if(id.equals("local-garage-build")&&HomeGarageLife.build(t,s))return "Home garage equipped / Garage attrezzato.";
+            if(id.equals("local-garage-finish")&&PlayerAutoPartsLife.finish(t,s))return "Component installed / Ricambio installato.";
+            if(id.equals("local-garage-cancel")&&PlayerAutoPartsLife.canCancelHome(t,s)){PlayerAutoPartsLife.cancel(t);return "Installation cancelled / Montaggio annullato.";}
+            for(var part:AutoPartsLife.PARTS)if(id.equals("local-garage-install-"+part.id())&&PlayerAutoPartsLife.startHome(t,s,part))return "Home installation scheduled / Montaggio programmato: "+PlayerAutoPartsLife.minutes(part)+" min.";
+            throw new IllegalArgumentException("Garage action unavailable.");
+        }
         if(id.startsWith("local-auto-")){
+            for(String tool:List.of("tools","jack"))if(id.equals("local-auto-tool-"+tool)&&HomeGarageLife.buyTool(t,s,tool))return "Equipment purchased / Attrezzatura acquistata.";
             if(id.equals("local-auto-finish")&&PlayerAutoPartsLife.finish(t,s))return "Component replaced / Ricambio installato.";
             if(id.equals("local-auto-cancel")&&PlayerAutoPartsLife.canCancel(t)){PlayerAutoPartsLife.cancel(t);return "Installation cancelled / Montaggio annullato.";}
             for(var part:AutoPartsLife.PARTS){

@@ -2416,6 +2416,12 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         WorkPanel.label(action_list,GeoLang.choose("Walk to an object and press E to use it. This menu is for household information.","Avvicinati a un oggetto e premi E per usarlo. Questo menu mostra le informazioni sulla casa."))
         if residents.world.get("actions",[]).any(func(a):return str(a.get("id",""))=="rebirth-wake"):
             _add_custody_button("rebirth-wake",GeoLang.choose("Wake up","Svegliati"))
+        var garage_actions: Array=[]
+        for action in residents.world.get("actions",[]):
+            if str(action.get("id","")).begins_with("local-garage-"):garage_actions.append(action)
+        if not garage_actions.is_empty():
+            WorkPanel.label(action_list,GeoLang.choose("Home garage","Garage privato"))
+            for action in garage_actions:_add_custody_button(str(action.get("id","")),str(action.get("label","")))
         var more_home:=Button.new()
         more_home.text=GeoLang.choose("Other activities","Altre attività")
         more_home.pressed.connect(func():_open_actions(false,true))
