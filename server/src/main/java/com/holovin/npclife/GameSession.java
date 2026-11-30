@@ -1034,7 +1034,7 @@ public final class GameSession implements AutoCloseable {
             var destination=map.nearest(pointAt);
             var copy=town.copy();var linked=openGeoMotor(copy,state.day);copy.player.place=destination;copy.player.destination=destination;
             if(!geoDrive.stolen&&!geoDrive.lightKind.isEmpty())LightMotorLife.savePose(copy,geoDrive.lightKind,destination,pointAt.x(),pointAt.z(),geoDrive.heading(map));
-            else if(!geoDrive.stolen){copy.player.carPlace=destination;VehicleParkingLife.save(copy,pointAt.x(),pointAt.z(),geoDrive.heading(map));}
+            else if(!geoDrive.stolen){copy.player.carPlace=destination;VehicleParkingLife.save(copy,pointAt.x(),pointAt.z(),geoDrive.heading(map));GeoResidentialParking.markPhysical(copy,state,map,pointAt);}
             else{
                 if(!geoDrive.lightKind.isEmpty())VehicleTheftLife.parkReserveLight(copy,geoDrive.lightKind,destination,pointAt.x(),pointAt.z(),geoDrive.heading(map));
                 if(!geoDrive.bus&&!geoDrive.truck&&geoDrive.lightKind.isEmpty()){
@@ -1118,7 +1118,7 @@ public final class GameSession implements AutoCloseable {
             LightMotorLife.set(copy,next.lightKind,"fuel",fuel-units);
             LightMotorLife.set(copy,next.lightKind,"condition",condition-units-impact);
         }else{
-            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-units-impact);
+            copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));GeoResidentialParking.markPhysical(copy,state,map,next.position(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-units-impact);
         }
         if(next.lightKind.isEmpty()&&units>0)VehicleDamageLife.travel(copy,next.stolen?VehicleDamageLife.stolen(copy):VehicleDamageLife.own(copy),units);
         int remainder=GeoDrive.fuelRemainder(next.meters,next.lightKind);
