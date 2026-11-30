@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Mechanical component wear: player-driven four-wheel vehicles and resident-owned cars now persist separate engine, gearbox, brake, suspension, battery and electronics damage values (zero healthy, 100 worn). Distance wear is charged at existing fuel-unit consumption boundaries; impacts additionally damage appropriate components. Free driving uses component factors for acceleration, braking, grip and maximum speed; the legacy abstract graph trips and NPC traffic do not yet simulate these dynamics. Workshop diagnostics show the actual values for resident cars, and existing NPC maintenance restores up to 30 points per mechanical component; the existing player full repair clears them. Battery is diagnostic only pending a starter/electrical system. Dedicated food trucks still have aggregate condition only. New component-specific work orders and distinct part inventories are not implemented; wear rates and driving factors are provisional. Old saves default missing wear to zero.
+
+
 Workshop reception terminal: E from the central counter approach opens an Italian/English read-only snapshot of current cash, shared spare parts, today's repair receipts and purchases, seven-day history, and both active bays with plate, mechanic name, condition and progress. Private NPC cars expose the already persisted front/rear/side/glass damage and tire bitmask; the client counts damaged tires. Trucks currently have only aggregate condition, so their component diagnosis explicitly says unavailable. This terminal does not authorize spending or reveal invented engine/brake wear, and component-specific repair orders are not yet implemented. The compact screen is decorative, the report appears in the existing action panel, and reports are refreshed by reopening the terminal.
 
 

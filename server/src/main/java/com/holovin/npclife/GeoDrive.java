@@ -26,6 +26,7 @@ final class GeoDrive {
     double impactSpeed;
     int condition=100;
     int tireMask;
+    VehicleDamageLife.View mechanical=VehicleDamageLife.NONE;
     static double powerFactor(int condition){return .35+.65*Math.max(0,Math.min(100,condition))/100.0;}
     static double gripFactor(int condition){return condition>=25?1.0:.45+.55*Math.max(0,condition)/25.0;}
     static double speedFactor(int condition){return condition>=50?1.0:.35+.65*Math.max(0,condition)/50.0;}
@@ -88,18 +89,18 @@ final class GeoDrive {
         boolean handbrake=command.equals("handbrake");
         double wheelbase=bus?4.8:truck?4.2:lightKind.isEmpty()?2.65:1.35;
         double engine=truck?2.2:bus?2.5:lightKind.equals("motorcycle")?7:lightKind.equals("scooter")?3.5:5.0;
-        engine*=powerFactor(condition);
-        limit*=speedFactor(condition);
-        double gripHealth=gripFactor(condition)*VehicleDamageLife.tireGrip(tireMask);
+        engine*=powerFactor(condition)*mechanical.power();
+        limit*=speedFactor(condition)*mechanical.speed();
+        double gripHealth=gripFactor(condition)*VehicleDamageLife.tireGrip(tireMask)*mechanical.grip();
         limit*=VehicleDamageLife.tireGrip(tireMask);
-        double brake=(bus||truck?5.5:9.0)*gripHealth;
+        double brake=(bus||truck?5.5:9.0)*gripHealth*mechanical.braking();
         for(int i=0;i<steps;i++){
             updateSteering(turn,dt);
             double oldSpeed=speed;
             double throttle=command.equals("step")?1:0;
             double reverseLimit=bus||truck?2.5:lightKind.isEmpty()?4.5:1.5;
             double target=command.equals("reverse")&&speed<=0?-Math.min(reverseLimit,limit):throttle>0&&speed>=0?limit:0;
-            double rate=handbrake?(bus||truck?3.8:6.0)*gripHealth:command.equals("brake")||command.equals("reverse")&&speed>0||throttle>0&&speed<0?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
+            double rate=handbrake?(bus||truck?3.8:6.0)*gripHealth*mechanical.braking():command.equals("brake")||command.equals("reverse")&&speed>0||throttle>0&&speed<0?brake:command.equals("reverse")?2.7:throttle>0?engine*(1-.45*Math.min(1,Math.abs(speed)/Math.max(1,limit))):.42+.025*Math.abs(speed);
             speed+=Math.copySign(Math.min(Math.abs(target-speed),rate*dt),target-speed);
             double maxSteer=bus?31:truck?34:lightKind.isEmpty()?37:42;
             double angle=Math.toRadians(maxSteer)/(1+Math.pow(Math.abs(speed)/(bus||truck?11:15),2))*steering;
@@ -153,7 +154,7 @@ final class GeoDrive {
     GeoDrive(boolean stolen,boolean bus,boolean truck,String from){this(stolen,bus,truck,"",from);}
     GeoDrive(boolean stolen,boolean bus,boolean truck,String lightKind,String from){this.lightKind=lightKind;this.stolen=stolen;this.bus=bus;this.truck=truck;this.from=from;this.to=from;lastStep=System.nanoTime();}
     GeoDrive copy(){
-        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lateralSpeed=lateralSpeed;c.yawRate=yawRate;c.visualRoll=visualRoll;c.visualPitch=visualPitch;c.impactSpeed=impactSpeed;c.condition=condition;c.tireMask=tireMask;c.suspension=suspension.copy();c.lastCheckpoint=lastCheckpoint;return c;
+        var c=new GeoDrive(stolen,bus,truck,lightKind,from);c.to=to;c.progress=progress;c.meters=meters;c.speed=speed;c.lastStep=lastStep;c.checkUntil=checkUntil;c.pendingTurn=pendingTurn;c.freePosition=freePosition;c.freeHeading=freeHeading;c.steering=steering;c.lateralSpeed=lateralSpeed;c.yawRate=yawRate;c.visualRoll=visualRoll;c.visualPitch=visualPitch;c.impactSpeed=impactSpeed;c.condition=condition;c.tireMask=tireMask;c.mechanical=mechanical;c.suspension=suspension.copy();c.lastCheckpoint=lastCheckpoint;return c;
     }
     GeoProjection.Point position(GeoProjection map){return freePosition!=null?freePosition:map.motorNodes.get(from).lerp(map.motorNodes.get(to),progress);}
     double heading(GeoProjection map){

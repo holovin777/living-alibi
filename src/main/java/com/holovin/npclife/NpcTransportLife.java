@@ -54,6 +54,7 @@ final class NpcTransportLife {
         else if(s.minute>=480&&s.minute<1080&&get(t,c,"condition")<45&&c.money>=45){
             c.money-=15;t.employerFunds.merge("technician",15,Math::addExact);
             set(t,c,"condition",Math.min(100,get(t,c,"condition")+30));
+            VehicleDamageLife.serviceMechanical(t,VehicleDamageLife.resident(c.generationIndex),30);
         }
     }
     static void depart(TownLife.Town t,TownLife.Citizen c,TownLife.Place desired,WorldState s){
@@ -67,6 +68,7 @@ final class NpcTransportLife {
                 get(t,c,"fuel")>=units&&get(t,c,"condition")>=units*3){
             set(t,c,"mode",CAR);set(t,c,"fuel",get(t,c,"fuel")-units);
             set(t,c,"condition",get(t,c,"condition")-units*3);set(t,c,"parked",desired.ordinal()+1);set(t,c,"pose-district",0);
+            VehicleDamageLife.travel(t,VehicleDamageLife.resident(c.generationIndex),units);
         }else if(BusLife.route(t,c.place,desired)&&BusLife.open(s.minute)&&c.money>=BusLife.FARE+10){
             int id=MunicipalBusFleetLife.boarding(t,s,c.place,desired);
             int minutes=BusLife.duration(t,s,c.place,desired);

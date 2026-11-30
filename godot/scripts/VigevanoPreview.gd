@@ -2043,6 +2043,8 @@ func _open_workshop_computer() -> void:
         var damage=bay.get("damage")
         if damage is Dictionary:
             WorkPanel.label(action_list,GeoLang.choose("Body damage: front %s · rear %s · left %s · right %s","Danni carrozzeria: ant. %s · post. %s · sx %s · dx %s") % [damage.get("front",0),damage.get("rear",0),damage.get("left",0),damage.get("right",0)])
+            WorkPanel.label(action_list,GeoLang.choose("Wear: engine %s%% · gearbox %s%% · brakes %s%%","Usura: motore %s%% · cambio %s%% · freni %s%%") % [damage.get("engine",0),damage.get("gearbox",0),damage.get("brakes",0)])
+            WorkPanel.label(action_list,GeoLang.choose("Suspension %s%% · battery %s%% · electronics %s%%","Sospensioni %s%% · batteria %s%% · elettronica %s%%") % [damage.get("suspension",0),damage.get("battery",0),damage.get("electronics",0)])
             var damaged_tires:=0
             var mask:=int(damage.get("tires",0))
             for wheel in range(4):

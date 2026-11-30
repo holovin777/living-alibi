@@ -1056,7 +1056,7 @@ public final class GameSession implements AutoCloseable {
         int fuel=driveResource(geoDrive,"fuel");
         int condition=driveResource(geoDrive,"condition");
         if(fuel<1||condition<3){geoDrive.speed=0;geoDrive.lastStep=now;return drivePose(map,"No fuel or service required. Exit the car.");}
-        var next=geoDrive.copy();next.lastStep=now;next.condition=condition;next.tireMask=driveParts(geoDrive).tires();
+        var next=geoDrive.copy();next.lastStep=now;next.condition=condition;next.mechanical=driveParts(geoDrive);next.tireMask=next.mechanical.tires();
         var previousPosition=geoDrive.position(map);
         double elapsed=(now-geoDrive.lastStep)/1e9;
         double previousMeters=next.meters;
@@ -1109,6 +1109,7 @@ public final class GameSession implements AutoCloseable {
         }else{
             copy.player.carPlace=destination;VehicleParkingLife.save(copy,next.position(map).x(),next.position(map).z(),next.heading(map));copy.player.carFuel=Math.max(0,fuel-units);copy.player.carCondition=Math.max(0,condition-units-impact);
         }
+        if(next.lightKind.isEmpty()&&units>0)VehicleDamageLife.travel(copy,next.stolen?VehicleDamageLife.stolen(copy):VehicleDamageLife.own(copy),units);
         int remainder=GeoDrive.fuelRemainder(next.meters,next.lightKind);
         if(!next.stolen&&!next.lightKind.isEmpty())LightMotorLife.set(copy,next.lightKind,"remainder",remainder);
         else VehicleTheftLife.set(copy,next.stolen?"stolen-remainder":"owned-remainder",remainder);

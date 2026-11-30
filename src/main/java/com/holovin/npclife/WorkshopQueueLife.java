@@ -55,6 +55,7 @@ final class WorkshopQueueLife {
         WorkshopBusinessLife.partUsed(t,s);
         WorkshopBusinessLife.completed(t,s);
         NpcTransportLife.set(t,c,"condition",Math.min(100,NpcTransportLife.get(t,c,"condition")+30));
+        VehicleDamageLife.serviceMechanical(t,VehicleDamageLife.resident(c.generationIndex),30);
         NpcTransportLife.set(t,c,"repair-since",0);NpcTransportLife.set(t,c,"repair-minutes",0);
     }
     record Assignment(int bay,Job job,TownLife.Citizen mechanic){}

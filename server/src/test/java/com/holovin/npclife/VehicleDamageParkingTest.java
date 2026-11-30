@@ -22,6 +22,31 @@ class VehicleDamageParkingTest {
         VehicleDamageLife.repair(saved,own);
         assertEquals(VehicleDamageLife.NONE,VehicleDamageLife.view(saved,own));
     }
+    @Test void mechanicalWearPersistsAndAffectsIndependentDrivingFactors(){
+        var town=TownLife.create(new WorldState());
+        String key=VehicleDamageLife.own(town);
+        VehicleDamageLife.travel(town,key,20);
+        var view=VehicleDamageLife.view(town.copy(),key);
+        assertEquals(40,view.engine());assertEquals(20,view.gearbox());
+        assertEquals(40,view.brakes());assertEquals(20,view.suspension());
+        assertEquals(20,view.battery());assertEquals(20,view.electronics());
+        assertEquals(0,view.front());
+        var space=new GeoFreeSpace();
+        var healthy=new GeoDrive(false,"unused");healthy.enableFree(new GeoProjection.Point(0,0),0);
+        var worn=healthy.copy();worn.mechanical=view;
+        for(int i=0;i<30;i++){
+            healthy.arcadeStep(space,"step",0,.1,20);
+            worn.arcadeStep(space,"step",0,.1,20);
+        }
+        assertTrue(worn.speed<healthy.speed);
+        healthy.speed=8;worn.speed=8;
+        healthy.arcadeStep(space,"brake",0,.2,20);
+        worn.arcadeStep(space,"brake",0,.2,20);
+        assertTrue(worn.speed>healthy.speed);
+        VehicleDamageLife.serviceMechanical(town,key,30);
+        assertEquals(10,VehicleDamageLife.view(town,key).engine());
+        assertEquals(0,VehicleDamageLife.view(town,key).gearbox());
+    }
     @Test void parkedPosePreservesCoordinatesAndIsInvalidatedByDistrictChange(){
         var t=TownLife.create(new WorldState());
         t.player.carPlace=TownLife.Place.PARK;
