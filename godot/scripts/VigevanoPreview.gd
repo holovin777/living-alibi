@@ -1418,7 +1418,9 @@ func _update_navigation() -> void:
     if bool(residents.world.get("confined",false)):
         var justice: Dictionary=residents.world.get("justice",{})
         var remaining:=int(justice.get("minutesRemaining",0))
-        hint="%s · %dh %02dm · %s · F / T" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(remaining/60),remaining%60,GeoLang.yard_hint(str(justice.get("status","")),residents.world.get("actions",[]),residents.minute)]
+        hint="%s · %02d:%02d · %dh %02dm · %s · F / T" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(residents.minute/60),residents.minute%60,int(remaining/60),remaining%60,GeoLang.yard_hint(str(justice.get("status","")),residents.world.get("actions",[]),residents.minute)]
+        if residents.action_pending:
+            hint+="\n"+GeoLang.choose("Server processing · %d s","Server in elaborazione · %d s") % int((Time.get_ticks_msec()-residents.action_started_msec)/1000.0)
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
     status_hud.refresh(residents.world,location,hint,residents.last_message,residents.connected)
     if not room.is_empty():
@@ -2288,7 +2290,8 @@ func _open_beliefs() -> void:
         var labels: Dictionary={"CATHOLIC":["Catholic","Cattolico"],"CHRISTIAN":["Other Christian","Altro cristiano"],"MUSLIM":["Muslim","Musulmano"],"JEWISH":["Jewish","Ebreo"],"BUDDHIST":["Buddhist","Buddhista"],"HINDU":["Hindu","Induista"],"OTHER":["Other faith","Altra fede"],"AGNOSTIC":["Agnostic","Agnostico"],"ATHEIST":["Atheist","Ateo"],"reflect":["Quiet reflection","Riflessione"]}
         var words: Array=labels.get(belief,[belief,belief])
         button.text=GeoLang.choose(str(words[0]),str(words[1]))
-        button.pressed.connect(_perform_action.bind(id))
+        button.disabled=id.begins_with("custody-") and residents.action_pending
+    button.pressed.connect(_perform_action.bind(id))
         action_list.add_child(button)
     var back:=Button.new()
     back.text=GeoLang.choose("Back","Indietro")
@@ -2348,6 +2351,11 @@ func _open_actions(work_only: bool=false, expanded: bool=false) -> void:
         note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         action_list.add_child(note)
         var custody_actions: Array=residents.world.get("actions",[])
+        if residents.action_pending:
+            var busy:=Label.new()
+            busy.text=GeoLang.choose("An activity is in progress. Please wait for the result.","Attività in corso. Attendi il risultato.")
+            busy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            action_list.add_child(busy)
         var priority:=["custody-yard-enter","custody-yard-wait","custody-yard-return"]
         for item in custody_actions:
             var id:=str(item.get("id",""))
@@ -2886,14 +2894,15 @@ func _home_action_completed(id: String) -> void:
         if is_instance_valid(home_hands):home_hands.play_action(id)
 
 func _perform_action(id: String) -> void:
-    actions_panel.hide()
-    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     var pos:=Vector2(walker.position.x,walker.position.z)
     var fixture: String=InteriorScene.action_fixture(id)
     if str(room.get("id",""))=="HOME" and not fixture.is_empty() and InteriorScene.home_fixture(pos-room_exit)!=fixture:
         residents.last_message=GeoLang.choose("Approach the correct object first.","Avvicinati prima all’oggetto giusto.")
         return
-    residents.perform(id,pos)
+    if residents.perform(id,pos):
+        actions_panel.hide()
+        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+    _update_navigation()
 
 func _change_interior(next_room: Dictionary) -> void:
     if seated:_stand_from_seat()
