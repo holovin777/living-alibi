@@ -19,7 +19,7 @@ public final class PopulationDatabaseSmokeTest {
                 for(var c:generated)names.add(c.name);
                 db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
                 db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
-                check(db.writeStats().equals("people=0, relationships=0, beliefs=0, secrets=0"),"unchanged rows not rewritten");
+                check(db.writeStats().startsWith("people=0, relationships=0, beliefs=0, secrets=0, items=0, retail=0, accounts=0, ingredients=0, phases_ms={"),"unchanged rows not rewritten");
                 town.relationship.trust=77;
                 db.save(state,List.of(),List.of(),town,List.of(),List.of(),List.of());
                 check(db.writeStats().contains("relationships=1,"),"relationship mutation persisted");
