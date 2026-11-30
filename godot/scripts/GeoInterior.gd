@@ -289,6 +289,7 @@ func build(record: Dictionary) -> void:
     if kind=="WORKSHOP":
         _fire_station()
         _workshop_bays()
+        _workshop_desk()
     for x in [-3.5,3.5]:
         var lamp:=OmniLight3D.new()
         lamp.position=Vector3(x,2.9,0)
@@ -364,6 +365,14 @@ func _dining_tables(wood: Color) -> void:
             for dz in [-0.72,0.72]:
                 _box(Vector3(x,0.43,z+dz),Vector3(0.43,0.09,0.42),wood)
                 _box(Vector3(x,0.20,z+dz),Vector3(0.10,0.40,0.10),Color("#555c5d"))
+
+func _workshop_desk() -> void:
+    # Compact reception desk against the rear wall, outside the two lift bays.
+    _box(Vector3(0,1.52,-5.65),Vector3(.66,.38,.08),Color("#263640"),false)
+    _box(Vector3(0,1.30,-5.65),Vector3(.12,.12,.19),Color("#343c41"),false)
+    _box(Vector3(0,1.52,-5.59),Vector3(.58,.29,.025),Color("#4f8586"),false)
+    _box(Vector3(0,1.48,-5.36),Vector3(.52,.035,.16),Color("#343c41"),false)
+    _sign("ACCETTAZIONE · E",Vector3(0,2.18,-5.55))
 
 func _workshop_bays() -> void:
     for index in range(2):

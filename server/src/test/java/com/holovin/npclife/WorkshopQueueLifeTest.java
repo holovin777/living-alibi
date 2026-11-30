@@ -21,6 +21,8 @@ class WorkshopQueueLifeTest {
         assertEquals(1,bays.size());
         assertEquals("truck:farm",bays.getFirst().vehicleId());
         assertEquals(mechanic.id,bays.getFirst().mechanicId());
+        assertEquals(mechanic.name,bays.getFirst().mechanicName());
+        assertNull(bays.getFirst().damage());
         assertEquals(0,bays.getFirst().index());
         assertEquals(0,RestaurantFleetLife.get(t,b,"work-minutes"));
         WorkshopQueueLife.tick(t,s);

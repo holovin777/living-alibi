@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Workshop reception terminal: E from the central counter approach opens an Italian/English read-only snapshot of current cash, shared spare parts, today's repair receipts and purchases, seven-day history, and both active bays with plate, mechanic name, condition and progress. Private NPC cars expose the already persisted front/rear/side/glass damage and tire bitmask; the client counts damaged tires. Trucks currently have only aggregate condition, so their component diagnosis explicitly says unavailable. This terminal does not authorize spending or reveal invented engine/brake wear, and component-specific repair orders are not yet implemented. The compact screen is decorative, the report appears in the existing action panel, and reports are refreshed by reopening the terminal.
+
+
 Workshop business accounting: existing technician and machinist accounts are used for hourly paid spare-part purchases (up to three, maintaining a six-unit shared technical stock target and a 30-credit cash reserve). Actual factory stock is transferred, never created. Workshop repair receipts, parts purchased/used, parts expenditure and completed vehicle jobs are recorded in a seven-day persistent history and exposed via workshopBusiness in the geographic interior view. The report covers the new vehicle queue only, not all technician-account transactions; it is not a full profit statement, and purchases are immediate wholesale transfers, not physical freight. The previous workshop projection compile regression is corrected by locating bay variables inside the geographic view rather than a different method. Owner controls, custom diagnostics and client report UI are not yet implemented.
 
 

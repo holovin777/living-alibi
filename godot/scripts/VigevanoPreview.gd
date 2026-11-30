@@ -639,6 +639,10 @@ func _input(event: InputEvent) -> void:
                     _update_navigation()
                     get_viewport().set_input_as_handled()
                     return
+            if _near_workshop_computer():
+                _open_workshop_computer()
+                get_viewport().set_input_as_handled()
+                return
             if _near_office_computer() and _has_office_workspace():
                 _open_actions(true)
                 get_viewport().set_input_as_handled()
@@ -1347,6 +1351,7 @@ func _update_navigation() -> void:
         if str(room.get("id",""))=="CUSTODY":hud.text=str(room.get("label",""))+"\nWASD: walk inside cell · F: activities · T: duty desk · E: locked door"
         elif bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"
         if _near_office_computer() and _has_office_workspace():hud.text+="\nBorgo Digital · E: use computer"
+        if _near_workshop_computer():hud.text+="\n"+GeoLang.choose("Workshop reception · E: computer","Accettazione officina · E: computer")
         if not talk_hint.is_empty():hud.text+="\n"+talk_hint
         if not movement_notice.is_empty():hud.text+="\n"+movement_notice
         if shared_mode and not residents.connected:hud.text+="\nReconnecting / Riconnessione..."
@@ -2002,6 +2007,58 @@ func _has_office_workspace() -> bool:
     for firm in residents.world.get("businessOwnership",[]):
         if bool(firm.get("owned",false)):return true
     return false
+
+func _near_workshop_computer() -> bool:
+    if str(room.get("id",""))!="WORKSHOP" or not residents.connected:return false
+    var at:=Vector2(walker.position.x,walker.position.z)-room_exit
+    # Approach the existing central counter from the front, not through it.
+    return at.distance_to(Vector2(0,-2.55))<=1.55
+
+func _open_workshop_computer() -> void:
+    for child in action_list.get_children():
+        action_list.remove_child(child)
+        child.queue_free()
+    WorkPanel.label(action_list,GeoLang.choose("Workshop · reception terminal","Officina · terminale accettazione"))
+    var report=residents.world.get("workshopBusiness")
+    if report is Dictionary:
+        WorkPanel.label(action_list,GeoLang.choose("Cash / shared spare parts","Cassa / ricambi condivisi")+" · €%s / %s" % [report.get("cash",0),report.get("spareParts",0)])
+        var days: Array=[]
+        if report.get("today") is Dictionary:days.append(report["today"])
+        days.append_array(report.get("history",[]))
+        for day in days:
+            WorkPanel.label(action_list,GeoLang.choose("Day %s · receipts €%s · parts purchases €%s","Giorno %s · incassi €%s · acquisti ricambi €%s") % [day.get("day",0),day.get("receipts",0),day.get("partsCost",0)])
+            WorkPanel.label(action_list,GeoLang.choose("Completed %s · parts bought %s · parts used %s","Riparazioni %s · ricambi acquistati %s · utilizzati %s") % [day.get("repairs",0),day.get("partsBought",0),day.get("partsUsed",0)])
+    else:WorkPanel.label(action_list,GeoLang.choose("Report unavailable","Rendiconto non disponibile"))
+    WorkPanel.label(action_list,GeoLang.choose("Active jobs · inspection","Lavori in corso · diagnosi"))
+    var bays: Array=residents.world.get("workshopBays",[])
+    for index in range(2):
+        var bay: Dictionary={}
+        for candidate in bays:
+            if int(candidate.get("index",-1))==index:bay=candidate
+        if bay.is_empty():
+            WorkPanel.label(action_list,"BOX %s · LIBERO" % (index+1))
+            continue
+        WorkPanel.label(action_list,"BOX %s · %s · %s" % [index+1,bay.get("plate",""),bay.get("mechanicName","")])
+        WorkPanel.label(action_list,GeoLang.choose("Condition %s%% · repair %s/30 min","Condizione %s%% · riparazione %s/30 min") % [bay.get("condition",0),bay.get("minutes",0)])
+        var damage=bay.get("damage")
+        if damage is Dictionary:
+            WorkPanel.label(action_list,GeoLang.choose("Body damage: front %s · rear %s · left %s · right %s","Danni carrozzeria: ant. %s · post. %s · sx %s · dx %s") % [damage.get("front",0),damage.get("rear",0),damage.get("left",0),damage.get("right",0)])
+            var damaged_tires:=0
+            var mask:=int(damage.get("tires",0))
+            for wheel in range(4):
+                if (mask & (1<<wheel))!=0:damaged_tires+=1
+            WorkPanel.label(action_list,GeoLang.choose("Damaged tires %s/4 · glass damage %s","Pneumatici danneggiati %s/4 · danni vetri %s") % [damaged_tires,damage.get("glass",0)])
+        else:WorkPanel.label(action_list,GeoLang.choose("Component inspection unavailable","Diagnosi componenti non disponibile"))
+    WorkPanel.label(action_list,GeoLang.choose("Vehicle receipts only; not a full profit statement. Read-only snapshot.","Solo incassi veicoli; non è un bilancio completo. Dati in sola lettura."))
+    var close:=Button.new()
+    close.text=GeoLang.choose("Close","Chiudi")
+    close.pressed.connect(func():
+        actions_panel.hide()
+        Input.mouse_mode=Input.MOUSE_MODE_CAPTURED)
+    action_list.add_child(close)
+    _reset_action_scroll()
+    actions_panel.show()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _near_office_computer() -> bool:
     if str(room.get("id",""))!="OFFICE":return false

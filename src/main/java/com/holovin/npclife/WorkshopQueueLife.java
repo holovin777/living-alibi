@@ -82,18 +82,18 @@ final class WorkshopQueueLife {
         for(int i=0;i<slots;i++)result.add(new Assignment(i,jobs.get(i),mechanics.get(i)));
         return List.copyOf(result);
     }
-    record Bay(int index,String vehicleId,String kind,String plate,int condition,int minutes,String mechanicId){}
+    record Bay(int index,String vehicleId,String kind,String plate,int condition,int minutes,String mechanicId,String mechanicName,VehicleDamageLife.View damage){}
     static List<Bay> bays(TownLife.Town t,WorldState s){
         return assignments(t,s).stream().map(a->{
             var j=a.job();
             if(j.truck()!=null){
                 var source=j.truck();
                 return new Bay(a.bay(),j.id(),"TRUCK",source==RestaurantSupplyLife.FARM_SOURCE?"LA FOOD1":"LA FOOD2",
-                    RestaurantFleetLife.condition(t,source),RestaurantFleetLife.get(t,source,"work-minutes"),a.mechanic().id);
+                    RestaurantFleetLife.condition(t,source),RestaurantFleetLife.get(t,source,"work-minutes"),a.mechanic().id,a.mechanic().name,null);
             }
             var owner=j.owner();
             return new Bay(a.bay(),j.id(),"CAR",VehicleRegistrationLife.resident(owner.generationIndex),
-                NpcTransportLife.get(t,owner,"condition"),NpcTransportLife.get(t,owner,"repair-minutes"),a.mechanic().id);
+                NpcTransportLife.get(t,owner,"condition"),NpcTransportLife.get(t,owner,"repair-minutes"),a.mechanic().id,a.mechanic().name,VehicleDamageLife.view(t,VehicleDamageLife.resident(owner.generationIndex)));
         }).toList();
     }
     static void tick(TownLife.Town t,WorldState s){
