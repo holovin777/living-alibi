@@ -77,26 +77,31 @@ final class GeoResidentialParking {
         var result=new ArrayList<GeoDrive.Obstacle>();
         for(var p:ResidentialParkingLife.DISTRICTS){
             var c=center(map,p);if(c==null||!map.physicalParking(p)||c.distance(at)>65)continue;
-            for(double x:new double[]{-5.5,5.5})result.add(obstacle(c,x,-3,.25,16));
-            // Pedestrian paths are separated from the driving lane.
-            for(double x:new double[]{-3.65,3.65})result.add(obstacle(c,x,-3,.15,16));
-            // Seal the ends of the pedestrian lanes to cars, not walkers.
-            for(double x:new double[]{-4.58,4.58})result.add(obstacle(c,x,5,1.7,.15));
-            for(double x:new double[]{-9,9})result.add(obstacle(c,x,-20,.25,18));
-            result.add(obstacle(c,0,-29,18,.25));
-            for(double x:new double[]{-7.25,7.25})result.add(obstacle(c,x,-11,3.5,.25));
-            for(double x:new double[]{-3.45,3.45})for(double z:new double[]{-13,-26.5})result.add(obstacle(c,x,z,.52,.52));
-            for(double x:new double[]{-8.15,8.15})for(int row=0;row<3;row++)result.add(obstacle(c,x,-16-row*3.2,.15,1.8));
-            for(int i:parkedNpcSlots(t,p)){
-                int row=(i-1)%3;
-                double x=i<=3?-6.0:6.0;
-                result.add(obstacle(c,x,-16-row*3.2,4.0,1.84));
-            }
             // Allow departure even after a lease expires. The gate cannot confiscate a car.
             boolean inside=physicalDistrict(map,at)==p&&at.z()<c.z()+3;
             boolean permitted=ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p);
-            if(!inside&&!permitted)result.add(obstacle(c,0,3,7.1,.14));
+            result.addAll(layoutObstacles(c,inside||permitted,parkedNpcSlots(t,p)));
         }
+        return List.copyOf(result);
+    }
+    static List<GeoDrive.Obstacle> layoutObstacles(GeoProjection.Point c,boolean gateOpen,List<Integer> occupiedSlots){
+        var result=new ArrayList<GeoDrive.Obstacle>();
+        for(double x:new double[]{-5.5,5.5})result.add(obstacle(c,x,-3,.25,16));
+        // Pedestrian paths are separated from the driving lane.
+        for(double x:new double[]{-3.65,3.65})result.add(obstacle(c,x,-3,.15,16));
+        // Seal the ends of the pedestrian lanes to cars, not walkers.
+        for(double x:new double[]{-4.58,4.58})result.add(obstacle(c,x,5,1.7,.15));
+        for(double x:new double[]{-9,9})result.add(obstacle(c,x,-20,.25,18));
+        result.add(obstacle(c,0,-29,18,.25));
+        for(double x:new double[]{-7.25,7.25})result.add(obstacle(c,x,-11,3.5,.25));
+        for(double x:new double[]{-3.45,3.45})for(double z:new double[]{-13,-26.5})result.add(obstacle(c,x,z,.52,.52));
+        for(double x:new double[]{-8.15,8.15})for(int row=0;row<3;row++)result.add(obstacle(c,x,-16-row*3.2,.15,1.8));
+        for(int i:occupiedSlots){
+            int row=(i-1)%3;
+            double x=i<=3?-6.0:6.0;
+            result.add(obstacle(c,x,-16-row*3.2,4.0,1.84));
+        }
+        if(!gateOpen)result.add(obstacle(c,0,3,7.1,.14));
         return List.copyOf(result);
     }
     /** Keep a physical reservation while the owned car is on B1. The exact
