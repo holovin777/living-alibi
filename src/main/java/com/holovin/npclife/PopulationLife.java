@@ -67,6 +67,7 @@ final class PopulationLife {
         }
         if(PedestrianImpactLife.fallen(town,clock,c)||PedestrianEmergencyLife.waiting(town,c)){c.activity="OUTSIDE_HOME";return;}
         if(NpcTransportLife.displaced(town,c,clock)){c.activity="OUTSIDE_HOME";return;}
+        if(RestaurantSupplyLife.assigned(town,c,clock)){c.activity="WORKING";c.travelRemaining=0;return;}
         // A resident who agreed to speak stays here for this conversation
         // minute, rather than starting their autonomous commute mid-sentence.
         // GameSession removes this transient flag before persisting the world.
@@ -300,6 +301,7 @@ final class PopulationLife {
                 else if(MunicipalBusFleetLife.role(c.occupation)){ /* paid from fleet contracts */ }
                 else if(IndustrialExpansionLife.role(c.occupation)!=null){ /* paid per batch */ }
                 else if(ConstructionCrewLife.role(c.occupation)){ /* paid per completed construction contract */ }
+                else if(RestaurantSupplyLife.driverRole(c.occupation)){ /* paid on food delivery */ }
                 else if(fireStaff)FireServiceLife.pay(town,c);
                 else if(HouseholdInsuranceLife.agent(c)){ /* commission is paid only on a real policy sale */ }
                 else if(SecurityLife.guard(c))SecurityLife.pay(town,c);

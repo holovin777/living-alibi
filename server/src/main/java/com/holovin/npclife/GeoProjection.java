@@ -739,15 +739,34 @@ final class GeoProjection {
     TrafficCar restaurantDeliveryVehicle(TownLife.Town t,WorldState s,RestaurantSupplyLife.Source source){
         var trip=RestaurantSupplyLife.trip(t,s,source);
         if(trip==null)return null;
-        var route=motorRoute(trip.origin(),TownLife.Place.RESTAURANT);
+        boolean returning=trip.phase().equals("RETURNING");
+        var from=returning?TownLife.Place.RESTAURANT:trip.origin();
+        var to=returning?trip.origin():TownLife.Place.RESTAURANT;
+        var route=motorRoute(from,to);
         if(route==null||route.points().size()<2)return null;
-        if(route.points().getFirst().distance(point(trip.origin()))>60||
-            route.points().getLast().distance(point(TownLife.Place.RESTAURANT))>60)return null;
+        if(route.points().getFirst().distance(point(from))>60||
+            route.points().getLast().distance(point(to))>60)return null;
         double f=trip.progress();
         var at=route.at(f);var before=route.at(Math.max(0,f-.005));var after=route.at(Math.min(1,f+.005));
         String id="restaurant-delivery-"+source.id();
         return new TrafficCar(id,at.x,at.z,Math.atan2(-(after.x-before.x),-(after.z-before.z)),"TRUCK",100,
-            id+":"+trip.start(),route.points(),f*route.meters(),source==RestaurantSupplyLife.FARM_SOURCE?"LA FOOD1":"LA FOOD2");
+            id+":"+trip.start()+(returning?":return":""),route.points(),f*route.meters(),source==RestaurantSupplyLife.FARM_SOURCE?"LA FOOD1":"LA FOOD2");
+    }
+    Actor restaurantLoader(TownLife.Town t,WorldState s,RestaurantSupplyLife.Source source){
+        var trip=RestaurantSupplyLife.trip(t,s,source);
+        var driver=RestaurantSupplyLife.driver(t,s,source);
+        if(trip==null||driver==null||!Set.of("LOADING","UNLOADING").contains(trip.phase()))return null;
+        var truck=restaurantDeliveryVehicle(t,s,source);
+        if(truck==null)return null;
+        var at=new Point(truck.x(),truck.z());
+        var destination=point(trip.phase().equals("LOADING")?trip.origin():TownLife.Place.RESTAURANT);
+        for(int side:new int[]{1,-1}){
+            var curb=new Point(at.x()+Math.cos(truck.heading())*side*3,at.z()-Math.sin(truck.heading())*side*3);
+            if(!freeSpace.clear(curb,.45)||curb.distance(destination)>60)continue;
+            double heading=Math.atan2(-(destination.x-curb.x),-(destination.z-curb.z));
+            return new Actor(driver.id,curb.x,curb.z,"WORKING",false,"STAND",heading,"CRATE",GameSession.outfitVisual(driver),GameSession.appearanceStage(driver));
+        }
+        return null;
     }
     TrafficCar movingVehicle(TownLife.Town t,TownLife.Citizen c){
         int mode=NpcTransportLife.mode(t,c);if(!NpcTransportLife.enabled(t)||mode==NpcTransportLife.WALK)return null;
@@ -1015,6 +1034,8 @@ final class GeoProjection {
         var emsPatient=PedestrianEmergencyLife.patient(t);
         var squareGuests=room==null?squareGuests(t,s):Map.<String,CafeSeat>of();
         var waiter=terraceWaiter(t,s);
+        var loaders=new HashMap<String,Actor>();
+        for(var source:RestaurantSupplyLife.SOURCES){var loader=restaurantLoader(t,s,source);if(loader!=null)loaders.put(loader.id(),loader);}
         for(var c:t.people.values()){
             if(!c.alive){
                 if(PedestrianImpactLife.fallen(t,s,c)&&c!=linked){var at=new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c));if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,"DECEASED",false,"FALLEN",0,"","",GameSession.appearanceStage(c)));}
@@ -1024,6 +1045,11 @@ final class GeoProjection {
             if(c==linked)continue;
             if(c.travelRemaining>0)commuting++;
             if(room!=null)continue;
+            if(RestaurantSupplyLife.assigned(t,c,s)){
+                var loader=loaders.get(c.id);
+                if(loader!=null&&new Point(loader.x(),loader.z()).distance(player)<=220)nearby.add(loader);
+                continue;
+            }
             if(waiter!=null&&c.id.equals(waiter.id())){
                 if(new Point(waiter.x(),waiter.z()).distance(player)<=220)nearby.add(waiter);
                 continue;
@@ -1089,7 +1115,7 @@ final class GeoProjection {
         var visiblePatrols=new ArrayList<>(patrols(t,s,player));
         if(response!=null){visiblePatrols.removeIf(patrol->patrol.id().equals(response.id()));visiblePatrols.add(0,response);}
         if(visiblePatrols.size()>6)visiblePatrols.subList(6,visiblePatrols.size()).clear();
-        var inside=confined?custodyActors(t,s):room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->(linked==null||!a.id().equals(linked.id))&&(waiter==null||!a.id().equals(waiter.id()))).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
+        var inside=confined?custodyActors(t,s):room==null?List.<Actor>of():linkedHome?GeoLife.household(t,s,this):residential(room)?homeActors(t,s,room):interiorActors(t,room).stream().filter(a->(linked==null||!a.id().equals(linked.id))&&(waiter==null||!a.id().equals(waiter.id()))&&!RestaurantSupplyLife.assigned(t,t.people.get(a.id()),s)).map(a->rebirth?new Actor(a.id(),a.x(),a.z(),a.activity(),GeoLife.canTalk(t,t.people.get(a.id())),a.pose(),a.heading(),a.workVisual(),a.outfitVisual(),a.appearanceStage()):a).toList();
         var visit=IntercomLife.apartment(t,s.day,s.minute);
         boolean privateRoom=room!=null&&(residential(room)||linkedHome);
         var interior=confined?new Interior(GeoCustody.roomId(t,s),GeoCustody.inYard(t,s)?"Piccolini · Exercise yard / Cortile":GeoCustody.prison(t,s)?"Piccolini · Prison cell / Cella":"Police custody / Custodia",point(room).x,point(room).z,inside.size()):room==null?null:new Interior(privateRoom?"HOME":room.name(),privateRoom?(visit!=null&&"VISITING".equals(visit.status())?"Apartment / Appartamento "+visit.unit():"Your home / Casa tua"):room==TownLife.Place.PORTICI?"Tattoo studio / Studio tatuaggi":room.label,point(room).x,point(room).z,inside.size());
