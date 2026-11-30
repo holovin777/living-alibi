@@ -87,5 +87,17 @@ func _initialize() -> void:
         for v in tower.batches[kind]:peak=maxf(peak,v.y)
     if not is_equal_approx(peak,55.72):
         push_error("Bramante tower height regression");quit(1);return
+    var castle=Architecture.new()
+    var castle_feature={"id":"200362884","kind":"castle","height":12.0,"points":[[0,0],[20,0],[20,8],[0,8]]}
+    castle.facade(castle_feature)
+    if Architecture.castle_role(castle_feature)!="maschio" or not castle.batches.has("castle_terracotta") or not castle.batches.has("castle_shadow") or castle.batches.has("glass"):
+        push_error("Maschio must have its Gothic brick facade");quit(1);return
+    if Architecture.castle_role({"id":"440049146"})!="" or Architecture.castle_role({"id":"200362885-passage-a"})!="scuderie":
+        push_error("Castle must use individual building IDs, never the site polygon");quit(1);return
+    var cut=Architecture.new()
+    castle_feature["id"]="200362885-passage-a"
+    cut.facade(castle_feature)
+    if cut.batches.size()!=1 or not cut.batches.has("castle_brick"):
+        push_error("Passage split must not gain obstructive ornament");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)

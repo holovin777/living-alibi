@@ -12,7 +12,7 @@ from pathlib import Path
 from geo_passages import inside, intersects, cells, clean
 from collections import defaultdict
 
-VERSION = 2
+VERSION = 3
 DEPTH = 2.6
 HALF_COLUMN = 0.29
 
@@ -42,8 +42,8 @@ def enrich(city):
     occupied=[]
     runs=0
     for index,feature in sorted(enumerate(nearby),key=lambda pair:str(pair[1]["id"])):
-        if str(feature.get("id")) == "200362886":
-            continue  # The mapped Bramante tower is not a Renaissance shop arcade.
+        if str(feature.get("id")).split("-passage-")[0] in {"200362884", "200362885", "200362886", "200362892"}:
+            continue  # Castle buildings must not gain Piazza shop arcades.
         if feature.get("kind") in ("church","cathedral","chapel","garage","garages","shed","roof","ruins","industrial","warehouse") or float(feature["height"])<5.5:
             continue
         poly=polys[index]

@@ -430,6 +430,63 @@ func bramante_tower(feature: Dictionary) -> bool:
     _stone_profile("castle_stone",center,[Vector2(55.40,.12),Vector2(55.56,.18),Vector2(55.72,0.0)],tangent,normal)
     return true
 
+# Individual mapped castle buildings, not the historic=castle site polygon:
+# the latter surrounds the courtyard and must never become a solid building.
+static func castle_role(feature: Dictionary) -> String:
+    var id:=str(feature.get("id","")).split("-passage-")[0]
+    if id=="200362884":return "maschio"
+    if id in ["200362885","200362892"]:return "scuderie"
+    return ""
+
+# Pointed Lombard Gothic arch relief; the mapped wall stays behind it.
+func _castle_window(base: Vector3,tangent: Vector3,normal: Vector3,width: float,height: float,twin: bool) -> void:
+    var half:=width*.5
+    var spring:=height*.57
+    _rect("castle_shadow",base+Vector3.UP*spring*.5,tangent,width,spring)
+    for i in range(32):
+        var x0:=-1.0+2.0*float(i)/32.0
+        var x1:=-1.0+2.0*float(i+1)/32.0
+        var y0:=spring+(height-spring)*sqrt(maxf(0.0,1.0-absf(x0)))
+        var y1:=spring+(height-spring)*sqrt(maxf(0.0,1.0-absf(x1)))
+        var p:=base+tangent*x0*half+Vector3.UP*y0
+        var q:=base+tangent*x1*half+Vector3.UP*y1
+        _quad("castle_shadow",base+tangent*x0*half+Vector3.UP*spring,base+tangent*x1*half+Vector3.UP*spring,q,p)
+        var r:=base+tangent*x0*(half+.13)+Vector3.UP*(y0+.12)
+        var s:=base+tangent*x1*(half+.13)+Vector3.UP*(y1+.12)
+        _quad("castle_terracotta",p+normal*.025,r+normal*.025,s+normal*.025,q+normal*.025)
+    for side in [-1.0,1.0]:
+        _box("castle_terracotta",base+tangent*float(side)*(half+.055)+normal*.035+Vector3.UP*spring*.5,Vector3(.13,spring,.13),tangent,normal)
+    _box("castle_stone",base+normal*.06-Vector3.UP*.05,Vector3(width+.30,.13,.24),tangent,normal)
+    if twin:
+        _rect("castle_stone",base+normal*.04+Vector3.UP*(height*.38),tangent,.10,height*.76)
+        for sign in [-1.0,1.0]:
+            _rect("iron",base+tangent*float(sign)*width*.22+normal*.045+Vector3.UP*spring*.5,tangent,.045,spring)
+
+func _castle_edge(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: float,role: String,cut: bool) -> void:
+    _quad("castle_brick",a,b,b+Vector3.UP*h,a+Vector3.UP*h)
+    var length:=a.distance_to(b)
+    if length<1.5 or cut:return
+    var center: Vector3=(a+b)*.5
+    _box("castle_terracotta",center+normal*.045+Vector3.UP*(h-.17),Vector3(length,.25,.18),tangent,normal)
+    if h<4.2 or length<3.0:return
+    var floors:=clampi(roundi(h/4.0),1,3)
+    var floor_h:=h/floors
+    var count:=clampi(roundi(length/(4.5 if role=="maschio" else 3.7)),1,40)
+    var bay:=length/count
+    for f in range(floors):
+        if f>0:
+            _box("castle_terracotta",center+normal*.045+Vector3.UP*(f*floor_h),Vector3(length,.14,.16),tangent,normal)
+        for i in range(count):
+            var at:=a.lerp(b,(float(i)+.5)/count)+normal*.045
+            var wh:=minf(2.7 if role=="maschio" else 2.1,floor_h*.60)
+            var ww:=minf(1.5 if role=="maschio" else 1.1,bay*.43)
+            _castle_window(at+Vector3.UP*(float(f)*floor_h+floor_h*.23),tangent,normal,ww,wh,role=="maschio" and f>0)
+    # Corbel rhythm below the existing roof, no invented rooftop battlements.
+    var corbels:=clampi(roundi(length/.75),1,160)
+    for i in range(corbels):
+        var at:=a.lerp(b,(float(i)+.5)/corbels)+normal*.055+Vector3.UP*(h-.43)
+        _box("castle_terracotta",at,Vector3(minf(.28,length/corbels*.5),.28,.22),tangent,normal)
+
 func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array()) -> void:
     var points: Array=feature["points"]
     var h:=float(feature["height"])
@@ -458,6 +515,10 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
         if length<0.02:continue
         var tangent: Vector3=(b-a)/length
         var normal:=Vector3(tangent.z,0,-tangent.x) if signed_area>=0 else Vector3(-tangent.z,0,tangent.x)
+        var castle:=castle_role(feature)
+        if not castle.is_empty():
+            _castle_edge(a,b,tangent,normal,h,castle,"-passage-" in str(feature.get("id","")))
+            continue
         _quad(wall_key,a,b,b+Vector3.UP*h,a+Vector3.UP*h)
         if residential and length>=3.2:
             var mid: Vector3=(a+b)*0.5
@@ -693,6 +754,7 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="duomo_glass":mat.albedo_color=Color("#49616a")
     if kind=="ducale_column":mat.albedo_color=Color("#c9b9a4")
     if kind=="ducale_fresco":mat.albedo_color=Color("#a66b50")
+    if kind=="castle_terracotta":mat.albedo_color=Color("#b87951")
     if kind=="castle_brick":mat.albedo_color=Color("#a56f56")
     if kind=="castle_stone":mat.albedo_color=Color("#b9a18a")
     if kind=="castle_shadow":mat.albedo_color=Color("#42322d")

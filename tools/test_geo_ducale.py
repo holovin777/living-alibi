@@ -24,6 +24,12 @@ class DucaleTest(unittest.TestCase):
         city["chunks"]["0,0"]["buildings"][0]["id"]="200362886"
         self.assertEqual(0,enrich(city))
 
+    def test_castle_buildings_are_not_shop_arcades(self):
+        for osm_id in ("200362884", "200362885", "200362892", "200362885-passage-a"):
+            city=fixture()
+            city["chunks"]["0,0"]["buildings"][0]["id"]=osm_id
+            self.assertEqual(0,enrich(city))
+
     def test_motor_lane_blocks_extension(self):
         city=fixture(True)
         self.assertEqual(0,enrich(city))
