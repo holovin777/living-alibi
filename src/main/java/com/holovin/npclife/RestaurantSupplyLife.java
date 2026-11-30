@@ -39,7 +39,7 @@ final class RestaurantSupplyLife {
             &&!PedestrianImpactLife.fallen(t,s,c)&&!PedestrianEmergencyLife.waiting(t,c)?c:null;
     }
     static boolean dispatch(TownLife.Town t,WorldState s,Source source){
-        if(!StaffingLife.enabled(t)||!RestaurantFleetLife.roadworthy(t,source)||get(t,key(source,"due"))>0||get(t,key(source,"day"))>=s.day
+        if(!StaffingLife.enabled(t)||!RestaurantFleetLife.roadworthy(t,source)||RestaurantFleetLife.busy(t,source)||get(t,key(source,"due"))>0||get(t,key(source,"day"))>=s.day
             ||get(t,key(source,"return"))>now(s)||FuelLife.stock(t)<2||!SupplyChainLife.attending(t,LOGISTICS_DEPOT,"Warehouse worker"))return false;
         var driver=t.people.values().stream().filter(c->c.generationIndex>0&&c.alive&&c.employed&&role(source).equals(c.occupation)
             &&c.workplace==origin(source)&&c.place==origin(source)&&c.travelRemaining==0&&"WORKING".equals(c.activity)
