@@ -44,43 +44,78 @@ static func faces_square(a: Vector3,b: Vector3,normal: Vector3,square: PackedVec
     center/=float(square.size())
     return distance<18.0 and Vector2(normal.x,normal.z).dot((center-mid).normalized())>0.55
 
+# Lathed stonework gives real silhouettes and rounded capitals rather than box pillars.
+func _stone_profile(kind: String,base: Vector3,profile: Array,tangent: Vector3,normal: Vector3) -> void:
+    for j in range(profile.size()-1):
+        var lower: Vector2=profile[j]
+        var upper: Vector2=profile[j+1]
+        for i in range(24):
+            var t0:=TAU*float(i)/24.0
+            var t1:=TAU*float(i+1)/24.0
+            var d0:=tangent*cos(t0)+normal*sin(t0)
+            var d1:=tangent*cos(t1)+normal*sin(t1)
+            _quad(kind,base+d0*lower.y+Vector3.UP*lower.x,base+d1*lower.y+Vector3.UP*lower.x,base+d1*upper.y+Vector3.UP*upper.x,base+d0*upper.y+Vector3.UP*upper.x)
+
+func _medallion(at: Vector3,tangent: Vector3,normal: Vector3,radius: float) -> void:
+    for i in range(32):
+        var t0:=TAU*float(i)/32.0
+        var t1:=TAU*float(i+1)/32.0
+        var d0:=tangent*cos(t0)+Vector3.UP*sin(t0)
+        var d1:=tangent*cos(t1)+Vector3.UP*sin(t1)
+        _quad("ducale_fresco",at,at+d0*radius,at+d1*radius,at+d1*radius)
+        _quad("historic_trim",at+d0*radius,at+d0*(radius+.045),at+d1*(radius+.045),at+d1*radius)
+        var center:=at+normal*.012
+        _quad("ducale_ochre",center,center+d0*radius*.58,center+d1*radius*.58,center+d1*radius*.58)
+
+# First visual reconstruction pass: the mapped wall remains the rear surface.
+# These are not surveyed column positions or yet a traversable vaulted portico.
 func _arcade(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_height: float) -> void:
     var length:=a.distance_to(b)
-    var count:=clampi(roundi(length/3.25),1,24)
+    var count:=clampi(roundi(length/3.5),1,48)
     var bay:=length/float(count)
-    var radius:=minf(bay*0.39,1.35)
-    var spring:=maxf(1.55,minf(2.3,floor_height*0.60))
-    var thickness:=0.22
-    var depth:=0.34
+    var radius:=bay*0.43
+    var spring:=maxf(1.45,minf(2.85,floor_height-radius-.36))
+    var thickness:=0.18
+    var depth:=0.42
     for i in range(count):
         var base:=a.lerp(b,(i+0.5)/count)+normal*0.13
-        _rect("arcade_shadow",base+Vector3.UP*spring*0.5,tangent,radius*2,spring)
-        var back:=base+normal*0.02
-        _rect("historic_shop",back+Vector3.UP*0.95,tangent,radius*1.52,1.8)
-        _rect("historic_trim",back+normal*0.02+Vector3.UP*0.95,tangent,0.06,1.8)
-        for step in range(16):
-            var t0:=PI*step/16.0
-            var t1:=PI*(step+1)/16.0
+        _rect("arcade_shadow",base+Vector3.UP*spring*.5,tangent,radius*2,spring)
+        var back:=base+normal*.025
+        _rect("historic_shop",back+Vector3.UP*.96,tangent,radius*1.64,1.8)
+        for side in [-1.0,0.0,1.0]:
+            _rect("historic_frame",back+tangent*float(side)*radius*.81+normal*.025+Vector3.UP*.96,tangent,.065,1.8)
+        _rect("historic_frame",back+normal*.025+Vector3.UP*1.30,tangent,radius*1.64,.065)
+        for step in range(32):
+            var t0:=PI*step/32.0
+            var t1:=PI*(step+1)/32.0
             var p0:=base+Vector3.UP*spring
-            var inner_a:=p0+tangent*cos(t0)*radius+Vector3.UP*sin(t0)*radius
-            var inner_b:=p0+tangent*cos(t1)*radius+Vector3.UP*sin(t1)*radius
-            var outer_a:=p0+tangent*cos(t0)*(radius+thickness)+Vector3.UP*sin(t0)*(radius+thickness)
-            var outer_b:=p0+tangent*cos(t1)*(radius+thickness)+Vector3.UP*sin(t1)*(radius+thickness)
+            var d0:=tangent*cos(t0)+Vector3.UP*sin(t0)
+            var d1:=tangent*cos(t1)+Vector3.UP*sin(t1)
+            var inner_a:=p0+d0*radius
+            var inner_b:=p0+d1*radius
+            var outer_a:=p0+d0*(radius+thickness)
+            var outer_b:=p0+d1*(radius+thickness)
             _quad("arcade_shadow",p0,inner_a,inner_b,inner_b)
             _quad("historic_trim",inner_a+normal*depth,outer_a+normal*depth,outer_b+normal*depth,inner_b+normal*depth)
             _quad("historic_shade",inner_a,inner_b,inner_b+normal*depth,inner_a+normal*depth)
-        for side in [-1.0,1.0]:
-            var column: Vector3=base+tangent*float(side)*(radius+thickness*0.5)+normal*depth*0.5
-            _box("historic_trim",column+Vector3.UP*spring*0.5,Vector3(0.22,spring,depth+0.12),tangent,normal)
-            _box("historic_stone",column+Vector3.UP*0.16,Vector3(0.39,0.32,depth+0.26),tangent,normal)
-            _box("historic_stone",column+Vector3.UP*(spring-0.10),Vector3(0.38,0.20,depth+0.26),tangent,normal)
+            _quad("ducale_ochre",outer_a+normal*depth,outer_a+d0*.055+normal*depth,outer_b+d1*.055+normal*depth,outer_b+normal*depth)
         var band:=spring+radius+thickness
-        _box("historic_trim",base+Vector3.UP*(band+0.10),Vector3(bay,0.20,0.50),tangent,normal)
+        _box("historic_trim",base+Vector3.UP*(band+.08)+normal*.14,Vector3(bay,.16,.55),tangent,normal)
         if i%2==0:
-            var light:=base+normal*0.42+Vector3.UP*(spring-0.20)
-            _box("iron",light,Vector3(0.11,0.12,0.20),tangent,normal)
-            _box("lamp",light-Vector3.UP*0.20,Vector3(0.19,0.30,0.20),tangent,normal)
-            lamp_positions.append(light-Vector3.UP*0.36)
+            var light:=base+normal*.44+Vector3.UP*(spring-.20)
+            _box("iron",light,Vector3(.11,.12,.20),tangent,normal)
+            _box("lamp",light-Vector3.UP*.20,Vector3(.19,.30,.20),tangent,normal)
+            lamp_positions.append(light-Vector3.UP*.36)
+    # One column per shared bay boundary, not two independent pillars per arch.
+    for i in range(count+1):
+        var column:=a.lerp(b,float(i)/count)+normal*.32
+        _box("historic_stone",column+Vector3.UP*.10,Vector3(.56,.20,.56),tangent,normal)
+        var cap_radius:=.25+float(i%3)*.018
+        var profile: Array=[Vector2(.20,.24),Vector2(.26,.27),Vector2(.34,.21),Vector2(.43,.18),Vector2(spring-.35,.15),Vector2(spring-.22,.18),Vector2(spring-.14,cap_radius),Vector2(spring-.06,cap_radius),Vector2(spring,.22)]
+        _stone_profile("ducale_column",column,profile,tangent,normal)
+        _box("historic_stone",column+Vector3.UP*(spring+.04),Vector3(.54,.10,.54),tangent,normal)
+        if i>0 and i<count:
+            _medallion(a.lerp(b,float(i)/count)+normal*.48+Vector3.UP*(spring+radius*.68),tangent,normal,minf(.28,bay*.09))
 
 func _historic_upper(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: float,floor_height: float) -> void:
     var length:=a.distance_to(b)
@@ -375,7 +410,7 @@ static func roof_kind(building_kind: String) -> String:
     return "flat" if building_kind in ["industrial","warehouse","commercial","retail","garage","garages","roof"] else "clay"
 
 static func texture_kind(kind: String) -> String:
-    if kind.begins_with("wall_") or kind in ["stone","bridge_concrete"]:return "stucco"
+    if kind.begins_with("wall_") or kind in ["stone","bridge_concrete","historic_trim","historic_stone","ducale_column"]:return "stucco"
     if kind in ["pavement","stone_road","curb"]:return "paving"
     if kind in ["door","shutter","shutter_blue","shutter_brown","bark"]:return "wood"
     return ""
@@ -391,6 +426,9 @@ static func material(kind: String) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
     var colors: Dictionary={"historic_trim":Color("#dfc39b"),"historic_stone":Color("#c5a47e"),"historic_shop":Color("#514b41"),"historic_frame":Color("#a08058"),"historic_shade":Color("#a78c71"),"arcade_shadow":Color("#40382f"),"shop_frame":Color("#424c4b"),"shop_glass":Color("#586b70"),"awning_red":Color("#963e37"),"awning_green":Color("#486b53"),"bridge_concrete":Color("#a4a39a"),"waterway":Color("#467b80"),"stone_road":Color("#8b8378"),"dirt_road":Color("#9b896b"),"stone":Color("#d7cab4"),"glass":Color("#43555e"),"door":Color("#6c4c38"),"frame":Color("#a9a197"),"shutter":Color("#526c5a"),"iron":Color("#40484b"),"pavement":Color("#b2aba1"),"curb":Color("#d0c9bd"),"mark":Color("#e0d9c4"),"lamp":Color("#f4db9a"),"bark":Color("#70543d"),"leaves":Color("#657e4c"),"leaves_light":Color("#80985c")}
     mat.albedo_color=PALETTE[int(kind.trim_prefix("wall_"))] if kind.begins_with("wall_") else colors.get(kind,Color.WHITE)
+    if kind=="ducale_column":mat.albedo_color=Color("#c9b9a4")
+    if kind=="ducale_fresco":mat.albedo_color=Color("#a66b50")
+    if kind=="ducale_ochre":mat.albedo_color=Color("#d4b381")
     if kind=="shutter_blue":mat.albedo_color=Color("#526c7b")
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
