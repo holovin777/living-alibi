@@ -2,21 +2,26 @@ package com.holovin.npclife;
 
 import java.util.*;
 
-/** Street entrance to a finite abstract underground parking level. */
+/** Street entrance and physical B1 layout; leases remain server-authoritative. */
 final class GeoResidentialParking {
     private GeoResidentialParking(){}
-    record Site(String id,double x,double z,int capacity,int occupied,int mySlot,int daysLeft,boolean stored){}
+    record Site(String id,double x,double z,int capacity,int occupied,int mySlot,int daysLeft,boolean stored,boolean physical,boolean gatePermit,List<Integer> npcSlots){}
     static GeoProjection.Point center(GeoProjection map,TownLife.Place p){return map.garagePlot("parking-"+p.name(),p);}
     static List<Site> sites(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point viewer){
         if(!StaffingLife.enabled(t))return List.of();
         var result=new ArrayList<Site>();
         for(var p:ResidentialParkingLife.DISTRICTS){
-            var at=center(map,p);if(at==null||at.distance(viewer)>100)continue;
+            var at=center(map,p);if(at==null)continue;
+            boolean physical=map.physicalParking(p);
+            if(!physical&&at.distance(viewer)>100)continue;
             int occupied=0;for(int i=0;i<ResidentialParkingLife.CAPACITY;i++)if(ResidentialParkingLife.get(t,p,i,"holder")!=0)occupied++;
             int slot=ResidentialParkingLife.slot(t,p,ResidentialParkingLife.player(t));
+            var npcSlots=new ArrayList<Integer>();
+            for(int i=0;i<ResidentialParkingLife.CAPACITY;i++)if(ResidentialParkingLife.get(t,p,i,"holder")>0)npcSlots.add(i+1);
             result.add(new Site(p.name(),at.x(),at.z(),ResidentialParkingLife.CAPACITY,occupied,slot+1,
                 slot<0?0:Math.max(0,ResidentialParkingLife.get(t,p,slot,"until")-s.day),
-                slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")>0));
+                slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")>0,physical,
+                ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p),List.copyOf(npcSlots)));
         }
         return List.copyOf(result);
     }
@@ -38,11 +43,44 @@ final class GeoResidentialParking {
         if(slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")>0&&t.player.carPlace==p){
             if(map.freeSpace.vehicleClear(entry,0,2,.92)&&map.parkedResidents(t,entry).stream().noneMatch(v->entry.distance(new GeoProjection.Point(v.x(),v.z()))<4.5))
                 result.add(new GeoProjection.Choice("local-parking-retrieve","Retrieve car / Ritira auto"));
-        }else if(ResidentialParkingLife.active(t,p,holder,s.day)&&!ResidentialParkingLife.stored(t)
+        }else if(!map.physicalParking(p)&&ResidentialParkingLife.active(t,p,holder,s.day)&&!ResidentialParkingLife.stored(t)
             &&t.player.carPlace==p&&!TowServiceLife.pending(t,"car")&&map.carNear(t,viewer)){
             var pose=VehicleParkingLife.view(t);
             if(pose!=null&&entry.distance(new GeoProjection.Point(pose.x(),pose.z()))<=7)
                 result.add(new GeoProjection.Choice("local-parking-store","Park on B1 / Parcheggia al piano -1"));
+        }
+        return List.copyOf(result);
+    }
+    static TownLife.Place physicalDistrict(GeoProjection map,GeoProjection.Point at){
+        for(var p:ResidentialParkingLife.DISTRICTS){
+            var c=center(map,p);if(c==null||!map.physicalParking(p))continue;
+            double x=Math.abs(at.x()-c.x()),z=at.z()-c.z();
+            if(z>=-29&&z<=5&&x<(z<-11?9:5.5))return p;
+        }
+        return null;
+    }
+    private static GeoDrive.Obstacle obstacle(GeoProjection.Point c,double x,double z,double width,double length){
+        return new GeoDrive.Obstacle(new GeoProjection.Point(c.x()+x,c.z()+z),0,length/2,width/2);
+    }
+    static List<GeoDrive.Obstacle> obstacles(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point at){
+        if(!StaffingLife.enabled(t))return List.of();
+        var result=new ArrayList<GeoDrive.Obstacle>();
+        for(var p:ResidentialParkingLife.DISTRICTS){
+            var c=center(map,p);if(c==null||!map.physicalParking(p)||c.distance(at)>65)continue;
+            for(double x:new double[]{-5.5,5.5})result.add(obstacle(c,x,-3,.25,16));
+            // Pedestrian paths are separated from the driving lane.
+            for(double x:new double[]{-3.65,3.65})result.add(obstacle(c,x,-3,.15,16));
+            // Seal the ends of the pedestrian lanes to cars, not walkers.
+            for(double x:new double[]{-4.58,4.58})result.add(obstacle(c,x,5,1.7,.15));
+            for(double x:new double[]{-9,9})result.add(obstacle(c,x,-20,.25,18));
+            result.add(obstacle(c,0,-29,18,.25));
+            for(double x:new double[]{-7.25,7.25})result.add(obstacle(c,x,-11,3.5,.25));
+            for(double x:new double[]{-3.45,3.45})for(double z:new double[]{-13,-26.5})result.add(obstacle(c,x,z,.52,.52));
+            for(double x:new double[]{-8.15,8.15})for(int row=0;row<3;row++)result.add(obstacle(c,x,-16-row*3.2,.15,1.8));
+            // Allow departure even after a lease expires. The gate cannot confiscate a car.
+            boolean inside=physicalDistrict(map,at)==p&&at.z()<c.z()+3;
+            boolean permitted=ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p);
+            if(!inside&&!permitted)result.add(obstacle(c,0,3,7.1,.14));
         }
         return List.copyOf(result);
     }
