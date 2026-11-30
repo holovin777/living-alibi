@@ -192,37 +192,107 @@ func _historic_upper(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: f
 
 # Baroque-inspired church frontage on the existing mapped church edge.
 # No claim of surveyed reconstruction; underlying footprint remains unchanged.
+# The cathedral's concave screen, four lower portal bays, paired upper
+# windows and segmental pediment are based on exterior reference photos.
+# Heights, curvature and ornament are provisional, not surveyed elevations.
+func _duomo_arch(kind: String,base: Vector3,tangent: Vector3,normal: Vector3,width: float,height: float,trim: float) -> void:
+    var radius:=width*.5
+    var spring:=maxf(.15,height-radius)
+    _rect(kind,base+Vector3.UP*spring*.5,tangent,width,spring)
+    for j in range(32):
+        var t0:=PI*float(j)/32.0
+        var t1:=PI*float(j+1)/32.0
+        var d0:=tangent*cos(t0)+Vector3.UP*sin(t0)
+        var d1:=tangent*cos(t1)+Vector3.UP*sin(t1)
+        var c:=base+Vector3.UP*spring
+        var p:=c+d0*radius
+        var q:=c+d1*radius
+        _quad(kind,c,p,q,q)
+        _quad("duomo_cream",p+normal*.025,p+d0*trim+normal*.025,q+d1*trim+normal*.025,q+normal*.025)
+    for side in [-1.0,1.0]:
+        _box("duomo_cream",base+tangent*float(side)*(radius+trim*.5)+Vector3.UP*spring*.5+normal*.035,Vector3(trim,spring,.08),tangent,normal)
+
+func _duomo_pilaster(at: Vector3,tangent: Vector3,normal: Vector3,height: float,width: float) -> void:
+    _box("duomo_cream",at+Vector3.UP*height*.5,Vector3(width,height,.20),tangent,normal)
+    _box("duomo_stone",at+Vector3.UP*.17,Vector3(width*1.45,.34,.34),tangent,normal)
+    _box("duomo_stone",at+Vector3.UP*(height-.18),Vector3(width*1.55,.30,.36),tangent,normal)
+    for n in range(3):
+        _box("duomo_stone",at+normal*.12+tangent*(float(n)-1.0)*width*.23+Vector3.UP*(height-.39),Vector3(width*.13,.19,.08),tangent,normal)
+
 func _church_front(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: float) -> void:
     var width:=a.distance_to(b)
-    var mid: Vector3=(a+b)*0.5+normal*0.16
-    var lower:=minf(h*0.53,6.5)
-    _rect("historic_trim",mid+Vector3.UP*lower*0.5,tangent,width,lower)
-    var bays:=clampi(roundi(width/4.5),1,5)
+    var mid: Vector3=(a+b)*.5
+    var broad:=width>=12.0
+    var lower:=maxf(3.0,minf(h*.52,width*.35))
+    var upper:=maxf(1.6,minf(h-lower-.35,width*.23))
+    var curve:=minf(1.15,width*.045) if broad else .08
+    var bays:=4 if broad else maxi(1,roundi(width/4.5))
+    var bay:=width/float(bays)
+    # Shallow concave relief with a continuous segmented stone screen.
+    # Existing footprint collision stays unchanged.
+    for i in range(48):
+        var u0:=float(i)/48.0*2.0-1.0
+        var u1:=float(i+1)/48.0*2.0-1.0
+        var p:=mid+tangent*u0*width*.5+normal*(.08+curve*u0*u0)
+        var q:=mid+tangent*u1*width*.5+normal*(.08+curve*u1*u1)
+        _quad("duomo_plaster",p,q,q+Vector3.UP*lower,p+Vector3.UP*lower)
+        for level in [lower-.27,lower,lower+.16]:
+            var y:=float(level)
+            var f:=normal*.12
+            _quad("duomo_cream",p+f+Vector3.UP*y,q+f+Vector3.UP*y,q+f+Vector3.UP*(y+.14),p+f+Vector3.UP*(y+.14))
+    for i in range(bays+1):
+        var u:=float(i)/bays*2.0-1.0
+        var at:=mid+tangent*u*width*.5+normal*(.20+curve*u*u)
+        _duomo_pilaster(at,tangent,normal,lower-.30,minf(.58,bay*.12))
     for i in range(bays):
-        var center:=a.lerp(b,(i+0.5)/bays)+normal*0.21
-        var door_width:=minf(2.2,width/bays*0.56)
-        var door_height:=minf(3.1,lower*0.65)
-        _rect("historic_stone",center+Vector3.UP*door_height*0.5,tangent,door_width+0.4,door_height+0.30)
-        _rect("door",center+normal*0.035+Vector3.UP*door_height*0.5,tangent,door_width,door_height)
+        var u:=(float(i)+.5)/bays*2.0-1.0
+        var base:=mid+tangent*u*width*.5+normal*(.15+curve*u*u)
+        # Offset ornaments in front of the maximum local curvature.
+        base+=normal*(curve*(2.0*absf(u)/bays+1.0/(bays*bays))+.08)
+        var portal_width:=bay*.52
+        var portal_height:=lower*.73
+        _duomo_arch("duomo_recess",base,tangent,normal,bay*.77,lower*.86,.13)
+        var door:=base+normal*.12
+        _rect("door",door+Vector3.UP*portal_height*.44,tangent,portal_width,portal_height*.88)
+        _rect("duomo_cream",door+normal*.02+Vector3.UP*portal_height*.44,tangent,.055,portal_height*.88)
         for side in [-1.0,1.0]:
-            var column:=center+tangent*float(side)*(width/bays*0.43)+normal*0.10
-            _box("historic_stone",column+Vector3.UP*lower*0.5,Vector3(0.32,lower,0.38),tangent,normal)
-            _box("historic_trim",column+Vector3.UP*(lower-0.18),Vector3(0.58,0.36,0.55),tangent,normal)
-    _box("historic_stone",mid+Vector3.UP*lower,Vector3(width,0.35,0.42),tangent,normal)
-    var upper_width:=width*0.65
-    var upper_height:=maxf(1.0,h-lower-0.5)
-    _rect("historic_trim",mid+Vector3.UP*(lower+upper_height*0.5),tangent,upper_width,upper_height)
+            var col:=door+tangent*float(side)*portal_width*.56+normal*.06
+            _stone_profile("duomo_stone",col,[Vector2(0,.17),Vector2(.18,.17),Vector2(.25,.12),Vector2(portal_height*.82,.11),Vector2(portal_height*.88,.18)],tangent,normal)
+        _box("duomo_cream",door+Vector3.UP*(portal_height*.91),Vector3(portal_width*1.32,.19,.31),tangent,normal)
+        _medallion(door+normal*.13+Vector3.UP*(portal_height+lower*.07),tangent,normal,minf(.27,bay*.08))
+    var upper_width:=width*.57 if broad else width*.73
+    var upbase:=mid+normal*.28+Vector3.UP*(lower+.30)
+    _rect("duomo_plaster",upbase+Vector3.UP*upper*.5,tangent,upper_width,upper)
+    for u in [-.5,0.0,.5]:
+        _duomo_pilaster(upbase+tangent*float(u)*upper_width+normal*.11,tangent,normal,upper,minf(.52,upper_width*.07))
     for side in [-1.0,1.0]:
-        var win:=mid+tangent*float(side)*upper_width*0.22+normal*0.07+Vector3.UP*(lower+upper_height*0.5)
-        _rect("historic_stone",win,tangent,1.4,minf(2.5,upper_height*0.8))
-        _rect("glass",win+normal*0.02,tangent,1.08,minf(2.1,upper_height*0.66))
-    var top:=mid+Vector3.UP*(lower+upper_height)
-    for i in range(16):
-        var t0:=PI*i/16.0
-        var t1:=PI*(i+1)/16.0
-        var p:=top+tangent*cos(t0)*upper_width*0.5+Vector3.UP*sin(t0)*1.5
-        var q:=top+tangent*cos(t1)*upper_width*0.5+Vector3.UP*sin(t1)*1.5
-        _quad("historic_trim",top,p,q,q)
+        var base:=upbase+tangent*float(side)*upper_width*.245+Vector3.UP*upper*.13+normal*.06
+        var ww:=upper_width*.28
+        var wh:=upper*.71
+        _duomo_arch("duomo_glass",base,tangent,normal,ww,wh,.10)
+        for k in range(1,6):
+            var x:=-ww*.5+ww*float(k)/6.0
+            var grid_h:=wh-ww*.5+sqrt(maxf(0,ww*ww*.25-x*x))
+            _rect("iron",base+tangent*x+normal*.028+Vector3.UP*grid_h*.5,tangent,.045,grid_h)
+        for k in range(1,7):
+            var y:=wh*float(k)/7.0
+            var rise:=maxf(0,y-(wh-ww*.5))
+            var span:=2.0*sqrt(maxf(0,ww*ww*.25-rise*rise))
+            _rect("iron",base+normal*.030+Vector3.UP*y,tangent,span,.045)
+        _box("duomo_stone",base+normal*.09+Vector3.UP*.05,Vector3(ww*1.2,.14,.30),tangent,normal)
+    var top:=upbase+Vector3.UP*upper
+    _box("duomo_cream",top,Vector3(upper_width+.3,.27,.40),tangent,normal)
+    var rise:=upper_width*.21
+    for i in range(48):
+        var x0:=-1.0+2.0*float(i)/48.0
+        var x1:=-1.0+2.0*float(i+1)/48.0
+        var p:=top+tangent*x0*upper_width*.5
+        var q:=top+tangent*x1*upper_width*.5
+        var r:=p+Vector3.UP*rise*(1.0-x0*x0)
+        var v:=q+Vector3.UP*rise*(1.0-x1*x1)
+        _quad("duomo_plaster",p,q,v,r)
+        _quad("duomo_cream",r,r+Vector3.UP*.15,v+Vector3.UP*.15,v)
+    _medallion(top+Vector3.UP*rise*.43+normal*.07,tangent,normal,minf(rise*.31,upper_width*.09))
 
 func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array()) -> void:
     var points: Array=feature["points"]
@@ -477,6 +547,11 @@ static func material(kind: String) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
     var colors: Dictionary={"historic_trim":Color("#dfc39b"),"historic_stone":Color("#c5a47e"),"historic_shop":Color("#514b41"),"historic_frame":Color("#a08058"),"historic_shade":Color("#a78c71"),"arcade_shadow":Color("#40382f"),"shop_frame":Color("#424c4b"),"shop_glass":Color("#586b70"),"awning_red":Color("#963e37"),"awning_green":Color("#486b53"),"bridge_concrete":Color("#a4a39a"),"waterway":Color("#467b80"),"stone_road":Color("#8b8378"),"dirt_road":Color("#9b896b"),"stone":Color("#d7cab4"),"glass":Color("#43555e"),"door":Color("#6c4c38"),"frame":Color("#a9a197"),"shutter":Color("#526c5a"),"iron":Color("#40484b"),"pavement":Color("#b2aba1"),"curb":Color("#d0c9bd"),"mark":Color("#e0d9c4"),"lamp":Color("#f4db9a"),"bark":Color("#70543d"),"leaves":Color("#657e4c"),"leaves_light":Color("#80985c")}
     mat.albedo_color=PALETTE[int(kind.trim_prefix("wall_"))] if kind.begins_with("wall_") else colors.get(kind,Color.WHITE)
+    if kind=="duomo_plaster":mat.albedo_color=Color("#d0ad95")
+    if kind=="duomo_cream":mat.albedo_color=Color("#e3d4bf")
+    if kind=="duomo_stone":mat.albedo_color=Color("#bcb0a0")
+    if kind=="duomo_recess":mat.albedo_color=Color("#a48a77")
+    if kind=="duomo_glass":mat.albedo_color=Color("#49616a")
     if kind=="ducale_column":mat.albedo_color=Color("#c9b9a4")
     if kind=="ducale_fresco":mat.albedo_color=Color("#a66b50")
     if kind=="ducale_ochre":mat.albedo_color=Color("#d4b381")
