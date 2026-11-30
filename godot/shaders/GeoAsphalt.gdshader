@@ -11,16 +11,29 @@ float grain(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+float value_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(grain(i), grain(i+vec2(1.0,0.0)), f.x),
+               mix(grain(i+vec2(0.0,1.0)), grain(i+vec2(1.0)), f.x), f.y);
+}
+
 void fragment() {
-    // World-space texture: no per-chunk seams or external downloads.
     vec2 p = ground_position;
-    float coarse = grain(floor(p * 3.0));
+    float footprint = length(fwidth(p));
+    float coarse = value_noise(p * 1.8);
+    float broad = value_noise(p * 0.19);
     float fine = grain(floor(p * 35.0));
-    // Fade tiny grains at a distance to reduce shimmering.
-    float visible_grain = 1.0 - smoothstep(0.02, 0.12, length(fwidth(p)));
-    float variation = (coarse - 0.5) * 0.022 + (fine - 0.5) * 0.055 * visible_grain;
-    vec3 dry = vec3(0.35, 0.36, 0.37) + vec3(variation);
-    ALBEDO = mix(dry, dry * vec3(0.63, 0.68, 0.72), wetness);
-    ROUGHNESS = mix(0.94, 0.28, wetness);
-    SPECULAR = mix(0.3, 0.65, wetness);
+    float grit = (1.0 - smoothstep(0.02, 0.12, footprint));
+    float worn = smoothstep(0.57, 0.83, broad * 0.75 + coarse * 0.25);
+    float patch = smoothstep(0.42, 0.48, value_noise(p * vec2(0.53, 0.39)));
+    float variation = (coarse - 0.5) * 0.043 + (fine - 0.5) * 0.065 * grit;
+    vec3 dry = vec3(0.31, 0.32, 0.33) + vec3(variation + worn * 0.045 - patch * 0.023);
+    // Shallow damp areas have a separate roughness; no fake mirror reflections.
+    float puddle = smoothstep(0.56, 0.80, value_noise(p * 0.45)) * wetness;
+    ALBEDO = mix(dry, dry * vec3(0.63, 0.68, 0.72), wetness * 0.85 + puddle * 0.15);
+    ROUGHNESS = mix(mix(0.92, 0.76, worn), 0.36, wetness);
+    ROUGHNESS = mix(ROUGHNESS, 0.15, puddle);
+    SPECULAR = mix(0.27, 0.58, wetness);
 }

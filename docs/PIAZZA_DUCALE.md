@@ -174,3 +174,7 @@ Acceptance: scale matches documented dimensions, correct orientation and entranc
 ## Definition of done
 
 A recognizable, correctly georeferenced and traversable contemporary square, with plan-based geometry and verified reference comparisons. Claim a literal 1:1 reconstruction only after measured elevations, detailed facade surveys and validated positional accuracy are available; current sources do not establish those measurements.
+
+### City material and lighting refinement
+
+The geographic renderer now uses shared procedural normal maps for plaster, masonry, paving, wood and roof tiles. Castle brick has its own staggered mortar texture. Residential window illumination is deterministic per window and fades at dusk; it does not imply a resident is home. Street lamp intensity transitions gradually. Asphalt has world-space repairs, aggregate and damp patches; wetness increases during rain and recedes gradually afterward. Wet patches vary material roughness, not actual water depth or screen-space reflections. The Compatibility renderer, map geometry and Java simulation remain unchanged. Actual visual quality and frame rate on the target GPU still need in-game verification.

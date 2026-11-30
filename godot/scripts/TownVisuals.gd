@@ -50,6 +50,14 @@ static func texture(kind: String) -> ImageTexture:
                     value -= 0.18
                 elif sy == 2:
                     value += 0.08
+            elif kind == "brick":
+                var row:=floori(float(y)/32.0)
+                var sx: int=(x+(32 if row%2==1 else 0))%64
+                var sy: int=y%32
+                value=0.82+grain*.7+broad+sin(float(row*13+x/64))*0.035
+                if sx<3 or sy<3:value=0.53+grain*.25
+                elif sx<5 or sy<5:value+=0.09
+                elif sx>61 or sy>29:value-=0.08
             elif kind == "wood":
                 var streak := sin((u*36.0+sin(v*TAU*3.0)*0.35)*TAU)
                 value = 0.81+0.07*streak+grain*0.45+broad*0.5
@@ -96,8 +104,21 @@ static func ducale_paving() -> ImageTexture:
     img.generate_mipmaps()
     return ImageTexture.create_from_image(img)
 
-static func surface(mat: StandardMaterial3D, tex: Texture2D, scale: float) -> void:
+# A normal texture from the same deterministic relief keeps brick joints,
+# stone and clay tiles readable under grazing light without extra geometry.
+static func relief(tex: Texture2D, strength: float=1.0) -> ImageTexture:
+    var height_map: Image=tex.get_image()
+    height_map.clear_mipmaps()
+    height_map.bump_map_to_normal_map(strength)
+    height_map.generate_mipmaps()
+    return ImageTexture.create_from_image(height_map)
+
+static func surface(mat: StandardMaterial3D, tex: Texture2D, scale: float, normal: Texture2D=null, normal_strength: float=0.5) -> void:
     mat.albedo_texture = tex
     mat.uv1_triplanar = true
     mat.uv1_scale = Vector3.ONE*scale
     mat.roughness = 0.94
+    if normal!=null:
+        mat.normal_enabled=true
+        mat.normal_texture=normal
+        mat.normal_scale=normal_strength
