@@ -610,7 +610,7 @@ final class WorldDatabase implements AutoCloseable {
         // Marco, the other residents, world events, and their knowledge commit atomically.
         s.lastSavedEpoch=Instant.now().getEpochSecond();
         peopleWrites=relationshipWrites=beliefWrites=secretWrites=itemWrites=retailWrites=accountWrites=ingredientWrites=0;
-        var profile=new StringBuilder();long started=System.nanoTime(),mark=started;
+        var profile=new StringBuilder();long mark=System.nanoTime();
         db.setAutoCommit(false);
         try {
             String sql="""
@@ -662,17 +662,17 @@ final class WorldDatabase implements AutoCloseable {
                 persistPlayer(town.player);
                 mark=phase(profile,"player",mark);
                 if(!Objects.equals(savedBag,town.player.bagItems)||!Objects.equals(savedPantry,town.player.pantryItems)){
-                try(Statement st=db.createStatement()) {st.executeUpdate("DELETE FROM visitor_ingredients");}
-                try(PreparedStatement p=db.prepareStatement("INSERT INTO visitor_ingredients(location,product_id,quantity) VALUES(?,?,?)")) {
-                    for(String location:List.of("bag","pantry")) {
-                        var items=location.equals("bag")?town.player.bagItems:town.player.pantryItems;
-                        for(var item:items.entrySet()) {
-                            p.setString(1,location);p.setString(2,item.getKey());p.setInt(3,item.getValue());p.addBatch();ingredientWrites++;
+                    try(Statement st=db.createStatement()) {st.executeUpdate("DELETE FROM visitor_ingredients");}
+                    try(PreparedStatement p=db.prepareStatement("INSERT INTO visitor_ingredients(location,product_id,quantity) VALUES(?,?,?)")) {
+                        for(String location:List.of("bag","pantry")) {
+                            var items=location.equals("bag")?town.player.bagItems:town.player.pantryItems;
+                            for(var item:items.entrySet()) {
+                                p.setString(1,location);p.setString(2,item.getKey());p.setInt(3,item.getValue());p.addBatch();ingredientWrites++;
+                            }
                         }
+                        p.executeBatch();
                     }
-                    p.executeBatch();
-                }
-                savedBag=new HashMap<>(town.player.bagItems);savedPantry=new HashMap<>(town.player.pantryItems);
+                    savedBag=new HashMap<>(town.player.bagItems);savedPantry=new HashMap<>(town.player.pantryItems);
                 }
                 persistLives(town);
                 persistNature(town);
