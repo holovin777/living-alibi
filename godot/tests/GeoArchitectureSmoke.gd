@@ -18,6 +18,24 @@ func _initialize() -> void:
         if Architecture.material(kind)==null:
             quit(1)
             return
+    var residential=Architecture.new()
+    var apartment={"id":"stable-windows","kind":"apartments","height":9.6,"points":[[0,0],[12,0],[12,10],[0,10]]}
+    residential.facade(apartment)
+    var repeat=Architecture.new()
+    repeat.facade(apartment)
+    var warm: PackedVector3Array=residential.batches.get("glass_warm",PackedVector3Array())
+    var cold: PackedVector3Array=residential.batches.get("glass",PackedVector3Array())
+    if warm.is_empty() or cold.is_empty() or warm!=repeat.batches.get("glass_warm"):
+        push_error("Residential window illumination must be varied and deterministic");quit(1);return
+    if not Architecture.material("glass_warm").emission_enabled or Architecture.texture_kind("castle_brick")!="brick":
+        push_error("Night window or castle brick material missing");quit(1);return
+    var textures=preload("res://scripts/TownVisuals.gd")
+    var brick:=textures.texture("brick")
+    var normal:=textures.relief(brick)
+    var mat:=Architecture.material("castle_brick")
+    textures.surface(mat,brick,.6,normal,.55)
+    if not mat.normal_enabled or mat.normal_texture!=normal or normal.get_width()!=brick.get_width() or not normal.get_image().has_mipmaps():
+        push_error("Brick normal map missing or incomplete");quit(1);return
     var highway=Architecture.new()
     highway.road({"a":[0,0],"b":[20,0],"width":8,"kind":"trunk"})
     if highway.batches.get("mark",PackedVector3Array()).size()!=12 or highway.batches.has("pavement"):
