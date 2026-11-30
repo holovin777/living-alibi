@@ -63,6 +63,7 @@ final class GeoCustody {
         add(result,t,s,"rest","Rest on the bed / Riposa · 30 min");
         add(result,t,s,"read","Read a book / Leggi · 20 min");
         add(result,t,s,"exercise","Exercise / Fai esercizi · 10 min");
+        result.add(new GeoProjection.Choice("custody-reason","Ask why you are detained / Chiedi il motivo della custodia"));
         result.add(new GeoProjection.Choice("custody-question","Ask duty officer about release / Chiedi quando esci"));
         result.add(new GeoProjection.Choice("custody-wait","Wait until next stage / Attendi la prossima fase"));
         return List.copyOf(result);
@@ -115,6 +116,7 @@ final class GeoCustody {
             }
             case "yard-sit" -> {fatigue=Math.max(0,fatigue-8);minutes=15;cooldown=15;message="You relaxed outdoors. / Ti sei riposato all’aperto.";}
             case "exercise" -> {fatigue=Math.min(100,fatigue+8);thirst=Math.min(100,thirst+5);minutes=10;cooldown=20;message="You finished a short exercise session. / Hai finito gli esercizi.";}
+            case "reason" -> {return new Activity(0,JusticeLife.custodyExplanation(t,s,true)+" / "+JusticeLife.custodyExplanation(t,s,false));}
             case "question" -> {
                 var view=JusticeLife.view(t,s);var guard=officer(t,s);
                 String who=guard==null?"Duty desk / Centralino":guard.name;
