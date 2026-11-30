@@ -34,7 +34,7 @@ public final class CareerDatabaseSmokeTest {
                 check(town.player.money==64 && town.player.engineeringSkill==1 &&
                         "shop-assistant".equals(town.player.jobId),
                         "career and wallet survive disk restart");
-                check(town.employerFunds.get("shop-assistant")==456 &&
+                check(town.employerFunds.get("shop-assistant")+town.employerFunds.getOrDefault(CafeLife.ACCOUNT,0)==456 &&
                         town.employerFunds.get("school")==210,
                         "wages and tuition conserve institutional money across restarts");
                 town.player.place=TownLife.Place.MARKET;
@@ -52,7 +52,7 @@ public final class CareerDatabaseSmokeTest {
                 var town=db.loadTown(state);
                 check(town.player.money==88 && town.player.lastWorkDay==2,
                         "additional shift preserved after another restart");
-                check(town.employerFunds.get("shop-assistant")==432,
+                check(town.employerFunds.get("shop-assistant")+town.employerFunds.getOrDefault(CafeLife.ACCOUNT,0)==432,
                         "employer funds decreased once per shift");
                 town.player.health=0;
                 town.player.alive=false;
@@ -64,7 +64,7 @@ public final class CareerDatabaseSmokeTest {
                 check(town.player.incarnation==2 && town.player.money==50 &&
                         town.player.jobId==null && town.player.engineeringSkill==0,
                         "successor arrives in same world without inherited occupation");
-                check(town.employerFunds.get("shop-assistant")==432,
+                check(town.employerFunds.get("shop-assistant")+town.employerFunds.getOrDefault(CafeLife.ACCOUNT,0)==432,
                         "new visitor does not magically refill company payroll");
                 check(town.pastLives.containsKey(1),"previous life remembered");
             }

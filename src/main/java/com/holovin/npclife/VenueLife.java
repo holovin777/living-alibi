@@ -120,13 +120,15 @@ final class VenueLife {
         String key="venue:visit:"+c.id;
         if(t.industryStocks.getOrDefault(key,0)==s.day||c.money<15)return;
         if(!Set.of(PIZZERIA,GELATERIA,RESTAURANT,SUPERMARKET).contains(c.place)||c.hunger<35&&c.thirst<35)return;
+        boolean served=false;
         for(var o:offers(c.place)){
             if(!available(t,s,c.place,o,c.money-10,c.health))continue;
             if(o.stock.equals("water")&&c.thirst<35||!o.stock.equals("water")&&c.hunger<35)continue;
             t.retailStock.merge(o.stock,-1,Integer::sum);
             c.money-=o.price;t.employerFunds.merge(account(c.place),o.price,Math::addExact);
             if(o.stock.equals("water"))c.thirst=Math.max(0,c.thirst-o.relief);else c.hunger=Math.max(0,c.hunger-o.relief);
-            t.industryStocks.put(key,s.day);break;
+            t.industryStocks.put(key,s.day);served=true;break;
         }
+        if(c.hunger>=35||served)DiningChoiceLife.feedback(t,s,c,c.place,served);
     }
 }

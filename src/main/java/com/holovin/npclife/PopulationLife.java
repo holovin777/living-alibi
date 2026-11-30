@@ -46,9 +46,10 @@ final class PopulationLife {
                      List<TownLife.Observation> observations) {
         ChildProtectionLife.tick(town,clock);
         var childDuty=ChildProtectionLife.dutyAdults(town,clock);
+        var diningMenus=DiningChoiceLife.menus(town,clock);
         for(var c:town.people.values()) {
             if(c.generationIndex<=0 || !c.alive)continue;
-            lifeTick(town,c,clock,events,observations,childDuty.contains(c.id));
+            lifeTick(town,c,clock,events,observations,childDuty.contains(c.id),diningMenus);
             EducationLife.attendance(town,c,clock);
             OpinionLife.read(town,c,clock.day,clock.minute);
         }
@@ -58,7 +59,7 @@ final class PopulationLife {
     }
 
     private static void lifeTick(TownLife.Town town,TownLife.Citizen c,WorldState clock,
-                                 List<TownLife.Event> events,List<TownLife.Observation> observations,boolean childDuty) {
+                                 List<TownLife.Event> events,List<TownLife.Observation> observations,boolean childDuty,List<DiningChoiceLife.Menu> diningMenus) {
         int minute=clock.minute;
         if(NpcJusticeLife.confined(town,c,clock)||(RebirthLife.linkedAdult(town,c)&&JusticeLife.confined(town))){
             NpcJusticeLife.custody(c);
@@ -201,8 +202,8 @@ final class PopulationLife {
             else desired=TownLife.Place.PARK;
         } else if(eveningOuting(c,clock.day,minute)!=null)desired=eveningOuting(c,clock.day,minute);
         else desired=c.home;
-        if(desired==TownLife.Place.CAFE&&!working&&!child&&!manualControl&&askingPlace==null&&!PhoneLife.meetingWindow(town,c,clock))
-            desired=CafeReputationLife.leisure(town,c,clock,desired);
+        if(DiningChoiceLife.PLACES.contains(desired)&&!working&&!child&&!manualControl&&askingPlace==null&&!PhoneLife.meetingWindow(town,c,clock))
+            desired=DiningChoiceLife.choose(town,clock,c,desired,diningMenus);
         if(childDuty)desired=c.home;
         NpcTransportLife.prepare(town,c,clock,events,observations);
         if(child&&FamilyDoorLife.lockedFor(town,c,clock.day,minute)&&desired!=TownLife.Place.SCHOOL)desired=c.home;
