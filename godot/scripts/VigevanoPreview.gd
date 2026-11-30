@@ -2927,6 +2927,13 @@ func _build_chunk(key: String,data: Dictionary) -> void:
             # Both faces are solid, including on the exterior irrespective of OSM winding.
             _quad(walls,b,a,a+Vector3.UP*h,b+Vector3.UP*h)
         detail.facade(feature,ducale)
+        for run in feature.get("ducale_porticoes",{}).values():
+            for column in run["columns"]:
+                for i in range(column.size()):
+                    var ca:=_point(column[i],0)
+                    var cb:=_point(column[(i+1)%column.size()],0)
+                    _quad(walls,ca,cb,cb+Vector3.UP*2.5,ca+Vector3.UP*2.5)
+                    _quad(walls,cb,ca,ca+Vector3.UP*2.5,cb+Vector3.UP*2.5)
         var pitched: PackedVector3Array=detail.pitched_roof(feature)
         if not pitched.is_empty():
             roofs.append_array(pitched)
