@@ -549,8 +549,7 @@ func end_conversation() -> void:
 func speak(id: String,message: String,pos: Vector2) -> void:
     dialogue_speaker=""
     dialogue_speech=""
-    _action("speak",{"id":id,"message":message,"language":"it" if preload("res://scripts/GeoLanguage.gd").italian() else "en","x":pos.x,"z":pos.y})
-    if action_pending:
+    if _action("speak",{"id":id,"message":message,"language":"it" if preload("res://scripts/GeoLanguage.gd").italian() else "en","x":pos.x,"z":pos.y}):
         speech_request=true
         speaking_remaining=0.0
         conversation_remaining=SPEECH_TIMEOUT+5.0
@@ -587,7 +586,7 @@ func _action(endpoint: String,data: Dictionary) -> bool:
     # running request after the ordinary interaction timeout.
     # Ollama itself can use 45 seconds, plus server simulation and persistence.
     var custody_action:=str(data.get("id","")).begins_with("custody-")
-    action_http.timeout=0.0 if custody_action or str(data.get("id","")) in ["rebirth-wait","rebirth-wait-fast","rebirth-wait-extended"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0)
+    action_http.timeout=180.0 if custody_action else (0.0 if str(data.get("id","")) in ["rebirth-wait","rebirth-wait-fast","rebirth-wait-extended"] else (SPEECH_TIMEOUT if endpoint=="speak" else 30.0))
     action_pending=action_http.request("http://127.0.0.1:8091/geo/"+endpoint,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(data))==OK
     if action_pending:
         action_started_msec=Time.get_ticks_msec()
