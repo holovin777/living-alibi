@@ -54,7 +54,8 @@ final class WorkshopQueueLife {
         NpcTransportLife.set(t,c,"condition",Math.min(100,NpcTransportLife.get(t,c,"condition")+30));
         NpcTransportLife.set(t,c,"repair-since",0);NpcTransportLife.set(t,c,"repair-minutes",0);
     }
-    static void tick(TownLife.Town t,WorldState s){
+    record Assignment(int bay,Job job,TownLife.Citizen mechanic){}
+    static List<Assignment> assignments(TownLife.Town t,WorldState s){
         boolean open=s.minute>=480&&s.minute<1080&&!FireRecoveryLife.closed(t,WORKSHOP);
         var jobs=new ArrayList<Job>();
         int now=RestaurantSupplyLife.now(s);
@@ -68,17 +69,38 @@ final class WorkshopQueueLife {
             if(present(t,s,c))mechanics.add(c);
             int since=NpcTransportLife.get(t,c,"repair-since");
             if(since<=0)continue;
-            if(!onsite(t,s,c)){
-                NpcTransportLife.set(t,c,"repair-since",0);NpcTransportLife.set(t,c,"repair-minutes",0);
-            }else if(t.technicalMaterials.getOrDefault("spare-parts",0)>0)
+            if(onsite(t,s,c)&&t.technicalMaterials.getOrDefault("spare-parts",0)>0)
                 jobs.add(new Job("car:"+c.id,since,null,c));
         }
         jobs.sort(Comparator.comparingInt(Job::since).thenComparing(Job::id));
         mechanics.sort(Comparator.comparing(c->c.id));
-        var selected=new HashSet<RestaurantSupplyLife.Source>();
+        var result=new ArrayList<Assignment>();
         int slots=Math.min(BAYS,Math.min(mechanics.size(),jobs.size()));
-        for(int i=0;i<slots;i++){
-            var job=jobs.get(i);
+        for(int i=0;i<slots;i++)result.add(new Assignment(i,jobs.get(i),mechanics.get(i)));
+        return List.copyOf(result);
+    }
+    record Bay(int index,String vehicleId,String kind,String plate,int condition,int minutes,String mechanicId){}
+    static List<Bay> bays(TownLife.Town t,WorldState s){
+        return assignments(t,s).stream().map(a->{
+            var j=a.job();
+            if(j.truck()!=null){
+                var source=j.truck();
+                return new Bay(a.bay(),j.id(),"TRUCK",source==RestaurantSupplyLife.FARM_SOURCE?"LA FOOD1":"LA FOOD2",
+                    RestaurantFleetLife.condition(t,source),RestaurantFleetLife.get(t,source,"work-minutes"),a.mechanic().id);
+            }
+            var owner=j.owner();
+            return new Bay(a.bay(),j.id(),"CAR",VehicleRegistrationLife.resident(owner.generationIndex),
+                NpcTransportLife.get(t,owner,"condition"),NpcTransportLife.get(t,owner,"repair-minutes"),a.mechanic().id);
+        }).toList();
+    }
+    static void tick(TownLife.Town t,WorldState s){
+        if(s.minute>=480&&s.minute<1080&&!FireRecoveryLife.closed(t,WORKSHOP))
+            for(var c:t.people.values())if(NpcTransportLife.get(t,c,"repair-since")>0&&!onsite(t,s,c)){
+                NpcTransportLife.set(t,c,"repair-since",0);NpcTransportLife.set(t,c,"repair-minutes",0);
+            }
+        var selected=new HashSet<RestaurantSupplyLife.Source>();
+        for(var a:assignments(t,s)){
+            var job=a.job();
             if(job.truck()!=null)selected.add(job.truck());
             else advanceCar(t,s,job.owner());
         }

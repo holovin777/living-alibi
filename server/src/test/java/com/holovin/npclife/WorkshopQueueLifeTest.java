@@ -17,6 +17,11 @@ class WorkshopQueueLifeTest {
         }
         WorkshopQueueLife.tick(t,s);
         assertEquals(1,RestaurantFleetLife.get(t,a,"work-minutes"));
+        var bays=WorkshopQueueLife.bays(t,s);
+        assertEquals(1,bays.size());
+        assertEquals("truck:farm",bays.getFirst().vehicleId());
+        assertEquals(mechanic.id,bays.getFirst().mechanicId());
+        assertEquals(0,bays.getFirst().index());
         assertEquals(0,RestaurantFleetLife.get(t,b,"work-minutes"));
         WorkshopQueueLife.tick(t,s);
         assertEquals(1,RestaurantFleetLife.get(t,a,"work-minutes"));

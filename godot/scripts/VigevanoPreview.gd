@@ -1342,6 +1342,7 @@ func _update_navigation() -> void:
         if is_instance_valid(interior_node):
             interior_node.update_work_board(residents.world.get("work",{}))
             interior_node.update_fire_board(residents.world.get("fireService",{}))
+            if str(room.get("id",""))=="WORKSHOP":interior_node.sync_workshop_bays(residents.world.get("workshopBays",[]),traffic)
         hud.text=str(room.get("label",""))+" · INTERIOR / INTERNO\nWASD · E near exit · T talk · F actions · P phone · Esc menu\nDay %s · %02d:%02d · inside %s · €%s" % [residents.day,int(residents.minute/60),residents.minute%60,residents.people.size(),residents.world.get("money",0)]
         if str(room.get("id",""))=="CUSTODY":hud.text=str(room.get("label",""))+"\nWASD: walk inside cell · F: activities · T: duty desk · E: locked door"
         elif bool(residents.world.get("rebirth",false)):hud.text+="\n"+_life_summary()+" · F: life actions · E: leave home"

@@ -286,6 +286,13 @@ func update_residents(pos: Vector2,delta: float) -> void:
             leg_r.rotation.x=-wave*0.13
             left.rotation.x=-0.85+wave*0.68
             right.rotation.x=-0.85-wave*0.68
+        elif not room.is_empty() and pose=="BAY_REPAIR":
+            node.position=node.position.move_toward(goal,delta*WALK_SPEED)
+            node.rotation.y=float(record.get("heading",0))
+            leg_l.rotation.x=0.0
+            leg_r.rotation.x=0.0
+            left.rotation.x=-.8+wave*.15
+            right.rotation.x=-1.05+wave*.42
         elif not room.is_empty() and pose=="CAFE_SIT":
             node.position=goal
             node.rotation.y=float(record.get("heading",0))

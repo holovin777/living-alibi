@@ -117,6 +117,8 @@ var materials: Dictionary={}
 var task_board: Label3D
 var task_board_text:=""
 var fire_board: Label3D
+var workshop_nodes: Dictionary={}
+var workshop_labels: Array[Label3D]=[]
 
 func _mat(color: Color) -> StandardMaterial3D:
     if not materials.has(color):
@@ -284,7 +286,9 @@ func build(record: Dictionary) -> void:
         _box(Vector3(0,1.28,-5.8),Vector3(1.0,0.48,0.65),Color("#6e7e81"))
         _box(Vector3(0,1.08,-5.42),Vector3(0.82,0.08,0.25),Color("#b8b9b3"),false)
     if kind=="OFFICE":_office()
-    if kind=="WORKSHOP":_fire_station()
+    if kind=="WORKSHOP":
+        _fire_station()
+        _workshop_bays()
     for x in [-3.5,3.5]:
         var lamp:=OmniLight3D.new()
         lamp.position=Vector3(x,2.9,0)
@@ -360,6 +364,68 @@ func _dining_tables(wood: Color) -> void:
             for dz in [-0.72,0.72]:
                 _box(Vector3(x,0.43,z+dz),Vector3(0.43,0.09,0.42),wood)
                 _box(Vector3(x,0.20,z+dz),Vector3(0.10,0.40,0.10),Color("#555c5d"))
+
+func _workshop_bays() -> void:
+    for index in range(2):
+        var x: float=-3.35 if index==0 else 3.35
+        var steel:=Color("#35536b")
+        _box(Vector3(x,.045,2.0),Vector3(3.1,.09,5.6),Color("#343c41"))
+        for side in [-1.0,1.0]:
+            _box(Vector3(x+side*1.52,1.18,2.0),Vector3(.18,2.36,.24),steel)
+            _box(Vector3(x+side*1.30,.16,2.0),Vector3(.24,.18,4.7),Color("#a1a6a8"))
+            _box(Vector3(x+side*1.52,.055,2.0),Vector3(.38,.11,.48),Color("#cba64d"))
+        for z in [-.82,4.82]:
+            _box(Vector3(x,.014,z),Vector3(3.2,.018,.08),Color("#d4ab46"),false)
+        var label:=Label3D.new()
+        label.position=Vector3(x,2.65,-1.7)
+        label.font_size=32
+        label.pixel_size=.008
+        label.modulate=Color("#e4e6d9")
+        label.text="BOX %s · LIBERO" % (index+1)
+        add_child(label)
+        workshop_labels.append(label)
+
+func sync_workshop_bays(records: Array,traffic_source: Node3D) -> void:
+    if workshop_labels.size()!=2:return
+    var seen: Dictionary={}
+    for record in records:
+        var index:=int(record.get("index",-1))
+        if index<0 or index>=2:continue
+        var id:=str(record.get("vehicleId",""))
+        var key: String=str(index)+":"+id
+        if id.is_empty():continue
+        seen[key]=true
+        var x: float=-3.35 if index==0 else 3.35
+        var truck: bool=str(record.get("kind",""))=="TRUCK"
+        if not workshop_nodes.has(key):
+            var model: Node3D=traffic_source._truck() if truck else traffic_source._car(Color("#637c89"))
+            var holder:=Node3D.new()
+            holder.position=Vector3(x,.18,2.0)
+            model.scale=Vector3.ONE*(.70 if truck else .88)
+            holder.add_child(model)
+            var collider:=StaticBody3D.new()
+            var shape:=CollisionShape3D.new()
+            var bounds:=BoxShape3D.new()
+            bounds.size=Vector3(1.75,2.25,4.9) if truck else Vector3(1.60,1.25,3.8)
+            shape.shape=bounds
+            shape.position.y=bounds.size.y*.5
+            collider.add_child(shape)
+            holder.add_child(collider)
+            add_child(holder)
+            workshop_nodes[key]=holder
+            traffic_source.set_plate(model,str(record.get("plate","")),str(record.get("kind","CAR")))
+        workshop_labels[index].text="BOX %s · %s · %s/30 min" % [index+1,record.get("plate",""),record.get("minutes",0)]
+    for key in workshop_nodes.keys():
+        if not seen.has(key):
+            var old: Node3D=workshop_nodes[key]
+            remove_child(old)
+            old.queue_free()
+            workshop_nodes.erase(key)
+    for index in range(2):
+        var occupied:=false
+        for key in seen:
+            if str(key).begins_with(str(index)+":"):occupied=true
+        if not occupied:workshop_labels[index].text="BOX %s · LIBERO" % (index+1)
 
 func _fire_station() -> void:
     # Shared workshop wing; keep the existing exit and resident grid clear.
