@@ -138,10 +138,6 @@ var drive_blend_seconds:=0.12
 var drive_blend_start:=Vector3.ZERO
 var drive_blend_yaw:=0.0
 var drive_last_pose_msec:=0
-var drive_prediction_time:=0.0
-var drive_prediction_speed:=0.0
-var drive_prediction_allowed:=false
-const DRIVE_PREDICTION_MAX:=0.45
 var drive_exit_pending:=false
 var drive_door_wait: float=0.0
 var drive_entry_animation: float=0.0
@@ -1638,18 +1634,21 @@ func _drive_pose(pose: Dictionary) -> void:
         var next_goal:=_parking_pose(float(pose["x"]),float(pose["z"]))
         var pose_gap:=now-drive_last_pose_msec
         var message:=str(pose.get("message",""))
-        drive_prediction_allowed=was_driving and next_goal.distance_to(drive_goal)>0.025 and (message.is_empty() or message=="Driving.") and absf(server_drive_speed)>0.5
-        drive_prediction_time=0.0
-        drive_prediction_speed=server_drive_speed/3.6
-        drive_blend_seconds=clampf(float(pose_gap)/1000.0,0.08,0.30) if drive_last_pose_msec>0 else 0.12
+        # Server caps simulation time after stalls. Never extrapolate beyond
+        # an acknowledged pose: doing so produces repeated backward corrections.
+        var next_heading:=float(pose.get("heading",0))
+        var changed:=next_goal.distance_squared_to(drive_goal)>.000001 or absf(angle_difference(drive_heading,next_heading))>.0001
+        var sample_duration:=clampf(float(pose_gap)/1000.0,.07,.45) if drive_last_pose_msec>0 else .12
         if was_driving and pose_gap>350:
             print("Drive pose gap: ",pose_gap," ms kind=",kind," speed_kmh=",server_drive_speed," correction_m=",walker.position.distance_to(next_goal)," message=",message)
         drive_last_pose_msec=now
-        drive_blend_start=walker.position
-        drive_blend_yaw=walker.rotation.y
-        drive_blend=0.0
-        drive_goal=next_goal
-        drive_heading=float(pose.get("heading",0))
+        if changed or not was_driving:
+            drive_blend_start=walker.position
+            drive_blend_yaw=walker.rotation.y
+            drive_blend_seconds=sample_duration
+            drive_blend=0.0
+            drive_goal=next_goal
+            drive_heading=next_heading
         if not was_driving:
             if not pending_occupied_car.is_empty() and bool(pose.get("stolen",false)):
                 if commute_models.has(pending_occupied_car):
@@ -1720,9 +1719,6 @@ func _reset_driving_view() -> void:
     drive_indicator=0
     driving_effects.update_effects(false,false,false,0,100,false)
     drive_last_pose_msec=0
-    drive_prediction_time=0.0
-    drive_prediction_speed=0.0
-    drive_prediction_allowed=false
     drive_roll=0.0
     drive_pitch=0.0
     drive_steering=0.0
@@ -1732,12 +1728,16 @@ func _reset_driving_view() -> void:
     walker.rotation.z=0.0
     drive_audio.update_drive(false,0,false,0)
 
+# Keep rendering within the last confirmed segment even if a frame arrives late.
+static func drive_interpolated_position(from: Vector3,to: Vector3,progress: float) -> Vector3:
+    return from.lerp(to,clampf(progress,0.0,1.0))
+
 func _drive_frame(delta: float) -> void:
     if residents.drive_needs_status or not residents.connected:
         drive_timer+=delta
         if drive_timer>=0.75 and not residents.action_pending:
             drive_timer=0.0
-            residents.drive_command("status",Vector2(walker.position.x,walker.position.z))
+            residents.drive_command("status",Vector2(drive_goal.x,drive_goal.z))
             _update_navigation()
         drive_audio.update_drive(false,0,false,delta)
         return
@@ -1753,10 +1753,8 @@ func _drive_frame(delta: float) -> void:
         return
     if drive_blend<1.0:
         drive_blend=minf(1.0,drive_blend+delta/drive_blend_seconds)
-        walker.position=drive_blend_start.lerp(drive_goal,drive_blend)
+        walker.position=drive_interpolated_position(drive_blend_start,drive_goal,drive_blend)
         walker.rotation.y=lerp_angle(drive_blend_yaw,drive_heading,drive_blend)
-    elif drive_prediction_allowed and residents.action_pending and drive_prediction_time<DRIVE_PREDICTION_MAX and not drive_exit_pending:
-        _predict_drive_frame(minf(delta,DRIVE_PREDICTION_MAX-drive_prediction_time))
     drive_heave=lerpf(drive_heave,drive_heave_target,minf(1.0,delta*12.0))
     driving_body.position=walker.position-Vector3(0,1.0-drive_heave,0)
     head.position.y+=drive_heave
@@ -1799,10 +1797,10 @@ func _drive_frame(delta: float) -> void:
         drive_timer=0
         if drive_exit_pending:
             if absf(server_drive_speed)>1.75:
-                residents.drive_command("brake",Vector2(walker.position.x,walker.position.z))
+                residents.drive_command("brake",Vector2(drive_goal.x,drive_goal.z))
                 return
             if drive_door_wait>0.0:return
-            residents.drive_command("exit",Vector2(walker.position.x,walker.position.z))
+            residents.drive_command("exit",Vector2(drive_goal.x,drive_goal.z))
             return
         if drive_entry_animation>0.0:return
         var braking:=Input.is_physical_key_pressed(KEY_SPACE)
@@ -1814,30 +1812,9 @@ func _drive_frame(delta: float) -> void:
             if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):turn=-1
             elif Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))
-            residents.drive_command(command,Vector2(walker.position.x,walker.position.z),turn)
+            residents.drive_command(command,Vector2(drive_goal.x,drive_goal.z),turn)
             if residents.action_pending:requested_turn=0
         _update_navigation()
-
-# Short client-side prediction, never a replacement for server collision or resource rules.
-# Stop at the prediction horizon or a local obstacle; reconcile on the next pose.
-func _predict_drive_frame(delta: float) -> void:
-    drive_prediction_time+=delta
-    var brake:=Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
-    if brake:
-        drive_prediction_speed=move_toward(drive_prediction_speed,0.0,9.0*delta)
-    var steer:=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
-    var wheelbase:=4.8 if driving_bus else (4.2 if driving_truck else (2.65 if driving_light.is_empty() else 1.35))
-    var angle:=deg_to_rad(37.0)/(1.0+pow(absf(drive_prediction_speed)/15.0,2.0))*steer
-    var yaw:=walker.rotation.y-drive_prediction_speed*tan(angle)/wheelbase*delta
-    var mid:=(walker.rotation.y+yaw)*0.5
-    var motion:=Vector3(-sin(mid),0,-cos(mid))*drive_prediction_speed*delta
-    if walker.test_move(walker.global_transform,motion):
-        drive_prediction_allowed=false
-        drive_prediction_speed=0.0
-        return
-    walker.position+=motion
-    walker.position.y=_parking_pose(walker.position.x,walker.position.z).y
-    walker.rotation.y=yaw
 
 func _sync_civilian(record,pos: Vector2) -> void:
     if not record is Dictionary:
@@ -1848,6 +1825,8 @@ func _sync_civilian(record,pos: Vector2) -> void:
     var id:=str(record.get("id",""))
     if id!=civilian_id:
         civilian_id=id
+        civilian_car.hide()
+        _vehicle_shape(civilian_car,"CAR",false)
         civilian_car.queue_free()
         var palette: Array[Color]=[Color("#9b403d"),Color("#456b89"),Color("#d0ccc0"),Color("#64696b"),Color("#73805a")]
         civilian_car=traffic._car(palette[posmod(id.hash(),palette.size())])
@@ -1918,7 +1897,10 @@ func _sync_commutes(records: Array) -> void:
         else:commute_motion.erase(id)
     for id in commute_models.keys():
         if not seen.has(id):
-            commute_models[id].queue_free()
+            var obsolete: Node3D=commute_models[id]
+            obsolete.hide()
+            _vehicle_shape(obsolete,str(commute_goals.get(id,{}).get("kind","CAR")),false)
+            obsolete.queue_free()
             commute_models.erase(id)
             commute_goals.erase(id)
             commute_motion.erase(id)
