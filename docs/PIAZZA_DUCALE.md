@@ -197,3 +197,7 @@ Ordinary commercial fronts have decorative product displays, lower shelves and s
 ### Weather atmosphere
 
 The geographic sky now uses procedural cloud banks and a sun halo with colors and cloud coverage driven by the existing game clock and server weather. Cloud coverage, direct sunlight and distance fog transition gradually. Rain streaks lean with the wind and remain in world space while the precipitation volume follows the player; indoor rooms and B1 suppress fog and precipitation. Damp asphalt shows subtle expanding shading rings only during rain. These are visual shader effects, not physical water or simulated wind. Low-resolution sky radiance is requested to limit cost; Compatibility rendering and actual frame rate must be verified in-game.
+
+### Resident appearance and movement
+
+Procedural residents have articulated knees and elbows, motion-distance-based gait, seated knee flexion, identity-stable hair and clothing silhouettes, and small clothing and face details with a distance cutoff. Existing NPC identity, age scaling, occupational equipment and Java movement authority remain in place. These are procedural low-poly characters, not scanned human meshes or full skeletal motion capture. Walking and faster movement share the gait; a distinct running animation remains future work. Actual in-game rendering and pose quality need verification.
