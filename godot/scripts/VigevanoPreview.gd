@@ -2290,8 +2290,7 @@ func _open_beliefs() -> void:
         var labels: Dictionary={"CATHOLIC":["Catholic","Cattolico"],"CHRISTIAN":["Other Christian","Altro cristiano"],"MUSLIM":["Muslim","Musulmano"],"JEWISH":["Jewish","Ebreo"],"BUDDHIST":["Buddhist","Buddhista"],"HINDU":["Hindu","Induista"],"OTHER":["Other faith","Altra fede"],"AGNOSTIC":["Agnostic","Agnostico"],"ATHEIST":["Atheist","Ateo"],"reflect":["Quiet reflection","Riflessione"]}
         var words: Array=labels.get(belief,[belief,belief])
         button.text=GeoLang.choose(str(words[0]),str(words[1]))
-        button.disabled=id.begins_with("custody-") and residents.action_pending
-    button.pressed.connect(_perform_action.bind(id))
+        button.pressed.connect(_perform_action.bind(id))
         action_list.add_child(button)
     var back:=Button.new()
     back.text=GeoLang.choose("Back","Indietro")
