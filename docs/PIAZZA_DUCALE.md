@@ -23,6 +23,9 @@ Documented nominal rectangle: 134 x 48 m; three arcaded sides, 84 columns with v
 
 ## Current implementation update
 
+Outdoor seating projection: the TSV export includes the two chair locations derivable from each previously placed terrace table. Java selects actual adult outdoor free-time residents near the historic-centre anchor, deterministically assigns at most one per chair, and checks an unobstructed approach with pedestrian crossing rules. Rain/snow, closed hours, displacement, emergency and player control exclude assignments. Godot uses the same actor IDs and seated pose; standing guests return to the aisle side of the furniture collision. This is a visual leisure assignment, not a persistent booking or a simulated purchase at the mapped real cafe. Guests may snap into a seat, and the actual coverage depends on the distance between the logical centre anchor and imported terrace coordinates. Waiter jobs and player sitting remain separate work.
+
+
 Cafe customers: once per 15 simulated minutes after normal NPC movement, present adult free-time guests can buy water, bread or espresso according to needs and available stock. A single staff scan limits service to four customers per on-duty barista per interval (maximum 16). Money transfers to the existing shared retail account and purchases are limited to one per citizen per day. The player-controlled adult is excluded. Interior projection assigns the first eight cafe guests to the existing eight chairs, with a seated pose and simple arm movement in Godot; later guests stand in the central area. Seating is visual, not a persistent reservation; outdoor terraces, waiter roles, drink props and individual venue accounts remain unimplemented.
 
 

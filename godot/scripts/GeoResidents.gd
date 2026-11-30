@@ -163,7 +163,7 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var node: Node3D=record["node"]
         var goal: Vector3=record["goal"]
         var direction:=goal-node.position
-        if room.is_empty():
+        if room.is_empty() and str(record.get("pose","STAND"))!="TERRACE_SIT":
             var offset:=Vector2(node.position.x,node.position.z)-pos
             if offset.length()<0.85 and offset.length()>0.01:
                 var step:=offset.normalized()*(0.85-offset.length())*2.0
@@ -178,6 +178,14 @@ func update_residents(pos: Vector2,delta: float) -> void:
                 node.get_node(limb).rotation.x=0.0
             continue
         if str(record.get("last_visual_pose",""))=="SLEEP":node.rotation.x=0.0
+        if str(record.get("last_visual_pose",""))=="TERRACE_SIT" and pose=="STAND":
+            # The seated actor is inside the conservative furniture collision box.
+            # Stand at the validated aisle side before normal collision-aware walking.
+            var old_heading:=float(record.get("seat_heading",0))
+            var exit_offset:=Vector3(sin(old_heading),0,cos(old_heading))*.81
+            node.position+=exit_offset
+            node.position.y=_ground_y(Vector2(node.position.x,node.position.z))
+            direction=goal-node.position
         record["last_visual_pose"]=pose
         if pose=="FALLEN":
             if room.is_empty() and Vector2(node.position.x,node.position.z).distance_to(pos)<35.0:
@@ -216,7 +224,17 @@ func update_residents(pos: Vector2,delta: float) -> void:
         var wave:=sin(float(record["phase"]))
         var alert: float=maxf(0.0,float(record.get("alert_time",0.0))-delta)
         record["alert_time"]=alert
-        if alert>0.0 and id!=conversation_id and room.is_empty():
+        if pose=="TERRACE_SIT":
+            var heading:=float(record.get("heading",0))
+            record["seat_heading"]=heading
+            # Both seated and standing poses share the authoritative NPC identity.
+            node.position=goal
+            node.rotation.y=heading
+            leg_l.rotation.x=-1.15
+            leg_r.rotation.x=-1.15
+            left.rotation.x=-.35
+            right.rotation.x=-.4-.55*maxf(0.0,sin(float(record["phase"])*.35))
+        elif alert>0.0 and id!=conversation_id and room.is_empty():
             var origin: Vector2=record.get("alert_origin",pos)
             var toward:=origin-Vector2(node.position.x,node.position.z)
             if toward.length()>0.1:node.rotation.y=lerp_angle(node.rotation.y,atan2(-toward.x,-toward.y),minf(1.0,delta*9.0))
@@ -346,7 +364,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
         var id:=str(person["id"])
         var pose:=str(person.get("pose","STAND"))
         var goal:=Vector3(float(person["x"]),0.05 if room.is_empty() else (150.92 if pose=="SLEEP" else (149.93 if pose=="CAFE_SIT" else (149.84 if pose=="STUDY" else 150.05))),float(person["z"]))
-        if room.is_empty():goal.y=_ground_y(Vector2(goal.x,goal.z))
+        if room.is_empty():goal.y=_ground_y(Vector2(goal.x,goal.z),-.23 if pose=="TERRACE_SIT" else .05)
         seen[id]=true
         if not people.has(id):
             var profile: Dictionary=person.get("appearance",{}) if person.get("appearance") is Dictionary else {}

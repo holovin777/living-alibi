@@ -146,6 +146,8 @@ final class GeoProjection {
     private final Map<Integer,District> residentialEntrances=new LinkedHashMap<>();
     private final EnumMap<TownLife.Place,EntranceFacade> facades=new EnumMap<>(TownLife.Place.class);
     private boolean facadeData=false;
+    record CafeSeat(String id,Point point,Point approach,double heading){}
+    private final List<CafeSeat> cafeSeats=new ArrayList<>();
     private final EnumMap<TownLife.Place,List<VehicleParkingLife.Pose>> parkingBays=new EnumMap<>(TownLife.Place.class);
     final Map<String,Route> routes=new LinkedHashMap<>(128,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<String,Route> e){return size()>512;}
@@ -160,6 +162,10 @@ final class GeoProjection {
         for(String row:rows){
             String[] p=row.split("\t");
             freeSpace.read(p);
+            if(p[0].equals("CAFE_TABLE")&&p.length==4){
+                double x=Double.parseDouble(p[2]),z=Double.parseDouble(p[3]);
+                for(int side:new int[]{-1,1})cafeSeats.add(new CafeSeat(p[1]+":"+side,new Point(x+side*.64,z),new Point(x+side*1.45,z),side*Math.PI/2));
+            }
             if(p[0].equals("CROSSING")&&p.length>=3)markedCrossings.add(new Point(Double.parseDouble(p[1]),Double.parseDouble(p[2])));
             if(p[0].equals("N")){nodes.put(p[1],new Point(Double.parseDouble(p[2]),Double.parseDouble(p[3])));edges.put(p[1],new ArrayList<>());}
             if(p[0].equals("M")){motorNodes.put(p[1],new Point(Double.parseDouble(p[2]),Double.parseDouble(p[3])));motorEdges.put(p[1],new ArrayList<>());}
@@ -382,14 +388,43 @@ final class GeoProjection {
         double progress=(phase<=8?phase:16-phase)/8.0;
         return base.lerp(end,progress);
     }
+    // Seats are assigned from actual outdoor residents, never added actors.
+    // Use a stable position and global order so every viewer sees the same guests.
+    Map<String,CafeSeat> squareGuests(TownLife.Town t,WorldState s){
+        if(cafeSeats.isEmpty()||s.minute<420||s.minute>=1260||WeatherLife.at(s.day,s.minute).raining()||WeatherLife.at(s.day,s.minute).snowing())return Map.of();
+        var guests=new LinkedHashMap<String,CafeSeat>();
+        var taken=new HashSet<String>();
+        var candidates=t.people.values().stream().filter(c->c.alive&&c.age>=18&&c.travelRemaining==0&&c.place==TownLife.Place.CENTRO
+            &&"FREE_TIME".equals(c.activity)&&outdoor(c)&&!RebirthLife.linkedAdult(t,c)&&!NpcTransportLife.displaced(t,c,s)
+            &&!PedestrianImpactLife.fallen(t,s,c)&&!PedestrianEmergencyLife.waiting(t,c)&&!NpcJusticeLife.confined(t,c,s)
+            &&Math.floorMod(c.id.hashCode()+s.day+s.minute/45,3)==0)
+            .sorted(Comparator.comparing(c->c.id)).toList();
+        for(var c:candidates){
+            var at=position(c);
+            CafeSeat chosen=null;double best=12;
+            for(var seat:cafeSeats){
+                double distance=at.distance(seat.approach());
+                if(taken.contains(seat.id())||distance>=best)continue;
+                boolean clear=true;
+                for(int step=0;step<=12;step++)if(!freeSpace.clear(at.lerp(seat.approach(),step/12.0),.35)){clear=false;break;}
+                if(!clear||!safeLeisureCrossing(at,seat.approach()))continue;
+                chosen=seat;best=distance;
+            }
+            if(chosen!=null){taken.add(chosen.id());guests.put(c.id,chosen);}
+            if(taken.size()==cafeSeats.size())break;
+        }
+        return guests;
+    }
     // Multiple commuters can share the same route and tick. Assign distinct
     // nearby positions in stable identity order, also used by speech validation.
     void separatePedestrians(List<Actor> actors){separatePedestrians(actors,null);}
     void separatePedestrians(List<Actor> actors,Actor conversation){
         actors.sort(Comparator.comparingInt((Actor a)->conversation!=null&&a.id().equals(conversation.id())?0:1).thenComparing(Actor::id));
         var occupied=new ArrayList<Point>();
+        for(var a:actors)if(a.pose().equals("TERRACE_SIT"))occupied.add(new Point(a.x(),a.z()));
         for(int i=0;i<actors.size();i++){
             var a=actors.get(i);
+            if(a.pose().equals("TERRACE_SIT"))continue;
             var origin=new Point(a.x(),a.z());
             Point chosen=null;
             for(int step=0;step<=120;step++){
@@ -868,6 +903,7 @@ final class GeoProjection {
         var talking=rebirth&&RebirthLife.linkedAdult(t,linked)?Set.<TownLife.Citizen>of():new HashSet<>(rebirth?RebirthLife.visible(t):PlayerLife.visible(t));
         var nearby=new ArrayList<Actor>();var traffic=new LinkedHashMap<String,TrafficCar>();int population=0,commuting=0;
         var emsPatient=PedestrianEmergencyLife.patient(t);
+        var squareGuests=room==null?squareGuests(t,s):Map.<String,CafeSeat>of();
         for(var c:t.people.values()){
             if(!c.alive){
                 if(PedestrianImpactLife.fallen(t,s,c)&&c!=linked){var at=new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c));if(at.distance(player)<=220)nearby.add(new Actor(c.id,at.x,at.z,"DECEASED",false,"FALLEN",0,"","",GameSession.appearanceStage(c)));}
@@ -889,6 +925,11 @@ final class GeoProjection {
             if(!fallen&&!displaced&&!outdoor(c))continue;
             Point at=(fallen||displaced)?new Point(NpcTransportLife.displacedX(t,c),NpcTransportLife.displacedZ(t,c)):leisurePosition(c,s);
             boolean talkable=!fallen&&(rebirth&&RebirthLife.linkedAdult(t,linked)?GeoLife.canGeoStreetTalk(t,s,c):talking.contains(c)&&(!rebirth||GeoLife.canTalk(t,c)));
+            var seat=fallen||displaced?null:squareGuests.get(c.id);
+            if(seat!=null){
+                if(seat.point().distance(player)<=220)nearby.add(new Actor(c.id,seat.point().x(),seat.point().z(),c.activity,talkable,"TERRACE_SIT",seat.heading(),GameSession.workVisual(c),GameSession.outfitVisual(c),GameSession.appearanceStage(c)));
+                continue;
+            }
             if(room==null&&conversation!=null&&c.id.equals(conversation.id())&&talkable&&!displaced){
                 var anchor=new Point(conversation.x(),conversation.z());
                 if(freeSpace.clear(anchor,.35))at=anchor;

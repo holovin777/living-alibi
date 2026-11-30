@@ -42,6 +42,7 @@ def export(source, destination):
     crossing_points = {tuple(c["point"]) for chunk in city["chunks"].values() for c in chunk.get("controls", []) if c.get("kind") == "crossing"}
     rows.extend("CROSSING\t%.2f\t%.2f" % point for point in sorted(crossing_points))
     for table in city.get("ducale_tables", []):
+        rows.append("CAFE_TABLE\t%s\t%.2f\t%.2f" % (table["id"],*table["point"]))
         rows.append("FOOTPRINT\t"+table["id"]+"\t"+"\t".join("%.2f"%v for p in table["footprint"] for v in p))
     seen = set()
     for chunk in city["chunks"].values():

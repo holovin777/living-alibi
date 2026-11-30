@@ -84,6 +84,20 @@ class GeoProjectionTest {
         npc.activity="SLEEPING";
         assertTrue(map.view(t,s,player,null,null,anchor).residents().stream().noneMatch(a->a.id().equals(npc.id)));
     }
+    @Test void terraceSeatsRemainDistinctInsideFurnitureFootprint()throws Exception{
+        var graph=folder.resolve("terrace.tsv");
+        Files.writeString(graph,"N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\nCAFE_TABLE\ttable\t5\t5\nFOOTPRINT\ttable\t4.1\t4.1\t5.9\t4.1\t5.9\t5.9\t4.1\t5.9\n");
+        var map=new GeoProjection(graph);
+        var actors=new java.util.ArrayList<GeoProjection.Actor>();
+        actors.add(new GeoProjection.Actor("a",4.36,5,"FREE_TIME",true,"TERRACE_SIT",-Math.PI/2,"","","ADULT"));
+        actors.add(new GeoProjection.Actor("b",5.64,5,"FREE_TIME",true,"TERRACE_SIT",Math.PI/2,"","","ADULT"));
+        actors.add(new GeoProjection.Actor("walking",5,5,"FREE_TIME",true));
+        map.separatePedestrians(actors);
+        assertEquals(4.36,actors.stream().filter(a->a.id().equals("a")).findFirst().orElseThrow().x(),.001);
+        assertEquals(5.64,actors.stream().filter(a->a.id().equals("b")).findFirst().orElseThrow().x(),.001);
+        var walker=actors.stream().filter(a->a.id().equals("walking")).findFirst().orElseThrow();
+        assertTrue(Math.abs(walker.x()-5)>.9||Math.abs(walker.z()-5)>.9);
+    }
     @Test void crowdedProjectionIsBoundedAndRetainsConversation(){
         var list=new java.util.ArrayList<GeoProjection.Actor>();
         for(int i=0;i<1000;i++)list.add(new GeoProjection.Actor("npc-"+i,i*.1,0,"FREE_TIME",true));
