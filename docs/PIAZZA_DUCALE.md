@@ -189,3 +189,7 @@ The geographic renderer now uses shared procedural normal maps for plaster, maso
 ### Vegetation and facade detail
 
 Street trees now use tapered polygonal trunks, three branches and asymmetric clustered crowns with stable size and silhouette variation. Ordinary residential facades gain downpipes and selected modern upper-floor air-conditioning units. Details use the existing shared material batches, with a per-chunk accessory cap, and do not alter mapped footprints or server collision. They are artistic approximations rather than surveyed objects. Real rendering performance remains to be measured.
+
+### Street shopfronts and small greenery
+
+Ordinary commercial fronts have decorative product displays, lower shelves and striped awning valances. Selected residential upper floors have clay window boxes and red/pink flowers, within the existing per-chunk accessory budget. Selected benches have a small integrated litter basket within their existing footprint. Fine procedural grass shading fades with distance to reduce aliasing; it does not add individual 3D blades. All of these are visual approximations rather than a surveyed shop inventory or new interactive objects. No Java or collision changes.
