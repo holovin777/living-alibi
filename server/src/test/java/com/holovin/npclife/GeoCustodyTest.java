@@ -84,6 +84,17 @@ class GeoCustodyTest {
         assertTrue(oldSave.text().contains("non è disponibile"));
         assertFalse(oldSave.text().contains("furto"));
     }
+    @Test void custodyFragmentsAndAcknowledgementsWorkWithoutModel(){
+        var s=new WorldState();s.day=2;s.minute=600;var t=TownLife.create(s);
+        JusticeLife.reportTheft(t,s,true,new ArrayList<>(),new ArrayList<>());
+        for(String question:new String[]{"motivo della custodia","Il motivo della detenzione?","Perché sono stata arrestata?","Accusa","Quale reato?"}){
+            assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,question,"it",true).text().contains("furto"),question);
+        }
+        assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"Spiegami","it",true).text().contains("furto"));
+        assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"tempo residuo","it",true).text().contains("60 minuti"));
+        assertTrue(GeoCustodyDialogue.reply(t,s,GeoCustodyDialogue.DUTY,"va bene","it",true).text().startsWith("D’accordo"));
+        assertFalse(GeoCustodyDialogue.reasonQuestion("Perché sei qui?"));
+    }
     @Test void truncatedDialogueKeepsOnlyCompleteSentences(){
         assertEquals("Certo!",LocalDialogue.completeReply("Certo! Posso chiedere ma",true));
         assertNull(LocalDialogue.completeReply("Potremmo aggiungere ma",true));
