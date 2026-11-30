@@ -1330,6 +1330,10 @@ public final class GameSession implements AutoCloseable {
             boolean terrace=action.startsWith("local-terrace-");
             String message=terrace?GeoTerraceService.perform(copy,state,action,interior==null?map.nearFreeTerraceSeatId(copy,state,new GeoProjection.Point(x,z)):""):GeoLocalActions.perform(copy,state,action,room,home,close,encounter);
             int duration=terrace&&!persistentWorld&&!action.equals("local-terrace-collect")&&!action.equals("local-terrace-cancel")?GeoTerraceService.PREPARE:0;
+            if(action.startsWith("local-auto-install-")&&!persistentWorld){
+                var part=PlayerAutoPartsLife.pending(copy);
+                if(part!=null)duration=PlayerAutoPartsLife.minutes(part);
+            }
             if(action.startsWith("local-grocery-cook-")&&!persistentWorld)duration=FoodLife.recipe(action.substring("local-grocery-cook-".length())).minutes();
             if(action.startsWith("local-venue-")&&!persistentWorld){
                 duration=VenueLife.offers(room).stream().filter(o->action.equals("local-venue-"+o.id())).mapToInt(VenueLife.Offer::minutes).findFirst().orElse(0);

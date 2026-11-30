@@ -2065,7 +2065,11 @@ func _open_workshop_computer() -> void:
                 if (mask & (1<<wheel))!=0:damaged_tires+=1
             WorkPanel.label(action_list,GeoLang.choose("Damaged tires %s/4 · glass damage %s","Pneumatici danneggiati %s/4 · danni vetri %s") % [damaged_tires,damage.get("glass",0)])
         else:WorkPanel.label(action_list,GeoLang.choose("Component inspection unavailable","Diagnosi componenti non disponibile"))
-    WorkPanel.label(action_list,GeoLang.choose("Vehicle receipts only; not a full profit statement. Read-only snapshot.","Solo incassi veicoli; non è un bilancio completo. Dati in sola lettura."))
+    WorkPanel.label(action_list,GeoLang.choose("Parts counter / self-service","Banco ricambi / fai da te"))
+    for action in residents.world.get("actions",[]):
+        var id:=str(action.get("id",""))
+        if id.begins_with("local-auto-"):_add_custody_button(id,str(action.get("label",id)))
+    WorkPanel.label(action_list,GeoLang.choose("Vehicle receipts only; not a full profit statement.","Solo incassi veicoli; non è un bilancio completo."))
     var close:=Button.new()
     close.text=GeoLang.choose("Close","Chiudi")
     close.pressed.connect(func():

@@ -50,6 +50,14 @@ final class GeoLocalActions {
     static List<GeoProjection.Choice> extras(TownLife.Town t,WorldState s,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(!adult(t))return List.of();
         var result=new ArrayList<GeoProjection.Choice>(GeoGroceryBag.choices(t,s,room,home,close));
+        if(!home&&close&&room==TownLife.Place.WORKSHOP){
+            for(var part:AutoPartsLife.PARTS){
+                if(PlayerAutoPartsLife.canBuy(t,s,part))result.add(new GeoProjection.Choice("local-auto-buy-"+part.id(),"Buy part / Compra ricambio: "+part.id()+" · €"+PlayerAutoPartsLife.price(part)));
+                if(PlayerAutoPartsLife.canStart(t,s,part))result.add(new GeoProjection.Choice("local-auto-install-"+part.id(),"Self-service / Fai da te: "+part.id()+" · "+PlayerAutoPartsLife.minutes(part)+" min"));
+            }
+            if(PlayerAutoPartsLife.canFinish(t,s))result.add(new GeoProjection.Choice("local-auto-finish","Finish installation / Completa montaggio"));
+            if(PlayerAutoPartsLife.canCancel(t))result.add(new GeoProjection.Choice("local-auto-cancel","Cancel installation / Annulla montaggio"));
+        }
         var self=RebirthLife.child(t);
         int health=RebirthLife.linkedAdult(t,self)?self.health:t.player.health;
         if(!JusticeLife.confined(t)&&!home&&close&&VenueLife.isVenue(room)&&!(room==TownLife.Place.SUPERMARKET&&RebirthLife.linkedAdult(t,self))){
@@ -72,6 +80,15 @@ final class GeoLocalActions {
     static String perform(TownLife.Town t,WorldState s,String id,TownLife.Place room,boolean home,boolean close,boolean encounter){
         if(extras(t,s,room,home,close,encounter).stream().noneMatch(a->a.id().equals(id)))throw new IllegalArgumentException("Service or item unavailable here.");
         var c=RebirthLife.child(t);boolean linked=RebirthLife.linkedAdult(t,c);
+        if(id.startsWith("local-auto-")){
+            if(id.equals("local-auto-finish")&&PlayerAutoPartsLife.finish(t,s))return "Component replaced / Ricambio installato.";
+            if(id.equals("local-auto-cancel")&&PlayerAutoPartsLife.canCancel(t)){PlayerAutoPartsLife.cancel(t);return "Installation cancelled / Montaggio annullato.";}
+            for(var part:AutoPartsLife.PARTS){
+                if(id.equals("local-auto-buy-"+part.id())&&PlayerAutoPartsLife.buy(t,s,part))return "Part purchased / Ricambio acquistato: "+part.id();
+                if(id.equals("local-auto-install-"+part.id())&&PlayerAutoPartsLife.start(t,s,part))return "Installation scheduled / Montaggio programmato: "+PlayerAutoPartsLife.minutes(part)+" min. Return here to finish.";
+            }
+            throw new IllegalArgumentException("Part or installation unavailable.");
+        }
         if(id.startsWith("local-grocery-"))return GeoGroceryBag.perform(t,s,id,room,home,close);
         if(id.startsWith("local-venue-")){
             var o=VenueLife.offers(t,room).stream().filter(v->id.equals("local-venue-"+v.id())).findFirst().orElseThrow();
