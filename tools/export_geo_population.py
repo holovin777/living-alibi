@@ -49,6 +49,9 @@ def export(source, destination):
                 continue
             seen.add(bid)
             polygon = b["points"]
+            for edge,run in b.get("ducale_porticoes",{}).items():
+                for i,column in enumerate(run["columns"]):
+                    rows.append("FOOTPRINT\t"+f"ducale-column-{bid}-{edge}-{i}"+"\t"+"\t".join("%.2f"%value for point in column for value in point))
             if len(polygon) >= 3:
                 rows.append("FOOTPRINT\t" + bid + "\t" + "\t".join("%.2f" % value for point in polygon for value in point))
             x = sum(p[0] for p in polygon)/len(polygon)
