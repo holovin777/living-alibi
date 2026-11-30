@@ -736,6 +736,19 @@ final class GeoProjection {
         String trip="ambulance:"+AmbulanceLife.dispatchId(t)+":"+pickup.name()+("ARRIVED".equals(state.status())?":arrived":"");
         return new TrafficCar("ambulance-response",at.x,at.z,heading,"AMBULANCE",100,trip,route.points(),fraction*route.meters(),"LA EMS1");
     }
+    TrafficCar restaurantDeliveryVehicle(TownLife.Town t,WorldState s,RestaurantSupplyLife.Source source){
+        var trip=RestaurantSupplyLife.trip(t,s,source);
+        if(trip==null)return null;
+        var route=motorRoute(trip.origin(),TownLife.Place.RESTAURANT);
+        if(route==null||route.points().size()<2)return null;
+        if(route.points().getFirst().distance(point(trip.origin()))>60||
+            route.points().getLast().distance(point(TownLife.Place.RESTAURANT))>60)return null;
+        double f=trip.progress();
+        var at=route.at(f);var before=route.at(Math.max(0,f-.005));var after=route.at(Math.min(1,f+.005));
+        String id="restaurant-delivery-"+source.id();
+        return new TrafficCar(id,at.x,at.z,Math.atan2(-(after.x-before.x),-(after.z-before.z)),"TRUCK",100,
+            id+":"+trip.start(),route.points(),f*route.meters(),source==RestaurantSupplyLife.FARM_SOURCE?"LA FOOD1":"LA FOOD2");
+    }
     TrafficCar movingVehicle(TownLife.Town t,TownLife.Citizen c){
         int mode=NpcTransportLife.mode(t,c);if(!NpcTransportLife.enabled(t)||mode==NpcTransportLife.WALK)return null;
         var route=motorRoute(c.place,c.destination);if(route==null)return null;
@@ -1051,6 +1064,10 @@ final class GeoProjection {
                     "BUS",MunicipalBusFleetLife.get(t,id,"condition"),name+":"+MunicipalBusFleetLife.get(t,id,"start"),
                     route.points(),fraction*route.meters(),"LA BUS"+id));
             }
+        }
+        for(var source:RestaurantSupplyLife.SOURCES){
+            var delivery=restaurantDeliveryVehicle(t,s,source);
+            if(delivery!=null&&new Point(delivery.x(),delivery.z()).distance(player)<=220)traffic.put(delivery.id(),delivery);
         }
         var fire=fireVehicle(t,s);
         if(fire!=null&&new Point(fire.x(),fire.z()).distance(player)<=220)traffic.put(fire.id(),fire);

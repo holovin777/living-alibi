@@ -7,7 +7,7 @@ import static com.holovin.npclife.TownLife.Place.*;
  * Transport is a paid abstract carrier service, not a visible truck route. */
 final class RestaurantSupplyLife {
     private RestaurantSupplyLife(){}
-    static final int CAPACITY=24, TRANSIT=30, FEE=2;
+    static final int CAPACITY=24, TRANSIT=30, FEE=2, LOADING=5, UNLOADING=5;
     static final String BUYER=RestaurantKitchenLife.ACCOUNT, CARRIER=FreightLife.JOB;
     record Source(String id,String account,List<String> items){}
     static final Source FARM_SOURCE=new Source("farm",FarmLife.ACCOUNT,List.of("vegetables","rice"));
@@ -50,6 +50,15 @@ final class RestaurantSupplyLife {
         t.industryStocks.put(key(source,"due"),now(s)+TRANSIT);
         t.industryStocks.put(key(source,"day"),s.day);
         return true;
+    }
+    record Trip(TownLife.Place origin,int start,int due,String phase,double progress){}
+    static Trip trip(TownLife.Town t,WorldState s,Source source){
+        int due=get(t,key(source,"due"));
+        if(due<=0||now(s)>=due)return null;
+        int start=due-TRANSIT,elapsed=Math.max(0,now(s)-start);
+        String phase=elapsed<LOADING?"LOADING":elapsed>=TRANSIT-UNLOADING?"UNLOADING":"DRIVING";
+        double progress=Math.max(0,Math.min(1,(elapsed-LOADING)/(double)(TRANSIT-LOADING-UNLOADING)));
+        return new Trip(source==FARM_SOURCE?FARM:FACTORY,start,due,phase,progress);
     }
     static boolean arrive(TownLife.Town t,WorldState s,Source source){
         int due=get(t,key(source,"due"));

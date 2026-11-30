@@ -1795,6 +1795,8 @@ func _sync_commutes(records: Array) -> void:
                 car=traffic._ambulance()
             elif str(record.get("kind",""))=="BUS":
                 car=traffic._bus()
+            elif str(record.get("kind",""))=="TRUCK":
+                car=traffic._truck()
             else:
                 var palette: Array[Color]=[Color("#9b403d"),Color("#456b89"),Color("#d0ccc0"),Color("#64696b"),Color("#73805a")]
                 car=traffic._car(palette[posmod(id.hash(),palette.size())])

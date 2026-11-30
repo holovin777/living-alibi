@@ -5,6 +5,44 @@ import java.nio.file.*;
 import static org.junit.jupiter.api.Assertions.*;
 class GeoProjectionTest {
     @TempDir Path folder;
+    @Test void restaurantDeliveryUsesDirectedRoadAndStopsBeforeUnloading()throws Exception{
+        var graph=folder.resolve("delivery.tsv");
+        var rows=new StringBuilder();
+        for(int i=0;i<30;i++){
+            rows.append("N\t").append(i).append("\t").append(i*100).append("\t0\n");
+            if(i>0)rows.append("E\t").append(i-1).append("\t").append(i).append("\n");
+        }
+        Files.writeString(graph,rows);
+        var original=new GeoProjection(graph);
+        var a=original.point(TownLife.Place.FARM);
+        var b=original.point(TownLife.Place.RESTAURANT);
+        assertTrue(a.distance(b)>0);
+        rows.append("M\ta\t").append(a.x()).append("\t").append(a.z()).append("\n");
+        rows.append("M\tb\t").append(b.x()).append("\t").append(b.z()).append("\nD\ta\tb\nD\tb\ta\n");
+        Files.writeString(graph,rows);
+        var map=new GeoProjection(graph);
+        var s=new WorldState();s.day=2;s.minute=690;
+        var t=TownLife.create(s);
+        var source=RestaurantSupplyLife.FARM_SOURCE;
+        t.industryStocks.put(RestaurantSupplyLife.key(source,"due"),RestaurantSupplyLife.now(s)+RestaurantSupplyLife.TRANSIT);
+        var truck=map.restaurantDeliveryVehicle(t,s,source);
+        assertNotNull(truck);assertEquals("TRUCK",truck.kind());assertEquals(0,truck.distance(),.001);
+        assertEquals("LOADING",RestaurantSupplyLife.trip(t,s,source).phase());
+        s.minute+=15;
+        var moving=map.restaurantDeliveryVehicle(t,s,source);
+        assertEquals(truck.id(),moving.id());assertEquals(truck.trip(),moving.trip());
+        assertEquals(a.distance(b)/2,moving.distance(),.001);
+        s.minute+=10;
+        var stopped=map.restaurantDeliveryVehicle(t,s,source);
+        assertEquals(a.distance(b),stopped.distance(),.001);
+        assertEquals("UNLOADING",RestaurantSupplyLife.trip(t,s,source).phase());
+        s.minute+=5;
+        assertNull(map.restaurantDeliveryVehicle(t,s,source));
+        rows.setLength(rows.lastIndexOf("M\ta\t"));
+        Files.writeString(graph,rows);
+        s.minute-=15;
+        assertNull(new GeoProjection(graph).restaurantDeliveryVehicle(t,s,source));
+    }
     @Test void facadeCoordinatesAreUsedForServiceEntry()throws Exception{
         var graph=folder.resolve("facade.tsv");
         var rows=new StringBuilder("N\t1\t0\t0\nN\t2\t100\t0\nE\t1\t2\n");
