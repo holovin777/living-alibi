@@ -205,6 +205,11 @@ final class PopulationLife {
         else desired=c.home;
         if(DiningChoiceLife.PLACES.contains(desired)&&!working&&!child&&!manualControl&&askingPlace==null&&!PhoneLife.meetingWindow(town,c,clock))
             desired=DiningChoiceLife.choose(town,clock,c,desired,diningMenus);
+        if(StaffingLife.enabled(town)&&!working&&!child&&!manualControl&&!sleeping&&!sick&&!childDuty&&manual==null&&search==null&&askingPlace==null
+            &&!PhoneLife.meetingWindow(town,c,clock)&&(desired==TownLife.Place.PARK||desired==TownLife.Place.CENTRO||desired==TownLife.Place.LIBRARY||WorkshopQueueLife.waiting(town,clock,c))){
+            var repair=WorkshopQueueLife.destination(town,clock,c);
+            if(repair!=null)desired=repair;
+        }
         if(childDuty)desired=c.home;
         NpcTransportLife.prepare(town,c,clock,events,observations);
         if(child&&FamilyDoorLife.lockedFor(town,c,clock.day,minute)&&desired!=TownLife.Place.SCHOOL)desired=c.home;

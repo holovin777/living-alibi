@@ -51,7 +51,7 @@ final class RestaurantFleetLife {
         t.industryStocks.merge(key(source,"repair-cost"),repair,Math::addExact);
         return true;
     }
-    static void advance(TownLife.Town t,WorldState s,RestaurantSupplyLife.Source source){
+    static void advance(TownLife.Town t,WorldState s,RestaurantSupplyLife.Source source,boolean assignedMechanic){
         if(!busy(t,source))return;
         int now=RestaurantSupplyLife.now(s),end=get(t,source,"service-return");
         if(end>0){
@@ -59,7 +59,7 @@ final class RestaurantFleetLife {
                 t.industryStocks.remove(key(source,field));
             return;
         }
-        if(now<get(t,source,"workshop-arrival")||!mechanicPresent(t,s)||get(t,source,"last-work-minute")>=now)return;
+        if(now<get(t,source,"workshop-arrival")||!assignedMechanic||get(t,source,"last-work-minute")>=now)return;
         set(t,source,"last-work-minute",now);
         int work=get(t,source,"work-minutes")+1;set(t,source,"work-minutes",work);
         if(work>=REPAIR){
@@ -81,9 +81,8 @@ final class RestaurantFleetLife {
     }
     static void tick(TownLife.Town t,WorldState s){
         if(!StaffingLife.enabled(t))return;
-        for(var source:RestaurantSupplyLife.SOURCES){
-            advance(t,s,source);
+        WorkshopQueueLife.tick(t,s);
+        for(var source:RestaurantSupplyLife.SOURCES)
             if(s.minute>=480&&s.minute<1080&&s.minute%60==0)service(t,s,source);
-        }
     }
 }

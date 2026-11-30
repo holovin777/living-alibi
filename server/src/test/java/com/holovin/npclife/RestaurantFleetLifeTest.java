@@ -36,20 +36,20 @@ class RestaurantFleetLifeTest {
         t=t.copy();c=t.get("marco");
         s.minute+=TowServiceLife.duration(RestaurantSupplyLife.origin(source));
         c.activity="AT_HOME";
-        RestaurantFleetLife.advance(t,s,source);
+        WorkshopQueueLife.tick(t,s);
         assertEquals(0,RestaurantFleetLife.get(t,source,"work-minutes"));
         assertEquals("REPAIR",RestaurantFleetLife.trip(t,s,source).phase());
         c.activity="WORKING";
         for(int i=0;i<RestaurantFleetLife.REPAIR;i++){
-            RestaurantFleetLife.advance(t,s,source);
-            RestaurantFleetLife.advance(t,s,source);
+            WorkshopQueueLife.tick(t,s);
+            WorkshopQueueLife.tick(t,s);
             if(i<RestaurantFleetLife.REPAIR-1)s.minute++;
         }
         assertEquals(52,RestaurantFleetLife.condition(t,source));
         assertTrue(RestaurantFleetLife.roadworthy(t,source));
         assertEquals("SERVICE_RETURN",RestaurantFleetLife.trip(t,s,source).phase());
         s.minute+=RestaurantFleetLife.TRAVEL;
-        RestaurantFleetLife.advance(t,s,source);
+        WorkshopQueueLife.tick(t,s);
         assertFalse(RestaurantFleetLife.busy(t,source));
         assertNull(RestaurantFleetLife.trip(t,s,source));
     }

@@ -50,7 +50,8 @@ final class NpcTransportLife {
                 t.industryStocks.merge(FuelLife.STOCK,-units,Integer::sum);set(t,c,"fuel",get(t,c,"fuel")+units);
             }
         }
-        if(s.minute>=480&&s.minute<1080&&get(t,c,"condition")<45&&c.money>=45){
+        if(StaffingLife.enabled(t))WorkshopQueueLife.request(t,s,c);
+        else if(s.minute>=480&&s.minute<1080&&get(t,c,"condition")<45&&c.money>=45){
             c.money-=15;t.employerFunds.merge("technician",15,Math::addExact);
             set(t,c,"condition",Math.min(100,get(t,c,"condition")+30));
         }
