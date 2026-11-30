@@ -1220,7 +1220,10 @@ public final class GameSession implements AutoCloseable {
         if(!NpcTransportLife.enabled(town)&&!JusticeLife.confined(town)&&!RebirthLife.active(town)){
             var copy=town.copy();copy.industryStocks.put(NpcTransportLife.ENABLED,1);apply(copy,0,"Resident transport enabled.");
         }
-        if(JusticeLife.confined(town)||!RebirthLife.active(town))waitMinutes(minutes);
+        if(JusticeLife.confined(town)){
+            int duration=JusticeLife.waitDuration(town,state,minutes);
+            applyInternal(town.copy(),duration,"Time passed in custody.",RebirthLife.active(town),state.copy(),new ArrayList<>(),new ArrayList<>(),true,false);
+        }else if(!RebirthLife.active(town))waitMinutes(minutes);
         else if(RebirthLife.linkedAdult(town,RebirthLife.child(town))||RebirthLife.linkedChild(town,RebirthLife.child(town))&&RebirthLife.child(town).age>=6)
             applyInternal(town.copy(),minutes,"Time passed.",true,state.copy(),new ArrayList<>(),new ArrayList<>(),false,false);
         if(!geoDriverAvailable(town,state)&&geoDrive!=null){
@@ -1370,10 +1373,10 @@ public final class GameSession implements AutoCloseable {
         }
         if(JusticeLife.confined(town)){
             geoDrive=null;
-            if("custody-wait".equals(action))return new GeoProjection.ActionResult(waitMinutes(1440).message(),null);
+            if("custody-wait".equals(action))return new GeoProjection.ActionResult(waitMinutes(15).message(),null);
             if(action==null||!action.startsWith("custody-"))throw new IllegalArgumentException("Use custody actions.");
             var copy=town.copy();var activity=GeoCustody.perform(copy,state,action);
-            int duration=persistentWorld||activity.minutes()==0?0:JusticeLife.waitDuration(copy,state,activity.minutes());
+            int duration=persistentWorld||activity.minutes()==0?0:JusticeLife.waitDuration(copy,state,Math.min(activity.minutes(),30));
             var reply=applyInternal(copy,duration,activity.message(),RebirthLife.active(copy),state.copy(),new ArrayList<>(),new ArrayList<>(),true);
             return new GeoProjection.ActionResult(reply.message(),null);
         }
