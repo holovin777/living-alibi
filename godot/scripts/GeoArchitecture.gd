@@ -117,6 +117,55 @@ func _arcade(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_height
         if i>0 and i<count:
             _medallion(a.lerp(b,float(i)/count)+normal*.48+Vector3.UP*(spring+radius*.68),tangent,normal,minf(.28,bay*.09))
 
+# A real open gallery in front of the mapped rear wall. The same column
+# footprints are exported to Java and used by Godot's collision mesh.
+func _open_portico(run: Dictionary,tangent: Vector3,normal: Vector3) -> void:
+    var start: Array=run["start"]
+    var finish: Array=run["end"]
+    var a:=Vector3(float(start[0]),0,float(start[1]))
+    var b:=Vector3(float(finish[0]),0,float(finish[1]))
+    var depth:=float(run["depth"])
+    var count:=int(run["bays"])
+    var length:=a.distance_to(b)
+    var bay:=length/count
+    var radius:=bay*.5-.22
+    var spring:=2.45
+    var top:=spring+radius+.32
+    var front:=normal*depth
+    for i in range(count):
+        var rear:=a.lerp(b,(i+.5)/count)
+        var base:=rear+front
+        _rect("historic_shop",rear+normal*.06+Vector3.UP*1.12,tangent,bay*.65,2.15)
+        _rect("historic_trim",rear+normal*.08+Vector3.UP*1.12,tangent,.08,2.15)
+        for j in range(32):
+            var t0:=PI*float(j)/32
+            var t1:=PI*float(j+1)/32
+            var c:=base+Vector3.UP*spring
+            var p:=c+(tangent*cos(t0)+Vector3.UP*sin(t0))*radius
+            var q:=c+(tangent*cos(t1)+Vector3.UP*sin(t1))*radius
+            var r:=c+(tangent*cos(t0)+Vector3.UP*sin(t0))*(radius+.17)
+            var v:=c+(tangent*cos(t1)+Vector3.UP*sin(t1))*(radius+.17)
+            _quad("historic_trim",p,r,v,q)
+            _quad("historic_shade",p,q,q-normal*.32,p-normal*.32)
+            _quad("ducale_ochre",r,Vector3(r.x,top,r.z),Vector3(v.x,top,v.z),v)
+            # Barrel vault between rear shop wall and open frontage.
+            _quad("historic_trim",p-normal*.32,q-normal*.32,q-front,p-front)
+        _box("historic_trim",base+Vector3.UP*(top+.10),Vector3(bay,.20,.40),tangent,normal)
+        _box("historic_stone",rear+front*.5+Vector3.UP*(top+.26),Vector3(bay,.20,depth+.40),tangent,normal)
+        if i%2==0:
+            var lamp:=rear+front*.5+Vector3.UP*(spring+.42)
+            _box("iron",lamp,Vector3(.10,.22,.10),tangent,normal)
+            _box("lamp",lamp-Vector3.UP*.22,Vector3(.18,.30,.18),tangent,normal)
+            lamp_positions.append(lamp-Vector3.UP*.35)
+    for column in run["columns"]:
+        var at:=Vector3.ZERO
+        for p in column:at+=Vector3(float(p[0]),0,float(p[1]))
+        at/=float(column.size())
+        _box("historic_stone",at+Vector3.UP*.10,Vector3(.58,.20,.58),tangent,normal)
+        var profile: Array=[Vector2(.20,.25),Vector2(.30,.25),Vector2(.42,.18),Vector2(2.07,.15),Vector2(2.24,.20),Vector2(2.36,.26),Vector2(spring,.22)]
+        _stone_profile("ducale_column",at,profile,tangent,normal)
+        _box("historic_stone",at+Vector3.UP*(spring+.045),Vector3(.56,.09,.56),tangent,normal)
+
 func _historic_upper(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,h: float,floor_height: float) -> void:
     var length:=a.distance_to(b)
     var middle: Vector3=(a+b)*0.5
@@ -217,7 +266,9 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
         if length<3.2 or floor_height<2.0 or type in ["garage","garages","shed","roof","ruins","church","chapel","industrial","warehouse"]:continue
         var arcade:=length>=3.2 and floor_height>=2.5 and faces_square(a,b,normal,square)
         if arcade:
-            _arcade(a,b,tangent,normal,floor_height)
+            var run: Dictionary=feature.get("ducale_porticoes",{}).get(str(i),{})
+            if run.is_empty():_arcade(a,b,tangent,normal,floor_height)
+            else:_open_portico(run,tangent,normal)
             _historic_upper(a,b,tangent,normal,h,floor_height)
             continue
         var storefront:=not arcade and commercial and i==0 and length>=5.0 and floor_height>=2.6 and windows_count<MAX_WINDOWS
