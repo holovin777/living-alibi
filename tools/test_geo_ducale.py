@@ -1,0 +1,27 @@
+import unittest
+from geo_ducale import enrich
+
+def fixture(motor=False):
+    nodes={"a":[-8,2.6],"b":[8,2.6]}
+    return {"chunks":{"0,0":{"buildings":[{"id":"rear","height":9,"kind":"yes","points":[[-8,-6],[8,-6],[8,0],[-8,0]]}]}},
+            "land":{"square-33439855":{"points":[[-12,0],[12,0],[12,40],[-12,40]]}},
+            "graph":{"nodes":nodes,"edges":[{"a":"a","b":"b","drive_ab":True,"width":3}] if motor else []}}
+
+class DucaleTest(unittest.TestCase):
+    def test_open_gallery_and_idempotence(self):
+        city=fixture()
+        self.assertEqual(1,enrich(city))
+        building=city["chunks"]["0,0"]["buildings"][0]
+        run=next(iter(building["ducale_porticoes"].values()))
+        self.assertEqual(run["bays"]+1,len(run["columns"]))
+        self.assertEqual(2.6,run["depth"])
+        previous=repr(run)
+        self.assertEqual(1,enrich(city))
+        self.assertEqual(previous,repr(next(iter(building["ducale_porticoes"].values()))))
+
+    def test_motor_lane_blocks_extension(self):
+        city=fixture(True)
+        self.assertEqual(0,enrich(city))
+
+if __name__=="__main__":
+    unittest.main()
