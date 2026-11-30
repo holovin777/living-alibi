@@ -1,5 +1,7 @@
 extends Node3D
 ## B1 geometry. Coordinates match GeoResidentialParking's physical footprint.
+const VehicleModels=preload("res://scripts/VehicleModels.gd")
+const Sedan=preload("res://assets/vehicles/sedan.glb")
 const DEPTH:=3.2
 const RAMP_START:=5.0
 const RAMP_END:=-11.0
@@ -171,7 +173,34 @@ func update_record(record: Dictionary) -> void:
     for label in bays:
         var index:=int(label.get_meta("slot"))
         label.modulate=Color("#52e4a0") if index==mine else (Color("#ef7973") if index in slots else Color.WHITE)
-    # NPC reservations are marked, not represented by fictitious vehicles.
+    _sync_npc_cars(record.get("parkedNpcSlots",[]))
+
+func _sync_npc_cars(slots: Array) -> void:
+    for id in parked.keys():
+        if id not in slots:
+            var old: Node3D=parked[id]
+            remove_child(old)
+            old.queue_free()
+            parked.erase(id)
+    for raw in slots:
+        var index:=int(raw)
+        if index<1 or index>6 or parked.has(index):continue
+        var row: int=(index-1)%3
+        var car:=Node3D.new()
+        car.position=Vector3(-6.0 if index<=3 else 6.0,-3.15,-16.0-float(row)*3.2)
+        car.rotation.y=PI/2 if index<=3 else -PI/2
+        add_child(car)
+        var colors: Array[Color]=[Color("#4d657b"),Color("#c7c7c3"),Color("#723934")]
+        car.add_child(VehicleModels.build(0,Sedan,colors[row]))
+        var body:=StaticBody3D.new()
+        var collider:=CollisionShape3D.new()
+        var shape:=BoxShape3D.new()
+        shape.size=Vector3(1.84,1.4,4.0)
+        collider.shape=shape
+        collider.position.y=.7
+        body.add_child(collider)
+        car.add_child(body)
+        parked[index]=car
 
 func animate_gate(delta: float,viewer: Vector3,driving: bool) -> void:
     var local:=to_local(viewer)
