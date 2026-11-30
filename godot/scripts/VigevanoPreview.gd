@@ -3090,6 +3090,7 @@ func _update_daylight() -> void:
     weather_visual_msec=now
     road_wetness=move_toward(road_wetness,1.0 if wet else 0.0,elapsed*(.085 if wet else .025))
     (road_material as ShaderMaterial).set_shader_parameter("wetness",road_wetness)
+    (road_material as ShaderMaterial).set_shader_parameter("rainfall",1.0 if wet else 0.0)
     daylight.rotation_degrees=Vector3(-12.0-sun_amount*55.0,-35.0+(hour-12.0)*7.0,0)
     daylight.light_energy=(0.045+sun_amount*1.03)*lerpf(1.0,.48,clampf((cloud_cover-.18)/.76,0.0,1.0))
     daylight.light_color=Color("#d0def5").lerp(Color("#ffc68e"),smoothstep(0.0,.22,sun_amount)).lerp(Color("#fff4e3"),smoothstep(.20,.85,sun_amount))
