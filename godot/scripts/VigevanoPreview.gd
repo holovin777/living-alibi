@@ -1728,12 +1728,16 @@ func _reset_driving_view() -> void:
     walker.rotation.z=0.0
     drive_audio.update_drive(false,0,false,0)
 
+# Keep rendering within the last confirmed segment even if a frame arrives late.
+static func drive_interpolated_position(from: Vector3,to: Vector3,progress: float) -> Vector3:
+    return from.lerp(to,clampf(progress,0.0,1.0))
+
 func _drive_frame(delta: float) -> void:
     if residents.drive_needs_status or not residents.connected:
         drive_timer+=delta
         if drive_timer>=0.75 and not residents.action_pending:
             drive_timer=0.0
-            residents.drive_command("status",Vector2(walker.position.x,walker.position.z))
+            residents.drive_command("status",Vector2(drive_goal.x,drive_goal.z))
             _update_navigation()
         drive_audio.update_drive(false,0,false,delta)
         return
@@ -1749,7 +1753,7 @@ func _drive_frame(delta: float) -> void:
         return
     if drive_blend<1.0:
         drive_blend=minf(1.0,drive_blend+delta/drive_blend_seconds)
-        walker.position=drive_blend_start.lerp(drive_goal,drive_blend)
+        walker.position=drive_interpolated_position(drive_blend_start,drive_goal,drive_blend)
         walker.rotation.y=lerp_angle(drive_blend_yaw,drive_heading,drive_blend)
     drive_heave=lerpf(drive_heave,drive_heave_target,minf(1.0,delta*12.0))
     driving_body.position=walker.position-Vector3(0,1.0-drive_heave,0)
@@ -1793,10 +1797,10 @@ func _drive_frame(delta: float) -> void:
         drive_timer=0
         if drive_exit_pending:
             if absf(server_drive_speed)>1.75:
-                residents.drive_command("brake",Vector2(walker.position.x,walker.position.z))
+                residents.drive_command("brake",Vector2(drive_goal.x,drive_goal.z))
                 return
             if drive_door_wait>0.0:return
-            residents.drive_command("exit",Vector2(walker.position.x,walker.position.z))
+            residents.drive_command("exit",Vector2(drive_goal.x,drive_goal.z))
             return
         if drive_entry_animation>0.0:return
         var braking:=Input.is_physical_key_pressed(KEY_SPACE)
@@ -1808,7 +1812,7 @@ func _drive_frame(delta: float) -> void:
             if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):turn=-1
             elif Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):turn=1
             var command: String="handbrake" if handbrake else ("brake" if braking else ("reverse" if reversing else ("step" if accelerating else "coast")))
-            residents.drive_command(command,Vector2(walker.position.x,walker.position.z),turn)
+            residents.drive_command(command,Vector2(drive_goal.x,drive_goal.z),turn)
             if residents.action_pending:requested_turn=0
         _update_navigation()
 
@@ -1821,6 +1825,8 @@ func _sync_civilian(record,pos: Vector2) -> void:
     var id:=str(record.get("id",""))
     if id!=civilian_id:
         civilian_id=id
+        civilian_car.hide()
+        _vehicle_shape(civilian_car,"CAR",false)
         civilian_car.queue_free()
         var palette: Array[Color]=[Color("#9b403d"),Color("#456b89"),Color("#d0ccc0"),Color("#64696b"),Color("#73805a")]
         civilian_car=traffic._car(palette[posmod(id.hash(),palette.size())])
@@ -1891,7 +1897,10 @@ func _sync_commutes(records: Array) -> void:
         else:commute_motion.erase(id)
     for id in commute_models.keys():
         if not seen.has(id):
-            commute_models[id].queue_free()
+            var obsolete: Node3D=commute_models[id]
+            obsolete.hide()
+            _vehicle_shape(obsolete,str(commute_goals.get(id,{}).get("kind","CAR")),false)
+            obsolete.queue_free()
             commute_models.erase(id)
             commute_goals.erase(id)
             commute_motion.erase(id)
