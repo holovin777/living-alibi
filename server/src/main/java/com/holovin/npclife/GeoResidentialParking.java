@@ -5,7 +5,7 @@ import java.util.*;
 /** Street entrance and physical B1 layout; leases remain server-authoritative. */
 final class GeoResidentialParking {
     private GeoResidentialParking(){}
-    record Site(String id,double x,double z,int capacity,int occupied,int mySlot,int daysLeft,boolean stored,boolean physical,boolean gatePermit,List<Integer> npcSlots){}
+    record Site(String id,double x,double z,int capacity,int occupied,int mySlot,int daysLeft,boolean stored,boolean physical,boolean gatePermit,List<Integer> npcSlots,List<Integer> parkedNpcSlots){}
     static GeoProjection.Point center(GeoProjection map,TownLife.Place p){return map.garagePlot("parking-"+p.name(),p);}
     static List<Site> sites(TownLife.Town t,WorldState s,GeoProjection map,GeoProjection.Point viewer){
         if(!StaffingLife.enabled(t))return List.of();
@@ -21,7 +21,7 @@ final class GeoResidentialParking {
             result.add(new Site(p.name(),at.x(),at.z(),ResidentialParkingLife.CAPACITY,occupied,slot+1,
                 slot<0?0:Math.max(0,ResidentialParkingLife.get(t,p,slot,"until")-s.day),
                 slot>=0&&ResidentialParkingLife.get(t,p,slot,"stored")==1,physical,
-                ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p),List.copyOf(npcSlots)));
+                ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p),List.copyOf(npcSlots),parkedNpcSlots(t,p)));
         }
         return List.copyOf(result);
     }
@@ -51,6 +51,16 @@ final class GeoResidentialParking {
         }
         return List.copyOf(result);
     }
+    static List<Integer> parkedNpcSlots(TownLife.Town t,TownLife.Place p){
+        var result=new ArrayList<Integer>();
+        for(int i=0;i<ResidentialParkingLife.CAPACITY;i++){
+            int h=ResidentialParkingLife.get(t,p,i,"holder");
+            if(h<=0)continue;
+            var c=DemographyLife.byIndex(t,h);
+            if(c!=null&&c.alive&&ResidentialParkingLife.npcStored(t,c))result.add(i+1);
+        }
+        return List.copyOf(result);
+    }
     static TownLife.Place physicalDistrict(GeoProjection map,GeoProjection.Point at){
         for(var p:ResidentialParkingLife.DISTRICTS){
             var c=center(map,p);if(c==null||!map.physicalParking(p))continue;
@@ -77,6 +87,11 @@ final class GeoResidentialParking {
             for(double x:new double[]{-7.25,7.25})result.add(obstacle(c,x,-11,3.5,.25));
             for(double x:new double[]{-3.45,3.45})for(double z:new double[]{-13,-26.5})result.add(obstacle(c,x,z,.52,.52));
             for(double x:new double[]{-8.15,8.15})for(int row=0;row<3;row++)result.add(obstacle(c,x,-16-row*3.2,.15,1.8));
+            for(int i:parkedNpcSlots(t,p)){
+                int row=(i-1)%3;
+                double x=i<=3?-6.0:6.0;
+                result.add(obstacle(c,x,-16-row*3.2,4.0,1.84));
+            }
             // Allow departure even after a lease expires. The gate cannot confiscate a car.
             boolean inside=physicalDistrict(map,at)==p&&at.z()<c.z()+3;
             boolean permitted=ResidentialParkingLife.active(t,p,ResidentialParkingLife.player(t),s.day)&&!FireRecoveryLife.closed(t,p);
