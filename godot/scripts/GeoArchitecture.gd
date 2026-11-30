@@ -5,6 +5,8 @@ const PALETTE: Array[Color]=[Color("#cdb49a"),Color("#d5c5a8"),Color("#bc907c"),
 const MAX_WINDOWS=2200
 const MAX_LAMPS=16
 var windows_count:=0
+var facade_accessories:=0
+const MAX_FACADE_ACCESSORIES=160
 var lamps_count:=0
 var lamp_positions: Array[Vector3]=[]
 var seen_lamps: Dictionary={}
@@ -544,6 +546,13 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
                 _open_portico(run,tangent,normal)
                 _portico_upper(run,tangent,normal,h)
             continue
+        # Decorative accessories stay high or close to the mapped wall.
+        if residential and length>=6.0 and facade_accessories<MAX_FACADE_ACCESSORIES:
+            var corner:=a+tangent*.22+normal*.08
+            _box("gutter",corner+Vector3.UP*(h*.5+.2),Vector3(.095,maxf(.2,h-.4),.095),tangent,normal)
+            for bracket in range(1,mini(floors+1,7)):
+                _box("iron",corner+Vector3.UP*(float(bracket)*h/float(floors+1)),Vector3(.14,.045,.14),tangent,normal)
+            facade_accessories+=1
         var storefront:=not arcade and commercial and i==0 and length>=5.0 and floor_height>=2.6 and windows_count<MAX_WINDOWS
         if storefront:_shopfront(a,b,tangent,normal,floor_height,id_hash)
         var columns:=clampi(floori(length/3.0),1,14)
@@ -580,6 +589,12 @@ func facade(feature: Dictionary,square: PackedVector2Array=PackedVector2Array())
                         _box("iron",deck+normal*0.42+Vector3.UP*0.17,Vector3(1.65,.045,.045),tangent,normal)
                         for rail in range(5):
                             _box("iron",deck+normal*0.42+tangent*(rail-2)*0.38+Vector3.UP*0.48,Vector3(0.035,0.82,0.035),tangent,normal)
+                    if residential and not historic and floor_index>0 and posmod(id_hash+i*23+column*7+floor_index*11,9)==0 and facade_accessories<MAX_FACADE_ACCESSORIES:
+                        var ac:=at+tangent*.72-Vector3.UP*.76+normal*.13
+                        _box("ac_case",ac,Vector3(.70,.40,.22),tangent,normal)
+                        for vent in range(4):
+                            _rect("iron",ac+normal*.116+Vector3.UP*(float(vent)-1.5)*.07,tangent,.54,.025)
+                        facade_accessories+=1
                     windows_count+=1
 
 func _shopfront(a: Vector3,b: Vector3,tangent: Vector3,normal: Vector3,floor_height: float,id_hash: int) -> void:
@@ -776,12 +791,38 @@ func _foliage(kind: String,at: Vector3,radius: Vector3) -> void:
             if ring<rings-1:vertices.append_array(PackedVector3Array([p,r,s]))
     batches[kind]=vertices
 
+# Low-sided tapered cylinders are batched with the existing bark mesh.
+func _branch(a: Vector3,b: Vector3,base_radius: float,tip_radius: float) -> void:
+    var axis: Vector3=(b-a).normalized()
+    var right: Vector3=axis.cross(Vector3.FORWARD).normalized()
+    if right.length_squared()<.01:right=axis.cross(Vector3.RIGHT).normalized()
+    var other: Vector3=axis.cross(right).normalized()
+    for i in range(7):
+        var t0:=TAU*float(i)/7.0
+        var t1:=TAU*float(i+1)/7.0
+        var p:=right*cos(t0)+other*sin(t0)
+        var q:=right*cos(t1)+other*sin(t1)
+        _quad("bark",a+p*base_radius,a+q*base_radius,b+q*tip_radius,b+p*tip_radius)
+
 func tree(record: Dictionary) -> void:
     var at:=Vector3(float(record["point"][0]),0,float(record["point"][1]))
-    _box("bark",at+Vector3.UP*1.4,Vector3(0.26,2.8,0.26),Vector3.RIGHT,Vector3.BACK)
-    var variation:=float(posmod(str(record.get("id","")).hash(),7))*0.08+0.85
-    _foliage("leaves",at+Vector3.UP*3.1,Vector3(1.35,1.6,1.35)*variation)
-    _foliage("leaves_light",at+Vector3(-0.4,4.0,0.2),Vector3(1.0,0.95,0.95)*variation)
+    var key:=str(record.get("id",str(record["point"]))).hash()
+    var variation:=float(posmod(key,7))*.08+.85
+    var angle:=float(posmod(key,360))*PI/180.0
+    var slender:=posmod(key,4)==0
+    var height:=4.9*variation if slender else 3.8*variation
+    var crown_width:=.82*variation if slender else 1.28*variation
+    var lean:=Vector3(cos(angle),0,sin(angle))*.13
+    var fork:=at+Vector3.UP*(height*.58)+lean
+    _branch(at,fork,.15*variation,.085*variation)
+    _branch(fork,at+Vector3.UP*height+lean,.085*variation,.025)
+    for i in range(3):
+        var theta:=angle+float(i)*TAU/3.0
+        var lateral:=Vector3(cos(theta),0,sin(theta))*crown_width*.72
+        var tip:=at+Vector3.UP*(height*.79+float(i%2)*.35)+lateral
+        _branch(fork,tip,.065*variation,.02)
+        _foliage("leaves" if i%2==0 else "leaves_light",tip,Vector3(crown_width*.84,variation*.88,crown_width*.78))
+    _foliage("leaves_light",at+Vector3.UP*height+lean,Vector3(crown_width*.78,variation*1.02,crown_width*.78))
 
 static func roof_kind(building_kind: String) -> String:
     return "flat" if building_kind in ["industrial","warehouse","commercial","retail","garage","garages","roof"] else "clay"
@@ -830,6 +871,10 @@ static func material(kind: String) -> StandardMaterial3D:
     if kind=="shutter_brown":mat.albedo_color=Color("#795f46")
     mat.cull_mode=BaseMaterial3D.CULL_DISABLED
     mat.roughness=0.87
+    if kind=="gutter":
+        mat.albedo_color=Color("#817b70")
+        mat.metallic=.55
+    if kind=="ac_case":mat.albedo_color=Color("#c8c9c4")
     if kind=="glass_warm":
         mat.albedo_color=Color("#53616a")
         mat.roughness=.38
