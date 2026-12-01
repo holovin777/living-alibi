@@ -1420,7 +1420,10 @@ func _update_navigation() -> void:
         var remaining:=int(justice.get("minutesRemaining",0))
         hint="%s · %02d:%02d · %dh %02dm · %s · F / T" % [GeoLang.status(str(justice.get("status","CUSTODY"))),int(residents.minute/60),residents.minute%60,int(remaining/60),remaining%60,GeoLang.yard_hint(str(justice.get("status","")),residents.world.get("actions",[]),residents.minute)]
         if residents.custody_fast_forward:
-            hint+="\n"+GeoLang.choose("Fast-forwarding to release · F: stop","Avanzamento fino alla liberazione · F: interrompi")
+            var completed:=maxi(0,residents.custody_start_remaining-remaining)
+            var percent:=int(clampf(100.0*completed/maxi(1,residents.custody_start_remaining),0.0,100.0))
+            hint+="\n"+GeoLang.choose("Fast-forward · %d%% · F: options","Avanzamento rapido · %d%% · F: opzioni") % percent
+            if not residents.connected:hint+="\n"+GeoLang.choose("Reconnecting; will resume automatically","Riconnessione; ripresa automatica")
         if residents.action_pending:
             hint+="\n"+GeoLang.choose("Server processing · %d s","Server in elaborazione · %d s") % int((Time.get_ticks_msec()-residents.action_started_msec)/1000.0)
     var location: String=str(room.get("label","")) if not room.is_empty() else roads.street(pos)
@@ -2775,10 +2778,12 @@ func _add_tattoo_card(design: String,description: String,purchase_id: String="")
 func _add_custody_button(id: String,label: String) -> void:
     var button:=Button.new()
     button.text=GeoLang.custody_action(id,label)
+    var command:=id
     if id=="custody-fast-forward" and residents.custody_fast_forward:
         button.text=GeoLang.choose("Stop fast-forward","Interrompi avanzamento rapido")
+        command="custody-fast-forward-stop"
     button.custom_minimum_size.y=36
-    button.pressed.connect(_perform_action.bind(id))
+    button.pressed.connect(_perform_action.bind(command))
     action_list.add_child(button)
 
 func _home_fixture_label(id: String) -> String:
