@@ -182,5 +182,12 @@ func _initialize() -> void:
         for v in cafe.batches[kind]:
             if absf(v.x-10)>.901 or absf(v.z-20)>.901:
                 push_error("Cafe furniture escapes its shared footprint");quit(1);return
+    var preview=preload("res://scripts/VigevanoPreview.gd")
+    if not is_equal_approx(preview.stream_prefetch_margin(128.0,0.0),40.0):
+        push_error("Walking prefetch distance changed");quit(1);return
+    if preview.stream_prefetch_margin(128.0,100.0)<=40.0 or preview.stream_prefetch_margin(128.0,-100.0)!=preview.stream_prefetch_margin(128.0,100.0):
+        push_error("Driving must prefetch sooner in both directions");quit(1);return
+    if not preview.stream_essential(Vector2i(-1,1),Vector2i.ZERO) or preview.stream_essential(Vector2i(2,0),Vector2i.ZERO):
+        push_error("Immediate collision zone must remain synchronous");quit(1);return
     print("GeoArchitectureSmoke: ALL CHECKS PASSED")
     quit(0)
