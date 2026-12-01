@@ -51,6 +51,16 @@ class GameSessionTest {
     }
 
     @Test
+    void indexedStaffingRolesPreserveOriginalLookupSemantics() {
+        for(var role:StaffingLife.ROLES){
+            var original=StaffingLife.ROLES.stream().filter(r->r.name().equals(role.name())).findFirst().orElseThrow();
+            assertSame(original,StaffingLife.role(role.name()));
+        }
+        assertNull(StaffingLife.role("Unknown occupation"));
+        assertNull(StaffingLife.role(null));
+    }
+
+    @Test
     void residentInitializationAndConversationHoldsSurviveCopiesWithoutDatabaseFlags() throws Exception {
         var clock=new WorldState();var town=TownLife.create(clock);
         var c=PopulationGenerator.add(town,1).getFirst();
