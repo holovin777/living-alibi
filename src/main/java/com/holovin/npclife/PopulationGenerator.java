@@ -12,7 +12,11 @@ final class PopulationGenerator {
 
     static final int MAX_GENERATED=24000; // Live population; reserve space for births above the 20k city target.
     static final int MAX_HISTORICAL_ID=999999;
-    static String residentId(int index){return "resident-%04d".formatted(index);}
+    static String residentId(int index){
+        if(index<0)return "resident-%04d".formatted(index);
+        String digits=Integer.toString(index);
+        return "resident-"+"0".repeat(Math.max(0,4-digits.length()))+digits;
+    }
     private static final String[] CITY_JOBS={"Electrician","Plumber","Heating technician","Engineer","Programmer","Office clerk","Bank clerk","Librarian","Barber","Furniture seller","Clothing seller","Electronics seller","Mechanic","Teacher","Nurse","Market vendor"};
     private static final TownLife.Place[] CITY_WORKPLACES={TownLife.Place.WORKSHOP,TownLife.Place.WORKSHOP,TownLife.Place.WORKSHOP,TownLife.Place.WORKSHOP,TownLife.Place.OFFICE,TownLife.Place.OFFICE,TownLife.Place.OFFICE,TownLife.Place.LIBRARY,TownLife.Place.BARBERSHOP,TownLife.Place.WORKSHOP,TownLife.Place.PORTICI,TownLife.Place.PORTICI,TownLife.Place.WORKSHOP,TownLife.Place.SCHOOL,TownLife.Place.CLINIC,TownLife.Place.MARKET};
     private static final String[] FIRST = {"Amelia","Luca","Giulia","Pietro","Sofia","Davide",
