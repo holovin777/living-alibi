@@ -2,6 +2,9 @@ extends Node3D
 ## Independent geographic preview. Does not modify the Java save.
 var city: Dictionary = {}
 var chunks: Dictionary = {}
+# Only fully built chunks are published to the active collision neighborhood.
+var pending_chunks: Dictionary={}
+const STREAM_SLICE_USEC=4000
 var chunk_size := 128.0
 var loaded_cell := Vector2i(999999,999999)
 var walker: CharacterBody3D
@@ -966,7 +969,7 @@ func _sync_parking_ground() -> void:
     parking_holes_cache=holes
     # Land polygons are separate meshes above the ground. Clip them too,
     # otherwise grass/parking asphalt can visually seal an open ramp.
-    for chunk in chunks.values():
+    for chunk in chunks.values()+pending_chunks.values():
         for child in chunk.get_children():
             if child is MeshInstance3D and child.has_meta("parking_land_source"):
                 child.mesh=_parking_land_mesh(child.get_meta("parking_land_source"))
@@ -1014,6 +1017,19 @@ func _sync_parking_ground() -> void:
 func _parking_pose(x: float,z: float) -> Vector3:
     return Vector3(x,1.05+property_scenery.parking_height(Vector2(x,z)),z)
 
+static func stream_prefetch_margin(size: float,speed_kmh: float) -> float:
+    return minf(size*.75,40.0+absf(speed_kmh)/3.6*1.5)
+
+static func stream_essential(at: Vector2i,center: Vector2i) -> bool:
+    return absi(at.x-center.x)<=1 and absi(at.y-center.y)<=1
+
+func _cancel_pending_chunk(key: String) -> void:
+    var node: Node3D=pending_chunks.get(key)
+    pending_chunks.erase(key)
+    if is_instance_valid(node):
+        remove_child(node)
+        node.queue_free()
+
 func _stream() -> void:
     if not room.is_empty():return
     var pos:=Vector2(walker.position.x,walker.position.z)
@@ -1026,10 +1042,11 @@ func _stream() -> void:
     var local:=pos-Vector2(cell)*chunk_size
     # Prefetch the next row/column while the player is still well inside
     # the existing collision-complete neighborhood.
-    var min_x: int=-2 if local.x<40.0 else -1
-    var max_x: int=2 if local.x>chunk_size-40.0 else 1
-    var min_y: int=-2 if local.y<40.0 else -1
-    var max_y: int=2 if local.y>chunk_size-40.0 else 1
+    var margin:=stream_prefetch_margin(chunk_size,server_drive_speed if driving else 0.0)
+    var min_x: int=-2 if local.x<margin else -1
+    var max_x: int=2 if local.x>chunk_size-margin else 1
+    var min_y: int=-2 if local.y<margin else -1
+    var max_y: int=2 if local.y>chunk_size-margin else 1
     var missing: Array[Vector2i]=[]
     for y in range(min_y,max_y+1):
         for x in range(min_x,max_x+1):
@@ -1043,16 +1060,24 @@ func _stream() -> void:
         var db:=Vector2(b-cell).length_squared()
         if da!=db:return da<db
         return pos.distance_squared_to((Vector2(a)+Vector2(0.5,0.5))*chunk_size)<pos.distance_squared_to((Vector2(b)+Vector2(0.5,0.5))*chunk_size))
+    for key in pending_chunks.keys():
+        if jump or not wanted.has(key):_cancel_pending_chunk(key)
     var built_count:=0
     for at in missing:
-        var essential: bool=absi(at.x-cell.x)<=1 and absi(at.y-cell.y)<=1
-        # Initial spawn or a teleport builds the immediate collision zone.
-        # Normal movement builds at most one new chunk per physics update.
+        var essential:=stream_essential(at,cell)
         if jump and not essential:continue
         if not jump and built_count>=1:break
         var key: String="%s,%s" % [at.x,at.y]
-        _build_chunk(key,city["chunks"][key])
-        built_count+=1
+        if essential:
+            # Collision safety first: if the player reaches a still-building
+            # tile, discard the unfinished prefetch and build it immediately.
+            if pending_chunks.has(key):_cancel_pending_chunk(key)
+            _build_chunk(key,city["chunks"][key])
+            built_count+=1
+        elif pending_chunks.is_empty():
+            # At most one background prefetch; all scene work stays on main thread.
+            _build_chunk(key,city["chunks"][key],true)
+            break
     var removed:=0
     for key in chunks.keys():
         if wanted.has(key):continue
@@ -2940,6 +2965,7 @@ func _change_interior(next_room: Dictionary) -> void:
         walker.position=Vector3(room_exit.x,151.05,room_exit.y+(0.0 if str(room.get("id","")) in ["CUSTODY","PRISON_CELL","PRISON_YARD"] else 5.6))
         walker.rotation.y=0
         head.rotation.x=0
+        for key in pending_chunks.keys():_cancel_pending_chunk(key)
         for node in chunks.values():node.hide()
         district_sign.hide()
         owned_car.hide()
@@ -3163,16 +3189,32 @@ func _strip(out: PackedVector3Array,record: Dictionary,y: float) -> void:
     var side := Vector3(-v.z,0,v.x)*float(record["width"])*0.5
     _quad(out,a+side,b+side,b-side,a-side)
 
-func _build_chunk(key: String,data: Dictionary) -> void:
+func _build_chunk(key: String,data: Dictionary,incremental: bool=false) -> void:
     var node := Node3D.new()
     add_child(node)
-    chunks[key]=node
+    var slice_started:=Time.get_ticks_usec()
+    var peak_slice_usec:int=0
+    var chunk_started:=slice_started
+    if incremental:
+        node.hide()
+        pending_chunks[key]=node
     var controls:=Node3D.new()
     controls.name="RoadControls"
     node.add_child(controls)
-    for record in data.get("controls",[]):Signals.create(controls,record)
+    for record in data.get("controls",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
+        Signals.create(controls,record)
     var detail=Architecture.new()
     var ducale:=Landscape.polygon(land_records.get("square-33439855",{}).get("points",[]))
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _build_land(node,key,data,detail)
     var walls := PackedVector3Array()
     var roofs := PackedVector3Array()
@@ -3182,8 +3224,19 @@ func _build_chunk(key: String,data: Dictionary) -> void:
     var dirt_roads := PackedVector3Array()
     var rails := PackedVector3Array()
     var water := PackedVector3Array()
-    for record in data.get("water",[]):_strip(water,record,0.012)
+    for record in data.get("water",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
+        _strip(water,record,0.012)
     for feature in data.get("buildings",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
         var points: Array=feature["points"]
         var h := float(feature["height"])
         var polygon := PackedVector2Array()
@@ -3222,6 +3275,11 @@ func _build_chunk(key: String,data: Dictionary) -> void:
     var passage_walls:=PackedVector3Array()
     var passage_ceiling:=PackedVector3Array()
     for passage in data.get("passage_roofs",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
         var outline:=Landscape.polygon(passage.get("points",[]))
         var bottom:=float(passage.get("clearance",3.2))
         var top:=float(passage.get("height",5.0))
@@ -3243,10 +3301,25 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         for i in tris:
             passage_ceiling.append(Vector3(outline[i].x,bottom,outline[i].y))
             flat_roofs.append(Vector3(outline[i].x,top,outline[i].y))
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,passage_walls,_material(Color("#c4b29b")),true)
     if not detail_materials.has("stone"):detail_materials["stone"]=_detail_material("stone")
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,passage_ceiling,detail_materials["stone"],true)
     for record in data.get("roads",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
         var surface:=str(record.get("surface",""))
         var kind:=str(record.get("kind",""))
         if surface in ["paving_stones","sett","cobblestone","unhewn_cobblestone"]:
@@ -3256,14 +3329,41 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         else:
             _strip(roads,record,0.025)
         detail.road(record)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _street_signs(node,data.get("roads",[]),data.get("buildings",[]))
-    for record in data.get("trees",[]):detail.tree(record)
-    for record in data.get("benches",[]):detail.bench(record)
+    for record in data.get("trees",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
+        detail.tree(record)
+    for record in data.get("benches",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
+        detail.bench(record)
     for record in city.get("ducale_lamps",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
         var point: Array=record["point"]
         var lamp_cell: String="%s,%s" % [floori(float(point[0])/chunk_size),floori(float(point[1])/chunk_size)]
         if lamp_cell==key:detail.ducale_lamp(record)
     for table in city.get("ducale_tables",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
         var point: Array=table["point"]
         var table_cell: String="%s,%s" % [floori(float(point[0])/chunk_size),floori(float(point[1])/chunk_size)]
         if table_cell!=key:continue
@@ -3278,21 +3378,78 @@ func _build_chunk(key: String,data: Dictionary) -> void:
         furniture.add_child(collision)
         node.add_child(furniture)
     node.set_meta("lamp_positions",detail.lamp_positions)
-    for record in data.get("rail",[]):_strip(rails,record,0.035)
+    for record in data.get("rail",[]):
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
+        _strip(rails,record,0.035)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,walls,wall_material,true,false)
     for kind in detail.batches:
+        if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+            peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+            await get_tree().process_frame
+            if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+            slice_started=Time.get_ticks_usec()
         if not detail_materials.has(kind):detail_materials[kind]=_detail_material(kind)
         _surface(node,detail.batches[kind],detail_materials[kind],false)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,roofs,roof_material,false)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,flat_roofs,flat_roof_material,false)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,roads,road_material,false)
     for kind in ["stone_road","dirt_road"]:
         if not detail_materials.has(kind):detail_materials[kind]=_detail_material(kind)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,stone_roads,detail_materials["stone_road"],false)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,dirt_roads,detail_materials["dirt_road"],false)
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,rails,rail_material,false)
     if not detail_materials.has("waterway"):detail_materials["waterway"]=Architecture.material("waterway")
+    if incremental and Time.get_ticks_usec()-slice_started>=STREAM_SLICE_USEC:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        await get_tree().process_frame
+        if not is_instance_valid(node) or pending_chunks.get(key)!=node:return
+        slice_started=Time.get_ticks_usec()
     _surface(node,water,detail_materials["waterway"],false)
+    if incremental:
+        peak_slice_usec=maxi(peak_slice_usec,Time.get_ticks_usec()-slice_started)
+        pending_chunks.erase(key)
+        node.show()
+        print("City prefetch: cell=",key,", elapsed_ms=",float(Time.get_ticks_usec()-chunk_started)/1000.0,", max_slice_ms=",float(peak_slice_usec)/1000.0)
+    chunks[key]=node
 
 func _detail_material(kind: String) -> StandardMaterial3D:
     var mat:=Architecture.material(kind)
