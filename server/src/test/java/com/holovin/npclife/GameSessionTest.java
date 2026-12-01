@@ -51,6 +51,40 @@ class GameSessionTest {
     }
 
     @Test
+    void residentInitializationAndConversationHoldsSurviveCopiesWithoutDatabaseFlags() throws Exception {
+        var clock=new WorldState();var town=TownLife.create(clock);
+        var c=PopulationGenerator.add(town,1).getFirst();
+        assertTrue(town.educationInitialized.contains(c.id));
+        EducationLife.set(town,c,"technical",73);
+        TownLife.holdConversation(town,c.id);
+        var copy=town.copy();var resident=copy.get(c.id);
+        assertTrue(copy.educationInitialized.contains(c.id));
+        EducationLife.ensureResident(copy,resident);
+        assertEquals(73,EducationLife.get(copy,resident,"technical"));
+        assertTrue(TownLife.inPlayerConversation(copy,resident));
+        TownLife.clearConversationHolds(copy);
+        assertFalse(TownLife.inPlayerConversation(copy,resident));
+        assertTrue(TownLife.inPlayerConversation(town,c));
+        assertTrue(copy.industryStocks.keySet().stream().noneMatch(k->k.startsWith("dialogue:hold:")));
+        town.copyFrom(copy);
+        assertFalse(TownLife.inPlayerConversation(town,town.get(c.id)));
+        assertTrue(town.educationInitialized.contains(c.id));
+        var file=directory.resolve("resident-events.db");
+        try(var db=new WorldDatabase(file)){
+            db.save(clock,java.util.List.of(),java.util.List.of(),town,java.util.List.of(),java.util.List.of(),java.util.List.of());
+        }
+        try(var db=new WorldDatabase(file)){
+            var loaded=db.loadTown(db.load());var restored=loaded.get(c.id);
+            assertNotNull(restored);
+            assertTrue(loaded.educationInitialized.contains(c.id));
+            assertEquals(73,EducationLife.get(loaded,restored,"technical"));
+            assertFalse(TownLife.inPlayerConversation(loaded,restored));
+        }
+        assertEquals("resident-0001",PopulationGenerator.residentId(1));
+        assertEquals("resident-10000",PopulationGenerator.residentId(10000));
+    }
+
+    @Test
     void schoolWorkVisualDistinguishesTeacherFromOtherResidents() {
         var clock=new WorldState();
         var town=TownLife.create(clock);
@@ -58,7 +92,7 @@ class GameSessionTest {
         teacher.occupation="Teacher";teacher.place=TownLife.Place.SCHOOL;teacher.workplace=teacher.place;
         teacher.activity="WORKING";teacher.travelRemaining=0;
         assertEquals("TEACHING",GameSession.workVisual(teacher));
-        town.industryStocks.put(TownLife.conversationHoldKey(teacher.id),1);
+        TownLife.holdConversation(town,teacher.id);
         PopulationLife.tick(town,clock,new java.util.ArrayList<>(),new java.util.ArrayList<>());
         assertEquals("WORKING",teacher.activity);
         teacher.occupation="Office clerk";

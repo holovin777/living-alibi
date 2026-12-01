@@ -520,6 +520,9 @@ final class TownLife {
         final Map<String,Integer> technicalMaterials=new LinkedHashMap<>();
         final Map<String,TechnicalWorkLife.Order> technicalOrders=new LinkedHashMap<>();
         final Map<String,Integer> industryStocks=new LinkedHashMap<>();
+        // Runtime-only bookkeeping: no database rows or per-minute scans.
+        final java.util.Set<String> educationInitialized=new java.util.HashSet<>();
+        final java.util.Set<String> conversationHolds=new java.util.HashSet<>();
         final Map<String,ArchiveLife.Entry> archive=new LinkedHashMap<>();
         final List<ArchiveLife.Entry> pendingArchive=new ArrayList<>();
         int lastIndustryExtractDay,lastIndustryTransportDay,lastIndustryRefineDay;
@@ -570,6 +573,8 @@ final class TownLife {
                 t.technicalOrders.put(e.getKey(),e.getValue().copy());
             t.business=business.copy();
             t.industryStocks.putAll(industryStocks);
+            t.educationInitialized.addAll(educationInitialized);
+            t.conversationHolds.addAll(conversationHolds);
             t.archive.putAll(archive);t.pendingArchive.addAll(pendingArchive);
             t.lastIndustryExtractDay=lastIndustryExtractDay;
             t.lastIndustryTransportDay=lastIndustryTransportDay;
@@ -606,6 +611,8 @@ final class TownLife {
                 technicalOrders.put(e.getKey(),e.getValue().copy());
             business=other.business.copy();
             industryStocks.clear();industryStocks.putAll(other.industryStocks);
+            educationInitialized.clear();educationInitialized.addAll(other.educationInitialized);
+            conversationHolds.clear();conversationHolds.addAll(other.conversationHolds);
             archive.clear();archive.putAll(other.archive);pendingArchive.clear();pendingArchive.addAll(other.pendingArchive);
             lastIndustryExtractDay=other.lastIndustryExtractDay;
             lastIndustryTransportDay=other.lastIndustryTransportDay;
@@ -687,14 +694,14 @@ final class TownLife {
         return t;
     }
 
-    static String conversationHoldKey(String residentId) {
-        return "dialogue:hold:"+residentId;
+    static void holdConversation(Town town,String residentId) {
+        town.conversationHolds.add(residentId);
     }
     static boolean inPlayerConversation(Town town,Citizen person) {
-        return person!=null&&town.industryStocks.getOrDefault(conversationHoldKey(person.id),0)>0;
+        return person!=null&&town.conversationHolds.contains(person.id);
     }
     static void clearConversationHolds(Town town) {
-        town.industryStocks.keySet().removeIf(k->k.startsWith("dialogue:hold:"));
+        town.conversationHolds.clear();
     }
 
     static void tick(Town town,WorldState marco,List<Event> truth,List<Observation> observations) {
