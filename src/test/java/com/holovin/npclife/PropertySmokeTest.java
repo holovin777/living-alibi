@@ -16,6 +16,18 @@ public final class PropertySmokeTest {
         int size=town.items.size();
         PropertyLife.ensureStarterItems(town,clock);
         check(town.items.size()==size,"initial inventory must be idempotent");
+        for(var resident:town.people.values()){
+            check(resident.starterWalletId.equals("wallet-"+resident.id),"wallet identity unchanged");
+            check(resident.starterPhoneId.equals("phone-"+resident.id),"phone identity unchanged");
+            check(resident.starterBicycleId.equals("bicycle-"+resident.id),"bicycle identity unchanged");
+            check(resident.startsWithBicycle==(Math.floorMod(resident.id.hashCode(),3)==0),"bicycle eligibility unchanged");
+        }
+        var migrated=town.copy();
+        var resident=migrated.get("elena");
+        migrated.items.remove(resident.starterPhoneId);
+        PropertyLife.ensureStarterItems(migrated,clock);
+        check(migrated.items.size()==size && migrated.items.containsKey(resident.starterPhoneId),
+                "missing starter inventory still restored after copying");
         var offender=town.get("marco");var victim=town.get("elena");
         for(var p:town.people.values()) {
             p.place=TownLife.Place.PARK;p.destination=p.place;p.travelRemaining=0;
@@ -32,6 +44,8 @@ public final class PropertySmokeTest {
         var stolen=town.items.get(realId);
         check(stolen.ownerId.equals("elena"),"the theft does not transfer legal title");
         check(stolen.holderId.equals("marco") && stolen.stolen,"custody moved to the offender");
+        PropertyLife.ensureStarterItems(town,clock);
+        check(town.items.get(realId)==stolen && stolen.stolen,"initialization never replaces an existing stolen wallet");
         check(PropertyLife.carriedWallet(town,victim)==null,"victim no longer carries the stolen wallet");
         check(town.pendingProperty.stream().anyMatch(e->e.action()==PropertyLife.Action.STOLEN &&
                 e.itemId().equals(realId)),"audit records the actual item transfer");
