@@ -51,6 +51,25 @@ class GameSessionTest {
     }
 
     @Test
+    void publicSceneIdsRemainStableAndPrivateScenesRemainSeparate() {
+        for(var place:TownLife.Place.values()){
+            String scene=TownLife.publicSpace(place);
+            assertEquals("public:"+place.name(),scene);
+            assertSame(scene,TownLife.publicSpace(place));
+        }
+        var c=new TownLife.Citizen("scene-test","Test Resident","Teacher",TownLife.Place.PARK);
+        c.home=TownLife.Place.PARK;c.homeUnit="unit:scene-test";
+        c.activity="AT_HOME";
+        assertEquals("unit:scene-test",c.currentSpace());
+        c.activity="OUTSIDE_HOME";
+        assertSame(TownLife.publicSpace(TownLife.Place.PARK),c.currentSpace());
+        c.activity="IN_CUSTODY";
+        assertEquals("custody:scene-test",c.currentSpace());
+        c.activity="REGIONAL_TRIP";
+        assertEquals("regional-trip:scene-test",c.currentSpace());
+    }
+
+    @Test
     void indexedStaffingRolesPreserveOriginalLookupSemantics() {
         for(var role:StaffingLife.ROLES){
             var original=StaffingLife.ROLES.stream().filter(r->r.name().equals(role.name())).findFirst().orElseThrow();

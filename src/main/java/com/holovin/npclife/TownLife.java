@@ -436,7 +436,11 @@ final class TownLife {
         OUTER_20_20("Campagna 416"),
         PIZZERIA("Pizzeria"), GELATERIA("Gelateria"), RESTAURANT("Restaurant"), PHARMACY("Pharmacy"), BARBERSHOP("Barbershop"), SUPERMARKET("Supermarket"), HOTEL("Hotel");
         final String label;
-        Place(String label) { this.label=label; }
+        final String publicSceneId;
+        Place(String label) {
+            this.label=label;
+            this.publicSceneId="public:"+name();
+        }
     }
 
     static final class Citizen {
@@ -649,7 +653,7 @@ final class TownLife {
     record Observation(String witnessId,int day,int minute,Place place,String spaceId,String text) { }
 
     static String privateUnit(String id) {return "unit:"+id;}
-    static String publicSpace(Place where) {return "public:"+where.name();}
+    static String publicSpace(Place where) {return where.publicSceneId;}
     static String sceneLabel(Place place,String spaceId) {
         if(spaceId!=null && spaceId.startsWith("unit:"))
             return place.label+" / private unit "+spaceId.substring(5);
