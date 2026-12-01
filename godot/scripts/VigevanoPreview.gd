@@ -3513,16 +3513,17 @@ func _parking_land_mesh(source: PackedVector3Array) -> ArrayMesh:
 
 func _surface(parent: Node3D,vertices: PackedVector3Array,material: Material,collision: bool,visual: bool=true,parking_land: bool=false) -> void:
     if vertices.is_empty():return
-    var builder := SurfaceTool.new()
-    builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for v in vertices:builder.add_vertex(v)
-    builder.generate_normals()
-    var mesh := builder.commit()
     var instance := MeshInstance3D.new()
-    instance.mesh=mesh
     if parking_land:
+        # Land needs the clipped mesh, not a second, discarded uncut mesh.
         instance.set_meta("parking_land_source",vertices)
         instance.mesh=_parking_land_mesh(vertices)
+    else:
+        var builder := SurfaceTool.new()
+        builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+        for v in vertices:builder.add_vertex(v)
+        builder.generate_normals()
+        instance.mesh=builder.commit()
     instance.material_override=material
     instance.visible=visual
     parent.add_child(instance)
