@@ -29,6 +29,9 @@ var pending_action_label:=""
 var action_started_msec:int=0
 var awaiting_home_snapshot:=false
 var custody_fast_forward:=false
+var custody_retry_after_msec:int=0
+var custody_retry_count:int=0
+var custody_start_remaining:int=0
 const WALK_SPEED=1.55
 const CharacterMotion=preload("res://scripts/GeoTraffic.gd")
 const TALK_RANGE=6.0
@@ -158,11 +161,14 @@ func update_residents(pos: Vector2,delta: float) -> void:
         drive_command("status",pos)
     # Each successful batch must be followed by a fresh authoritative snapshot.
     # Never queue another batch after release, error or cancellation.
-    if custody_fast_forward and connected and not action_pending and not awaiting_home_snapshot and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
+    if custody_fast_forward and connected and not action_pending and not awaiting_home_snapshot and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED and action_http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED and Time.get_ticks_msec()>=custody_retry_after_msec:
         if not bool(world.get("confined",false)):
-            custody_fast_forward=false
+            _stop_custody_fast_forward("released")
         elif not _action("action",{"id":"custody-fast-forward","x":pos.x,"z":pos.y}):
-            custody_fast_forward=false
+            # A busy HTTPRequest or transient request-start error is not a cancellation.
+            custody_retry_after_msec=Time.get_ticks_msec()+1000
+            awaiting_home_snapshot=true
+            print("Custody fast-forward: retry after fresh snapshot")
     var poll_interval: float=2.0 if bool(driving.get("active",false)) else 1.0
     if elapsed>=poll_interval and not action_pending and http.get_http_client_status()==HTTPClient.STATUS_DISCONNECTED:
         elapsed=0
@@ -360,7 +366,7 @@ func _received(result: int,code: int,_headers: PackedStringArray,body: PackedByt
     var newly_released:=bool(world.get("confined",false)) and not bool(parsed.get("confined",false)) and str(parsed.get("justice",{}).get("status",""))=="RELEASED"
     world=parsed
     if custody_fast_forward and not bool(parsed.get("confined",false)):
-        custody_fast_forward=false
+        _stop_custody_fast_forward("released")
     var phase: String=str(parsed.get("life",{}).get("phase","UNKNOWN"))
     var report: String="health=%s alive=%s phase=%s hunger=%s thirst=%s" % [parsed.get("health","missing"),parsed.get("alive","missing"),phase,parsed.get("hunger","missing"),parsed.get("thirst","missing")]
     if report!=last_health_report:
@@ -577,15 +583,22 @@ func drive_command(command: String,pos: Vector2,turn: int=0) -> void:
     if not action_pending:driving_request=false
 
 func perform(id: String,pos: Vector2) -> bool:
-    if id=="custody-fast-forward":
+    if id=="custody-fast-forward-stop":
         if custody_fast_forward:
-            custody_fast_forward=false
+            _stop_custody_fast_forward("user")
             last_message=preload("res://scripts/GeoLanguage.gd").choose("Fast-forward stopped after the current batch.","Avanzamento rapido interrotto dopo il blocco corrente.")
-            return true
-        if not bool(world.get("confined",false)):return false
+        return true
+    if id=="custody-fast-forward":
+        if custody_fast_forward:return true
+        if not bool(world.get("confined",false)) or not connected:return false
         end_conversation()
-        custody_fast_forward=_action("action",{"id":id,"x":pos.x,"z":pos.y})
-        return custody_fast_forward
+        custody_fast_forward=true
+        custody_retry_count=0
+        custody_retry_after_msec=0
+        custody_start_remaining=int(world.get("justice",{}).get("minutesRemaining",0))
+        print("Custody fast-forward: enabled, remaining=",custody_start_remaining)
+        # Let the normal update loop submit the batch when both requests are idle.
+        return true
     return _action("action",{"id":id,"x":pos.x,"z":pos.y})
 
 func _action(endpoint: String,data: Dictionary) -> bool:
@@ -663,8 +676,20 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
     elif result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty() and pending_action_label.begins_with("action:local-grocery-cook-"):
         home_action_completed.emit(pending_action_label.trim_prefix("action:"))
     var fast_batch:=pending_action_label=="action:custody-fast-forward"
-    if fast_batch and (result!=HTTPRequest.RESULT_SUCCESS or code!=200 or parsed.is_empty()):
-        custody_fast_forward=false
+    if fast_batch and custody_fast_forward:
+        if result==HTTPRequest.RESULT_SUCCESS and code==200 and not parsed.is_empty():
+            custody_retry_count=0
+            custody_retry_after_msec=0
+        elif result==HTTPRequest.RESULT_SUCCESS and code>=400 and code<500:
+            _stop_custody_fast_forward("server rejected: "+response_message)
+        else:
+            # The server may have committed the batch even if its response was lost.
+            # Reconcile through a new snapshot before sending anything else.
+            custody_retry_count+=1
+            custody_retry_after_msec=Time.get_ticks_msec()+2000
+            print("Custody fast-forward: uncertain response, refreshing snapshot, retries=",custody_retry_count)
+            if custody_retry_count>=3:
+                _stop_custody_fast_forward("three unsuccessful responses")
     awaiting_home_snapshot=fast_batch or pending_action_label.begins_with("action:rebirth-") or pending_action_label=="action:rebirth-wake" or pending_action_label.begins_with("enter:")
     pending_action_label=""
     if was_speech:
@@ -684,8 +709,14 @@ func _action_received(result: int,code: int,_headers: PackedStringArray,body: Pa
         dialogue_reply.emit(last_message,ok,ended)
     if not was_driving or not bool(driving.get("active",false)):elapsed=1.0
 
-func _offline() -> void:
+func _stop_custody_fast_forward(reason: String) -> void:
+    if custody_fast_forward:print("Custody fast-forward: stopped: ",reason)
     custody_fast_forward=false
+
+func _offline() -> void:
+    if custody_fast_forward:
+        awaiting_home_snapshot=true
+        print("Custody fast-forward: paused until server reconnects")
     connected=false
     remark_time=0
     if is_instance_valid(remark_label):remark_label.hide()
