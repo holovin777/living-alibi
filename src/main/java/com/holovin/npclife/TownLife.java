@@ -446,6 +446,8 @@ final class TownLife {
     static final class Citizen {
         final String id;
         final String name;
+        final String starterWalletId,starterPhoneId,starterBicycleId;
+        final boolean startsWithBicycle;
         String occupation;
         Place place;
         Place destination;
@@ -480,6 +482,8 @@ final class TownLife {
 
         Citizen(String id, String name, String occupation, Place place) {
             this.id=id;this.name=name;this.occupation=occupation;
+            starterWalletId="wallet-"+id;starterPhoneId="phone-"+id;starterBicycleId="bicycle-"+id;
+            startsWithBicycle=Math.floorMod(id.hashCode(),3)==0;
             this.place=place;this.destination=place;this.activity="RELAXING";
             this.hunger=20;this.thirst=20;this.fatigue=20;this.health=100;
             this.money=55;this.food=3;this.water=3;this.age=32;this.alive=true;this.sociability=62;
