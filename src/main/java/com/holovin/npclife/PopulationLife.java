@@ -51,7 +51,7 @@ final class PopulationLife {
             if(c.generationIndex<=0 || !c.alive)continue;
             lifeTick(town,c,clock,events,observations,childDuty.contains(c.id),diningMenus);
             EducationLife.attendance(town,c,clock);
-            OpinionLife.read(town,c,clock.day,clock.minute);
+            if(clock.minute%60==0)OpinionLife.read(town,c,clock.day,clock.minute);
         }
         CafeLife.customers(town,clock);
         SchoolCommunityLife.tick(town,clock);
