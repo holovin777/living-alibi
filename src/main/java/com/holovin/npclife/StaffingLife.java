@@ -37,7 +37,15 @@ final class StaffingLife {
         job("Cement expansion operator",FACTORY,1),job("Materials expansion operator",FACTORY,1),job(MunicipalBusFleetLife.DRIVER,STAZIONE,2),
         job(MunicipalBusFleetLife.DISPATCHER,STAZIONE,1),job(MunicipalBusFleetLife.MECHANIC,STAZIONE,1),job(RegionalRailLife.DRIVER,STAZIONE,1),job(RegionalRailLife.FREIGHT,STAZIONE,1));
     static boolean enabled(TownLife.Town t){return t.industryStocks.getOrDefault(ENABLED,0)>0;}
-    static Role role(String name){return ROLES.stream().filter(r->r.name().equals(name)).findFirst().orElse(null);}
+    // Roles are immutable. Index once; preserve the first match of the former
+    // linear search, including its null result for unknown occupations.
+    private static final Map<String,Role> ROLES_BY_NAME=indexRoles();
+    private static Map<String,Role> indexRoles(){
+        var index=new HashMap<String,Role>();
+        for(var role:ROLES)index.putIfAbsent(role.name(),role);
+        return Collections.unmodifiableMap(index);
+    }
+    static Role role(String name){return ROLES_BY_NAME.get(name);}
     static boolean staffed(TownLife.Citizen c,Role r){return c.alive&&c.employed&&c.age>=18&&c.age<67&&r.name().equals(c.occupation)&&r.workplace()==c.workplace;}
     static long count(TownLife.Town t,Role r){return t.people.values().stream().filter(c->staffed(c,r)).count();}
     static boolean funded(TownLife.Town t,Role r){return IndustrialExpansionLife.available(t,r.name())&&!BusinessSolvencyLife.suspended(t,BusinessSolvencyLife.account(r.name()))&&(r.fund()==null||t.employerFunds.getOrDefault(r.fund(),0)>=(r.name().equals("Journalist")?NewspaperLife.REPORTER_PAY:r.name().equals("Postal worker")?PostalLife.WAGE:r.name().equals("Security guard")?5:IndustryLife.HOURLY_WAGE));}
