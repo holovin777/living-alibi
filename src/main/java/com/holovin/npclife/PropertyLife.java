@@ -45,13 +45,13 @@ final class PropertyLife {
     /** Explicit migration-time endowment; no fictitious pre-migration history is created. */
     static void ensureStarterItems(TownLife.Town town,WorldState clock) {
         for(var resident:town.people.values()) {
-            if(!town.items.containsKey("wallet-"+resident.id))
-                addStarter(town,clock,"wallet-"+resident.id,Type.WALLET,resident,35,true);
-            if(!town.items.containsKey("phone-"+resident.id))
-                addStarter(town,clock,"phone-"+resident.id,Type.PHONE,resident,180,true);
-            if(Math.floorMod(resident.id.hashCode(),3)==0 &&
-                    !town.items.containsKey("bicycle-"+resident.id))
-                addStarter(town,clock,"bicycle-"+resident.id,Type.BICYCLE,resident,240,false);
+            if(!town.items.containsKey(resident.starterWalletId))
+                addStarter(town,clock,resident.starterWalletId,Type.WALLET,resident,35,true);
+            if(!town.items.containsKey(resident.starterPhoneId))
+                addStarter(town,clock,resident.starterPhoneId,Type.PHONE,resident,180,true);
+            if(resident.startsWithBicycle &&
+                    !town.items.containsKey(resident.starterBicycleId))
+                addStarter(town,clock,resident.starterBicycleId,Type.BICYCLE,resident,240,false);
         }
     }
 
