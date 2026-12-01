@@ -664,7 +664,7 @@ public final class GameSession implements AutoCloseable {
         // block a missing-child search. The hold expires after this tick.
         if(!stairwell&&!ending&&!ConversationAvailability.urgent(resident)
                 &&!"SEARCHING_FOR_CHILD".equals(resident.activity))
-            copy.industryStocks.put(TownLife.conversationHoldKey(resident.id),1);
+            TownLife.holdConversation(copy,resident.id);
         // Conversation is valid in both a visitor life and a born/linked
         // life. The latter must use the rebirth-aware time/commit path.
         ActionView applied=applyInternal(copy,1,PlayerLife.displayName(copy,resident)+": "+reply,
@@ -849,7 +849,7 @@ public final class GameSession implements AutoCloseable {
                 &&!PedestrianImpactLife.fallen(candidate,clock,resident)
                 &&!PedestrianEmergencyLife.waiting(candidate,resident)
                 &&ConversationAvailability.allowed(candidate,resident,clock.day,clock.minute))
-            candidate.industryStocks.put(TownLife.conversationHoldKey(resident.id),1);
+            TownLife.holdConversation(candidate,resident.id);
     }
 
     private TownLife.Place geoInterior;
