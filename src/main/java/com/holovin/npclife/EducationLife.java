@@ -29,11 +29,14 @@ final class EducationLife {
         return 1+Math.floorMod(Long.rotateLeft(c.personalSeed,7+13*SUBJECTS.indexOf(f)),5);
     }
     static void ensureResident(TownLife.Town t,TownLife.Citizen c){
+        // Initialization/migration is an event, not an ongoing minute-by-minute task.
+        if(t.educationInitialized.contains(c.id))return;
         for(String f:FIELDS){
             int initial=0;
             if(SUBJECTS.contains(f)&&c.age>=18)initial=10+aptitude(c,f)*3+(c.employed&&f.equals(subject(c.occupation))?25:0);
             t.industryStocks.putIfAbsent(key(c,f),initial);
         }
+        t.educationInitialized.add(c.id);
     }
     static void learn(TownLife.Town t,TownLife.Citizen c,String f,int gain){
         set(t,c,f,Math.min(100,get(t,c,f)+gain));
@@ -46,6 +49,8 @@ final class EducationLife {
     static void attendance(TownLife.Town t,TownLife.Citizen c,WorldState clock){
         if(!c.alive||c.generationIndex<=0||c.travelRemaining>0)return;
         ensureResident(t,c);
+        // Both school attendance and work experience are hourly scheduled events.
+        if(clock.minute%60!=0)return;
         int day=clock.day;
         if(DemographyLife.child(c)&&c.age>=6&&c.place==TownLife.Place.SCHOOL&&"STUDYING".equals(c.activity)
                 &&clock.minute==600&&SchoolCommunityLife.classHours(clock)&&get(t,c,"last-school")<day){
