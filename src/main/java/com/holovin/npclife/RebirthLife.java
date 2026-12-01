@@ -262,7 +262,7 @@ final class RebirthLife {
     }
     private static final String FOCUS="rebirth:focus", LAST_CHAT="rebirth:last-chat", TRAVEL="rebirth:travel";
     static boolean linkedAdult(TownLife.Town t,TownLife.Citizen c){
-        return c!=null&&phase(t)==LINKED_ADULT&&c==child(t)&&c.alive&&c.age>=18;
+        return c!=null&&phase(t)==LINKED_ADULT&&c.generationIndex>0&&c.generationIndex==t.industryStocks.getOrDefault(CHILD,0)&&c==child(t)&&c.alive&&c.age>=18;
     }
     static TownLife.Citizen requireAdult(TownLife.Town t){
         var c=child(t);
@@ -459,7 +459,7 @@ final class RebirthLife {
                 EmploymentLife.openRoles(t,c,day),c.travelRemaining==0&&!EmploymentLife.sick(c,day)?PlayerLife.publicPlaces().stream().map(Enum::name).toList():List.of());
     }
     static boolean linkedChild(TownLife.Town t,TownLife.Citizen c){
-        return c!=null&&phase(t)==CHILDHOOD&&c==child(t)&&c.alive&&c.age<18;
+        return c!=null&&phase(t)==CHILDHOOD&&c.generationIndex>0&&c.generationIndex==t.industryStocks.getOrDefault(CHILD,0)&&c==child(t)&&c.alive&&c.age<18;
     }
     // The expected return time is a family rule, not a forced teleport.
     static int outingEnd(TownLife.Citizen c){return c.age<13?1080:1200;}
